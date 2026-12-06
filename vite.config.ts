@@ -123,30 +123,75 @@ export default defineConfig(({ mode }) => ({
       },
       output: {
         manualChunks(id) {
-          if (!id.includes('node_modules')) return;
+          const nid = id.replace(/\\/g, '/');
+          if (!nid.includes('node_modules')) return;
+
+          // ─── Core React Runtime (never depends on UI/3D/Charts) ───────────
+          if (
+            nid.includes('/node_modules/react/') ||
+            nid.includes('/node_modules/react-dom/') ||
+            nid.includes('/node_modules/scheduler/') ||
+            nid.includes('/node_modules/react-router/') ||
+            nid.includes('/node_modules/react-router-dom/') ||
+            nid.includes('/node_modules/@remix-run/')
+          ) {
+            return 'vendor';
+          }
 
           // ─── Heavy Standalone Engines ──────────────────────────────────────
-          if (id.includes('@tensorflow') || id.includes('@mediapipe') || id.includes('tesseract.js')) return 'chunk-ai';
-          if (id.includes('jspdf') || id.includes('html2canvas')) return 'chunk-pdf';
-          if (id.includes('three') || id.includes('@react-three') || id.includes('three-stdlib')) return 'chunk-three';
-          if (id.includes('tinymce') || id.includes('@tinymce')) return 'chunk-editor';
+          if (nid.includes('@tensorflow') || nid.includes('@mediapipe') || nid.includes('tesseract.js')) return 'chunk-ai';
+          if (nid.includes('jspdf') || nid.includes('html2canvas')) return 'chunk-pdf';
+          if (
+            nid.includes('/node_modules/three') ||
+            nid.includes('/node_modules/@react-three/') ||
+            nid.includes('/node_modules/troika-') ||
+            nid.includes('/node_modules/maath/') ||
+            nid.includes('/node_modules/camera-controls/') ||
+            nid.includes('/node_modules/meshline/') ||
+            nid.includes('/node_modules/detect-gpu/') ||
+            nid.includes('/node_modules/webgl-sdf-generator/') ||
+            nid.includes('/node_modules/bidi-js/') ||
+            nid.includes('/node_modules/suspend-react/') ||
+            nid.includes('/node_modules/its-fine/') ||
+            nid.includes('/node_modules/react-reconciler/') ||
+            nid.includes('/node_modules/zustand/') ||
+            nid.includes('/node_modules/@use-gesture/') ||
+            nid.includes('/node_modules/react-use-measure/') ||
+            nid.includes('/node_modules/tunnel-rat/') ||
+            nid.includes('/node_modules/stats-gl/')
+          ) {
+            return 'chunk-three';
+          }
+          if (nid.includes('tinymce') || nid.includes('@tinymce')) return 'chunk-editor';
 
           // ─── Large Services ───────────────────────────────────────────────
-          if (id.includes('@supabase')) return 'chunk-supabase';
-          if (id.includes('@aws-sdk')) return 'chunk-aws';
-          if (id.includes('livekit')) return 'chunk-livekit';
+          if (nid.includes('@supabase')) return 'chunk-supabase';
+          if (nid.includes('@aws-sdk')) return 'chunk-aws';
+          if (nid.includes('livekit')) return 'chunk-livekit';
 
           // ─── Animations & Charts ──────────────────────────────────────────
-          if (id.includes('framer-motion')) return 'chunk-motion';
-          if (id.includes('recharts')) return 'chunk-charts';
+          if (nid.includes('framer-motion')) return 'chunk-motion';
+          if (nid.includes('recharts')) return 'chunk-charts';
 
           // ─── Internationalisation ─────────────────────────────────────────
-          if (id.includes('i18next') || id.includes('react-i18next')) return 'chunk-i18n';
+          if (nid.includes('i18next') || nid.includes('react-i18next')) return 'chunk-i18n';
 
-          // ─── Vendor Catch-all ─────────────────────────────────────────────
-          // Let Three.js, Radix, and React stay together in vendor to avoid
-          // complex circular dependency chains and initialization errors.
-          return 'vendor';
+          // ─── Core UI Libraries ────────────────────────────────────────────
+          if (
+            nid.includes('/node_modules/@radix-ui/') ||
+            nid.includes('/node_modules/lucide-react/') ||
+            nid.includes('/node_modules/@tanstack/') ||
+            nid.includes('/node_modules/sonner/') ||
+            nid.includes('/node_modules/cmdk/') ||
+            nid.includes('/node_modules/vaul/') ||
+            nid.includes('/node_modules/date-fns/') ||
+            nid.includes('/node_modules/clsx/') ||
+            nid.includes('/node_modules/tailwind-merge/') ||
+            nid.includes('/node_modules/class-variance-authority/') ||
+            nid.includes('/node_modules/zod/')
+          ) {
+            return 'vendor-ui';
+          }
         },
         chunkFileNames: 'assets/[name]-[hash].js',
         entryFileNames: 'assets/[name]-[hash].js',

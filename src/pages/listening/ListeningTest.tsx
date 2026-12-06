@@ -9,6 +9,7 @@ import { Slider } from "@/components/ui/slider";
 import { Loader2, Play, Pause, Volume2, SkipForward, SkipBack, Save, Music, HelpCircle, Bookmark, AlertTriangle, Lock } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from '@/lib/auth';
+import DOMPurify from 'dompurify';
 
 export default function ListeningTest({
     overrideId,
@@ -503,7 +504,7 @@ export default function ListeningTest({
                         <ScrollArea className="flex-1 p-6">
                             {currentPart?.content ? (
                                 <div
-                                    dangerouslySetInnerHTML={{ __html: currentPart.content }}
+                                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(currentPart.content) }}
                                     className="prose prose-sm prose-slate dark:prose-invert max-w-none text-slate-600 dark:text-slate-400"
                                 />
                             ) : (
@@ -522,7 +523,7 @@ export default function ListeningTest({
                             <div className="lg:hidden mb-6 p-4 bg-indigo-50 dark:bg-indigo-950/30 rounded-xl border border-indigo-100 dark:border-indigo-900/50">
                                 <h3 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-2">Instructions</h3>
                                 <div
-                                    dangerouslySetInnerHTML={{ __html: currentPart?.content || '' }}
+                                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(currentPart?.content || '') }}
                                     className="text-xs text-slate-600 dark:text-slate-400 line-clamp-3"
                                 />
                             </div>

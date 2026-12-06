@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/lib/auth';
 
 // Steps are tied to actual polling state — NOT a timer
 type PollStatus = 'waiting' | 'found' | 'completed' | 'failed' | 'cancelled' | 'timeout';
@@ -15,12 +16,14 @@ type PollStatus = 'waiting' | 'found' | 'completed' | 'failed' | 'cancelled' | '
 export default function PaymentCallback() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
+    const { refreshProfile } = useAuth();
     const [pollStatus, setPollStatus]       = useState<PollStatus>('waiting');
     const [isStoreOrder, setIsStoreOrder]   = useState(false);
     const [planId, setPlanId]               = useState<string | null>(null);
     const [copied, setCopied]               = useState(false);
     const [attempts, setAttempts]           = useState(0);
     const [errorMsg, setErrorMsg]           = useState('');
+    const redirectTimerRef                  = useRef<number | null>(null);
     const orderId = searchParams.get('order_id');
 
     // Derive visual state from pollStatus
@@ -83,6 +86,22 @@ export default function PaymentCallback() {
                         setPlanId(txn.plan_id);
                         setPollStatus('completed');
                         toast.success('Payment verified!');
+
+                        if (!store) {
+                            try {
+                                sessionStorage.removeItem('italostudy_onboarding_in_progress');
+                                localStorage.removeItem('italostudy_auth_profile_v1');
+                                Object.keys(localStorage).forEach((k) => {
+                                    if (k.startsWith('italostudy_onb3')) localStorage.removeItem(k);
+                                });
+                            } catch { /* ignore */ }
+                            try {
+                                await refreshProfile();
+                            } catch { /* ignore */ }
+                            redirectTimerRef.current = window.setTimeout(() => {
+                                navigate('/dashboard?upgraded=1', { replace: true });
+                            }, 1400);
+                        }
                         return;
                     }
 
@@ -134,6 +153,11 @@ export default function PaymentCallback() {
             }
         };
         verify();
+        return () => {
+            if (redirectTimerRef.current) {
+                window.clearTimeout(redirectTimerRef.current);
+            }
+        };
     }, [orderId]);
 
     const copyId = () => {
@@ -341,11 +365,14 @@ export default function PaymentCallback() {
                                 <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="space-y-2">
                                     <button
                                         onClick={() => {
+                                            if (redirectTimerRef.current) {
+                                                window.clearTimeout(redirectTimerRef.current);
+                                            }
                                             if (uiStatus === 'success') {
                                                 if (isStoreOrder) {
                                                     window.location.replace('https://store.italostudy.com/orders');
                                                 } else {
-                                                    navigate('/dashboard');
+                                                    navigate('/dashboard?upgraded=1', { replace: true });
                                                 }
                                             } else if (uiStatus === 'pending') {
                                                 navigate('/billing');

@@ -16,6 +16,7 @@ import { MultipleChoiceQuestion, TrueFalseQuestion, GapFillQuestion, MultiSelect
 import { Textarea } from "@/components/ui/textarea";
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { ReportQuestionDialog } from '@/components/ReportQuestionDialog';
+import DOMPurify from 'dompurify';
 
 type IELTSResourceType = 'reading' | 'listening' | 'writing';
 
@@ -529,7 +530,7 @@ export default function MobileIELTSPlayer({
                                     {currentResource?.image_url && (
                                         <img src={currentResource.image_url} className="w-full rounded-2xl border border-border/40 mb-6" alt="Diagram" />
                                     )}
-                                    <div dangerouslySetInnerHTML={{ __html: currentResource?.content }} className="text-slate-600 dark:text-slate-400 leading-relaxed" />
+                                    <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(currentResource?.content || '') }} className="text-slate-600 dark:text-slate-400 leading-relaxed" />
                                 </div>
                             )}
 
@@ -542,7 +543,7 @@ export default function MobileIELTSPlayer({
                                         <h2 className="text-xl font-black uppercase tracking-tight">{currentResource?.title}</h2>
                                         <p className="text-[10px] font-black uppercase tracking-[0.3em] opacity-40 mt-2">Part {currentResourceIndex + 1} of {resources.length}</p>
                                     </div>
-                                    <div dangerouslySetInnerHTML={{ __html: currentResource?.content }} className="text-xs text-muted-foreground max-w-xs" />
+                                    <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(currentResource?.content || '') }} className="text-xs text-muted-foreground max-w-xs" />
                                 </div>
                             )}
 

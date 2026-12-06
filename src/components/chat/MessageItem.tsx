@@ -110,9 +110,10 @@ const renderContent = (content: string, isOwn: boolean, searchQuery?: string) =>
             );
         }
 
-        // Highlight text if searchQuery exists
+        // Highlight text if searchQuery exists safely without ReDoS
         if (searchQuery && part.toLowerCase().includes(searchQuery.toLowerCase())) {
-            const subParts = part.split(new RegExp(`(${searchQuery})`, 'gi'));
+            const escapedQuery = searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const subParts = part.split(new RegExp(`(${escapedQuery})`, 'gi'));
             return (
                 <span key={i}>
                     {subParts.map((subPart, j) =>

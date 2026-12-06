@@ -224,8 +224,21 @@ export default function TestPage() {
 
     if (isMockExam && effectiveExamConfig?.sections) {
       // PRO MODE: Follow the Official Exam Model Structure strictly
+      const isCents = effectiveExamConfig.id === 'cent-s-prep' || test.exam_type?.includes('cent-s');
+      const hasReading = questions.some(q => {
+        const sec = (q.section_name || q.subject || q.topic || '').toLowerCase();
+        return sec.includes('reading') || sec.includes('comprehension');
+      });
+
+      // Backward compatibility: If it's an existing CEnT-S mock with 55 or fewer questions
+      // and no reading questions, preserve the legacy 5 sections (110 min).
+      let configSections = effectiveExamConfig.sections;
+      if (isCents && !hasReading && questions.length <= 55) {
+        configSections = configSections.filter(s => !s.name.toLowerCase().includes('reading') && !s.name.toLowerCase().includes('comprehension'));
+      }
+
       let currentStart = 0;
-      return effectiveExamConfig.sections.map((officialSec: any) => {
+      return configSections.map((officialSec: any) => {
         const sec: Section = {
           name: officialSec.name,
           icon: officialSec.icon || '📝',
@@ -569,7 +582,12 @@ export default function TestPage() {
         const stage = restoredSection !== null ? restoredSection + 1 : (typeof (testData as any).current_stage === 'number' ? (testData as any).current_stage : 1);
 
         const resolvedConfig = (testData.exam_type && allExams[testData.exam_type]) ? allExams[testData.exam_type] : (activeExam || Object.values(allExams)[0]);
-        const currentSec = resolvedConfig.sections[stage - 1];
+        let sectionsList = resolvedConfig?.sections || [];
+        const isCents = resolvedConfig?.id === 'cent-s-prep' || testData.exam_type?.includes('cent-s');
+        if (isCents && (testData.time_limit_minutes <= 110 || (testData.total_questions > 0 && testData.total_questions <= 55))) {
+          sectionsList = sectionsList.filter(s => !s.name.toLowerCase().includes('reading') && !s.name.toLowerCase().includes('comprehension'));
+        }
+        const currentSec = sectionsList[stage - 1];
         if (currentSec) {
           // Restore saved section time or use default
           const savedSectionTime = testData.section_time_remaining_seconds;

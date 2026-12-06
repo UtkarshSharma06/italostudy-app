@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useExam } from '@/context/ExamContext';
 import { X } from 'lucide-react';
 import { cn } from "@/lib/utils";
+import DOMPurify from 'dompurify';
 
 /** Strip full HTML document wrapper — extracts styles from head + body content */
 function extractBodyContent(html: string): string {
@@ -26,137 +27,13 @@ function extractBodyContent(html: string): string {
     return styleBlocks.join('\n') + '\n' + bodyContent;
 }
 
-/** Re-execute scripts inside a container — dangerouslySetInnerHTML ignores them */
-function activateScripts(container: HTMLElement) {
-    container.querySelectorAll('script').forEach((oldScript) => {
-        // Prevent double activation
-        if (oldScript.dataset.activated) return;
-        oldScript.dataset.activated = 'true';
-
-        // Find the specific announcement block this script belongs to
-        const parentBlock = oldScript.closest('[id^="ann-"]');
-        const announcementId = parentBlock?.id || container.id || `banner-${Math.random().toString(36).substr(2, 9)}`;
-
-        const newScript = document.createElement('script');
-        Array.from(oldScript.attributes).forEach(attr =>
-            newScript.setAttribute(attr.name, attr.value)
-        );
-        
-        newScript.textContent = `
-            (function(window, globalThis, self, setInterval, setTimeout, requestAnimationFrame) {
-                const __annId = "${announcementId}";
-                const __originalSetInterval = window.setInterval;
-                const __originalSetTimeout = window.setTimeout;
-                const __originalRAF = window.requestAnimationFrame;
-
-                const isAlive = () => !!document.getElementById(__annId);
-
-                // Proxy setInterval
-                const _setInterval = (fn, delay, ...args) => {
-                    const id = __originalSetInterval(() => {
-                        if (!isAlive()) {
-                            clearInterval(id);
-                            return;
-                        }
-                        try {
-                            if (typeof fn === 'function') fn(...args);
-                            else eval(fn);
-                        } catch (e) {
-                            if (e.message.includes('null') || e.message.includes('innerText') || e.message.includes('innerHTML')) {
-                                clearInterval(id);
-                                console.debug("Banner script auto-stopped (DOM null):", e.message);
-                            }
-                        }
-                    }, delay);
-                    return id;
-                };
-
-                // Proxy setTimeout
-                const _setTimeout = (fn, delay, ...args) => {
-                    return __originalSetTimeout(() => {
-                        if (!isAlive()) return;
-                        try {
-                            if (typeof fn === 'function') fn(...args);
-                            else eval(fn);
-                        } catch (e) {
-                            console.debug("Banner timeout suppressed error:", e.message);
-                        }
-                    }, delay);
-                };
-
-                // Proxy requestAnimationFrame
-                const _requestAnimationFrame = (fn) => {
-                    return __originalRAF((timestamp) => {
-                        if (!isAlive()) return;
-                        try {
-                            fn(timestamp);
-                        } catch (e) {
-                            console.debug("Banner RAF suppressed error:", e.message);
-                        }
-                    });
-                };
-
-                // Create a proxy for window/globalThis to intercept calls to setInterval/setTimeout
-                const proxyHandler = {
-                    get(target, prop) {
-                        if (prop === 'setInterval') return _setInterval;
-                        if (prop === 'setTimeout') return _setTimeout;
-                        if (prop === 'requestAnimationFrame') return _requestAnimationFrame;
-                        const val = target[prop];
-                        return typeof val === 'function' ? val.bind(target) : val;
-                    }
-                };
-                const proxy = new Proxy(targetWindow, proxyHandler);
-
-                try {
-                    if (!isAlive()) return;
-                    ${oldScript.textContent}
-                } catch (e) {
-                    console.debug("Banner initial execution error:", e.message);
-                }
-            })(window, globalThis, self, undefined, undefined, undefined); 
-        `.replace('undefined, undefined, undefined', '_setInterval, _setTimeout, _requestAnimationFrame')
-         .replace('targetWindow', 'window');
-        
-        // Note: The IIFE structure above is slightly complex to ensure we shadow correctly
-        // We'll simplify the injection for reliability
-        newScript.textContent = `
-            (function() {
-                const __annId = "${announcementId}";
-                const isAlive = () => !!document.getElementById(__annId);
-
-                const setInterval = (fn, delay, ...args) => {
-                    const id = window.setInterval(() => {
-                        if (!isAlive()) { clearInterval(id); return; }
-                        try { if (typeof fn === 'function') fn(...args); else eval(fn); }
-                        catch (e) { 
-                            if (e.message.includes('null') || e.message.includes('innerText')) {
-                                clearInterval(id);
-                                console.debug("Banner script auto-stopped:", e.message);
-                            }
-                        }
-                    }, delay);
-                    return id;
-                };
-
-                const setTimeout = (fn, delay, ...args) => {
-                    return window.setTimeout(() => {
-                        if (!isAlive()) return;
-                        try { if (typeof fn === 'function') fn(...args); else eval(fn); }
-                        catch (e) { console.debug("Banner timeout suppressed:", e.message); }
-                    }, delay);
-                };
-
-                try {
-                    if (!isAlive()) return;
-                    ${oldScript.textContent}
-                } catch (e) {
-                    console.debug("Banner execution error:", e.message);
-                }
-            })();
-        `;
-
-        oldScript.parentNode?.replaceChild(newScript, oldScript);
+/** Sanitize announcement HTML to prevent XSS while allowing styling and layout */
+function sanitizeAnnouncementHtml(html: string): string {
+    return DOMPurify.sanitize(html, {
+        ADD_TAGS: ['style'],
+        ADD_ATTR: ['target', 'data-action', 'data-path', 'data-ann-id'],
+        FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'],
+        FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'javascript:']
     });
 }
 
@@ -314,19 +191,9 @@ export default function AnnouncementBar({ previewData }: AnnouncementBarProps) {
     }, [announcements]);
 
     const bannerContainerRef = useRef<HTMLDivElement>(null);
-    const activatedBanners = useRef<Set<string>>(new Set());
 
     const banners = announcements.filter(ann => !ann.page_target.startsWith('public_popup'));
     const popups = announcements.filter(ann => ann.page_target.startsWith('public_popup'));
-
-    // Re-execute scripts once per banner (dangerouslySetInnerHTML ignores <script> tags)
-    useEffect(() => {
-        if (!bannerContainerRef.current) return;
-        const newBannerIds = banners.map(b => b.id).join(',');
-        if (activatedBanners.current.has(newBannerIds)) return;
-        activatedBanners.current.add(newBannerIds);
-        activateScripts(bannerContainerRef.current);
-    });
 
     const handleContainerClick = (e: React.MouseEvent) => {
         const target = e.target as HTMLElement;
@@ -386,11 +253,11 @@ export default function AnnouncementBar({ previewData }: AnnouncementBarProps) {
                                 style={{ overflow: 'hidden' }}
                                 data-ann-id={ann.id}
                             >
-                                {/* HTML Banner Content */}
+                                {/* HTML Banner Content — Sanitized */}
                                 <div
                                     style={{ width: '100%', overflow: 'hidden' }}
                                     dangerouslySetInnerHTML={{
-                                        __html: `<style>.ann-root{width:100%;overflow:hidden;box-sizing:border-box;}.ann-root>*{width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;}</style><div class="ann-root">${htmlToRender}</div>`
+                                        __html: sanitizeAnnouncementHtml(`<style>.ann-root{width:100%;overflow:hidden;box-sizing:border-box;}.ann-root>*{width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;}</style><div class="ann-root">${htmlToRender}</div>`)
                                     }}
                                 />
                                 {/* Strategic Close Button — React element, always on top */}
@@ -432,7 +299,7 @@ export default function AnnouncementBar({ previewData }: AnnouncementBarProps) {
                                 >
                                     <div 
                                         className="shadow-[0_20px_50px_rgba(0,0,0,0.3)] rounded-[32px] overflow-hidden border border-white/10 w-fit"
-                                        dangerouslySetInnerHTML={{ __html: ann.content }}
+                                        dangerouslySetInnerHTML={{ __html: sanitizeAnnouncementHtml(ann.content) }}
                                     />
                                     <button 
                                         onClick={() => handleDismiss(ann.id)}

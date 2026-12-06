@@ -77,9 +77,10 @@ export default function StudentProfile({ hideLayout = false }: { hideLayout?: bo
 
         setLoading(true);
         try {
+            const isOwner = user && (user.id === id || user.user_metadata?.username === username);
             let query = supabase
                 .from('profiles')
-                .select('id, display_name, avatar_url, selected_plan, selected_exam, created_at');
+                .select(isOwner ? 'id, display_name, avatar_url, selected_plan, selected_exam, created_at' : 'id, display_name, avatar_url, selected_exam, created_at');
 
             if (id) {
                 query = query.eq('id', id);
@@ -94,15 +95,12 @@ export default function StudentProfile({ hideLayout = false }: { hideLayout?: bo
                 return;
             }
 
-            let plan = data.selected_plan || 'explorer';
-            if (user && user.id === id && profile?.selected_plan) {
-                plan = profile.selected_plan;
-            }
+            let plan = isOwner ? ((data as any).selected_plan || profile?.selected_plan || 'student') : 'student';
 
             setProfileData({
                 display_name: data.display_name || "Student",
                 avatar_url: data.avatar_url,
-                plan,
+                plan: isOwner ? plan : 'Student',
                 created_at: data.created_at || new Date().toISOString()
             });
         } catch (error) {

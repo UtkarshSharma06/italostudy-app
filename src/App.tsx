@@ -115,7 +115,6 @@ const CourseSubjectView = lazy(() => import("./pages/CourseSubjectView"));
 const CourseChapterView = lazy(() => import("./pages/CourseChapterView"));
 const CoursePaymentCallback = lazy(() => import("./pages/CoursePaymentCallback"));
 const BundlePaymentCallback = lazy(() => import("./pages/BundlePaymentCallback"));
-const Chat = lazy(() => import("./pages/Chat"));
 
 const MobileBilling = lazy(() => import("@/mobile/pages/MobileBilling"));
 const MobileDetailedAnalysis = lazy(() => import("@/mobile/pages/MobileDetailedAnalysis"));
@@ -234,6 +233,11 @@ const DynamicRedirect = ({ to }: { to: string }) => {
   return <Navigate to={path} replace />;
 };
 
+const MobileDashboardRedirect = () => {
+  const location = useLocation();
+  return <Navigate to={`/mobile/dashboard${location.search || ''}`} replace />;
+};
+
 const StatusRedirect = () => {
   useEffect(() => {
     window.location.replace('/status.html');
@@ -338,7 +342,8 @@ const WebRouter = ({ user, authLoading }: { user: any, authLoading: boolean }) =
       <Route path="/bookmarks" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Bookmarks /></ProtectedRoute>} />
       <Route path="/notes" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><NotesAndPdfs /></ProtectedRoute>} />
       <Route path="/courses" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Courses /></ProtectedRoute>} />
-      <Route path="/Doubtster" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Chat /></ProtectedRoute>} />
+      <Route path="/Doubtster" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/doubtster" element={<Navigate to="/dashboard" replace />} />
     </Route>
 
     {/* Courses Cluster */}
@@ -346,11 +351,10 @@ const WebRouter = ({ user, authLoading }: { user: any, authLoading: boolean }) =
     <Route path="/courses/:courseId/checkout" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><CourseCheckout /></ProtectedRoute>} />
     <Route path="/courses/:courseId/subject/:subjectId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><CourseSubjectView /></ProtectedRoute>} />
     <Route path="/courses/:courseId/subject/:subjectId/chapter/:chapterId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><CourseChapterView /></ProtectedRoute>} />
-    {/* Course payment callback — SEPARATE from /payment/callback (subscriptions) and store orders */}
-    {/* No ProtectedRoute — callback handles session rehydration internally after payment redirect */}
-    <Route path="/course-payment/callback" element={<CoursePaymentCallback />} />
+    {/* Course payment callback — protected to prevent unauthorized probing */}
+    <Route path="/course-payment/callback" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><CoursePaymentCallback /></ProtectedRoute>} />
     {/* Bundle payment callback — verifies course + guides subscription completion */}
-    <Route path="/bundle-payment/callback" element={<BundlePaymentCallback />} />
+    <Route path="/bundle-payment/callback" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><BundlePaymentCallback /></ProtectedRoute>} />
     
     {/* Marketing Redirects */}
     <Route path="/blog" element={<HardRedirectToMarketing path="blog" />} />
@@ -368,8 +372,8 @@ const WebRouter = ({ user, authLoading }: { user: any, authLoading: boolean }) =
     <Route path="/refund" element={<HardRedirectToMarketing path="refund" />} />
     
     {/* Exam Experience Cluster */}
-    <Route path="/waiting-room/:sessionId" element={<InternationalMockWaitingRoom />} />
-    <Route path="/solutions/:sessionId" element={<PublicSolutions />} />
+    <Route path="/waiting-room/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><InternationalMockWaitingRoom /></ProtectedRoute>} />
+    <Route path="/solutions/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><PublicSolutions /></ProtectedRoute>} />
     <Route path="/mock-results/:id" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MockExamResults /></ProtectedRoute>} />
     <Route path="/detailed-analysis/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><DetailedAnalysis /></ProtectedRoute>} />
     <Route path="/mock-guidelines" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MockGuidelines /></ProtectedRoute>} />
@@ -404,7 +408,7 @@ const WebRouter = ({ user, authLoading }: { user: any, authLoading: boolean }) =
     
     {/* Misc */}
     <Route path="/pricing" element={<Pricing />} />
-    <Route path="/payment/callback" element={<PaymentCallback />} />
+    <Route path="/payment/callback" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><PaymentCallback /></ProtectedRoute>} />
     <Route path="/download-app" element={<DownloadApp />} />
     
     <Route path="*" element={<Navigate to="/" replace />} />
@@ -421,8 +425,8 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
         } />
         <Route path="/auth" element={<MobileAuth />} />
         <Route path="/mobile/auth" element={<MobileAuth />} />
-        {/* FIX: Redirect bare /dashboard to /mobile/dashboard to prevent double-redirect */}
-        <Route path="/dashboard" element={<Navigate to="/mobile/dashboard" replace />} />
+        {/* FIX: Redirect bare /dashboard to /mobile/dashboard while preserving query params */}
+        <Route path="/dashboard" element={<MobileDashboardRedirect />} />
 
         {/* Premium Custom Mobile Pages */}
         <Route path="/mobile/dashboard" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin']}><MobileDashboard /></ProtectedRoute>} />
@@ -444,7 +448,8 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
         <Route path="/mobile/bookmarks" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileBookmarks /></ProtectedRoute>} />
         <Route path="/mobile/notes" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileNotesAndPdfs /></ProtectedRoute>} />
         <Route path="/mobile/notes/:subjectId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSubjectNotes /></ProtectedRoute>} />
-        <Route path="/mobile/Doubtster" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Chat /></ProtectedRoute>} />
+        <Route path="/mobile/Doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
+        <Route path="/mobile/doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
 
         {/* Consultant & University (Mobile Native) */}
         <Route path="/mobile/apply-university" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileConcierge /></ProtectedRoute>} />
@@ -461,8 +466,8 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
         <Route path="/mobile/sectioned-test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSectionedTest /></ProtectedRoute>} />
         <Route path="/mobile/results/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileResults /></ProtectedRoute>} />
         <Route path="/mobile/detailed-analysis/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileDetailedAnalysis /></ProtectedRoute>} />
-        <Route path="/mobile/waiting-room/:sessionId" element={<MobileMockWaitingRoom />} />
-        <Route path="/mobile/solutions/:sessionId" element={<PublicSolutions />} />
+        <Route path="/mobile/waiting-room/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockWaitingRoom /></ProtectedRoute>} />
+        <Route path="/mobile/solutions/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><PublicSolutions /></ProtectedRoute>} />
         <Route path="/mobile/mock-guidelines" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockGuidelines /></ProtectedRoute>} />
         <Route path="/mobile/start-test" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStartTest /></ProtectedRoute>} />
         <Route path="/mobile/study-planner" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><StudyPlanner /></ProtectedRoute>} />
@@ -488,7 +493,8 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
         <Route path="/history" element={<Navigate to="/mobile/history" replace />} />
         <Route path="/bookmarks" element={<Navigate to="/mobile/bookmarks" replace />} />
         <Route path="/notes" element={<Navigate to="/mobile/notes" replace />} />
-        <Route path="/Doubtster" element={<Navigate to="/mobile/Doubtster" replace />} />
+        <Route path="/Doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
+        <Route path="/doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
         <Route path="/study-planner" element={<Navigate to="/mobile/study-planner" replace />} />
         <Route path="/practice" element={<Navigate to="/mobile/practice" replace />} />
         <Route path="/analytics" element={<Navigate to="/mobile/analytics" replace />} />
@@ -512,8 +518,8 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
         <Route path="/u/:username" element={<DynamicRedirect to="/mobile/u/:username" />} />
         <Route path="/test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileTest /></ProtectedRoute>} />
         <Route path="/results/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileResults /></ProtectedRoute>} />
-        <Route path="/waiting-room/:sessionId" element={<MobileMockWaitingRoom />} />
-        <Route path="/solutions/:sessionId" element={<PublicSolutions />} />
+        <Route path="/waiting-room/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockWaitingRoom /></ProtectedRoute>} />
+        <Route path="/solutions/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><PublicSolutions /></ProtectedRoute>} />
         <Route path="/start-test" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStartTest /></ProtectedRoute>} />
 
         {/* Courses Cluster — wrapped in MobileLayout for native header + dock */}
@@ -543,8 +549,9 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
           </ProtectedRoute>
         } />
 
-        <Route path="/course-payment/callback" element={<CoursePaymentCallback />} />
-        <Route path="/bundle-payment/callback" element={<BundlePaymentCallback />} />
+        <Route path="/payment/callback" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><PaymentCallback /></ProtectedRoute>} />
+        <Route path="/course-payment/callback" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><CoursePaymentCallback /></ProtectedRoute>} />
+        <Route path="/bundle-payment/callback" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><BundlePaymentCallback /></ProtectedRoute>} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/download-app" element={<DownloadApp />} />
 
@@ -777,7 +784,7 @@ const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isM
         {isMobile ? (
           // Use HashRouter ONLY for Native APK, BrowserRouter for Mobile Web
           isNative ? (
-            <HashRouter>
+            <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <GlobalActivityTracker />
               <ToasterProvider />
               <Suspense fallback={null}><SecurityEnforcer /></Suspense>
@@ -790,7 +797,7 @@ const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isM
               )}
             </HashRouter>
           ) : (
-            <BrowserRouter>
+            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <GlobalActivityTracker />
               <ToasterProvider />
               <Suspense fallback={null}><SecurityEnforcer /></Suspense>
@@ -803,7 +810,7 @@ const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isM
             </BrowserRouter>
           )
         ) : (
-          <BrowserRouter>
+          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <GlobalActivityTracker />
             <ToasterProvider />
             <Suspense fallback={null}><SecurityEnforcer /></Suspense>

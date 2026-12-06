@@ -83,85 +83,33 @@ export default function Pricing() {
             return;
         }
 
+        // Paid plans MUST go through secure payment checkout
+        if (planId !== 'explorer') {
+            handleLiveCheckout(planId);
+            return;
+        }
+
         setIsUpdating(planId);
         try {
-            const plan = config?.plans.find(p => p.id === planId);
-            const cycle = getPlanCycle(plan);
-            const tierMap: any = { 'explorer': 'initiate', 'pro': 'pro', 'elite': 'global', 'global': 'global' };
-
-            // Handle both camelCase and snake_case for robustness (cast to any to satisfy TS)
-            const durationValue = cycle?.durationValue || (cycle as any)?.duration_value || (
-                planId === 'explorer' ? null :
-                    cycle?.name?.toLowerCase().includes('day') ? 1 :
-                        cycle?.name?.toLowerCase().includes('daily') ? 1 :
-                            cycle?.name?.toLowerCase().includes('week') ? 7 :
-                                1
-            );
-            const durationUnit = (cycle?.durationUnit || (cycle as any)?.duration_unit || (
-                (cycle?.name?.toLowerCase().includes('day') || cycle?.name?.toLowerCase().includes('daily') || cycle?.name?.toLowerCase().includes('week')) ? 'days' :
-                    'months'
-            )) as 'days' | 'months' | 'years';
-
-            // IF plan is explorer (free), we usually want null expiry
-            const isFree = planId === 'explorer' || (cycle?.price === 0);
-            const newExpiry = isFree ? null : add(new Date(), {
-                [durationUnit]: durationValue || 1
-            }).toISOString();
-
-            const { error } = await supabase
-                .from('profiles')
-                .update({
-                    selected_plan: planId,
-                    subscription_tier: tierMap[planId] || 'pro',
-                    subscription_expiry_date: newExpiry
-                })
-                .eq('id', user.id);
-
-            if (error) throw error;
-
-            // Record a $0 transaction for the audit log if free/beta upgrade
-            if (isFree || config?.mode === 'beta') {
-                await supabase
-                    .from('transactions')
-                    .insert({
-                        user_id: user.id,
-                        amount: 0,
-                        currency: 'EUR',
-                        status: 'completed',
-                        payment_method: 'beta',
-                        plan_id: planId,
-                        provider_transaction_id: `BETA_${Math.random().toString(36).substring(2, 11).toUpperCase()}`,
-                        metadata: {
-                            type: 'beta_upgrade',
-                            upgraded_at: new Date().toISOString(),
-                            provider_status: 'succeeded',
-                            duration_value: isFree ? null : durationValue,
-                            duration_unit: isFree ? null : durationUnit
-                        }
-                    });
+            try {
+                await supabase.functions.invoke('cancel-subscription');
+            } catch (e) {
+                console.warn('Subscription cancellation error:', e);
             }
+
+            const { error } = await (supabase as any).rpc('switch_to_explorer_plan');
+            if (error) throw error;
 
             await refreshProfile();
             toast({
                 title: "Plan Updated",
-                description: `Success! Your access level has been updated to the ${planId.toUpperCase()} tier.`,
+                description: "You have switched to the Explorer tier.",
             });
             navigate('/dashboard');
-
-            // Notify if Downgrading to Explorer
-            if (planId === 'explorer') {
-                await supabase.functions.invoke('send-push', {
-                    body: {
-                        title: "We're sorry to see you go! 😢",
-                        body: "You've switched to the Explorer plan. You will no longer receive seat alerts or be able to use the bot commands. Come back anytime!",
-                        data: { target_user_id: user.id }
-                    }
-                });
-            }
         } catch (error: any) {
             toast({
                 title: "Update Failed",
-                description: error.message,
+                description: error.message || "Could not switch to Explorer plan.",
                 variant: "destructive"
             });
         } finally {
@@ -217,7 +165,7 @@ export default function Pricing() {
     }
 
     const basePlans = config.plans.filter(p => p.isVisible !== false);
-    
+
     // Inject the Courses Card
     const coursesPlan = {
         id: 'courses',
@@ -229,10 +177,10 @@ export default function Pricing() {
         quarterlyPrice: 0,
         regionalPrices: {}
     };
-    
+
     // Set isPopular for Global and Courses
-    const mappedBase = basePlans.map((p: any) => ({ 
-        ...p, 
+    const mappedBase = basePlans.map((p: any) => ({
+        ...p,
         isPopular: p.id === 'global' || p.name?.toLowerCase().includes('global'),
         ribbonText: (p.id === 'global' || p.name?.toLowerCase().includes('global')) ? 'MOST POPULAR' : undefined
     }));
@@ -489,10 +437,10 @@ export default function Pricing() {
                                         onClick={() => {
                                             if (plan.id === 'courses') {
                                                 navigate('/courses');
-                                            } else if (config.mode === 'live') {
-                                                handleLiveCheckout(plan.id);
+                                            } else if (plan.id === 'explorer') {
+                                                handlePlanSelect('explorer');
                                             } else {
-                                                handlePlanSelect(plan.id);
+                                                handleLiveCheckout(plan.id);
                                             }
                                         }}
                                         disabled={isUpdating !== null || profile?.selected_plan === plan.id || isDowngrade}

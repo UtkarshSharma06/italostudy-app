@@ -20,6 +20,7 @@ import { usePageVisibility } from '@/hooks/usePageVisibility';
 import { MaintenanceOverlay } from '@/components/MaintenanceOverlay';
 import { MobileHeaderSkeleton, MobileBottomBarSkeleton } from '@/components/SkeletonLoader';
 import { getSkeletonForPath } from '@/lib/skeletons';
+import { openDoubtsterIntro } from '@/lib/doubtster';
 
 const AnnouncementBar = lazy(() => import('@/components/AnnouncementBar'));
 const PremiumSuccessAnimation = lazy(() => import('@/components/PremiumSuccessAnimation').then(module => ({ default: module.PremiumSuccessAnimation })));
@@ -288,6 +289,17 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2">
+            <button
+              id="doubtster-header-btn"
+              onClick={() => openDoubtsterIntro()}
+              className="flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 active:scale-95 transition-all shadow-sm"
+              title="Doubtster — Coming Soon"
+            >
+              <img src="/doubtster-icon.svg" alt="" className="w-4 h-4 rounded-xs object-contain" />
+              <span className="text-[9px] font-black uppercase tracking-widest hidden sm:block">DOUBTSTER</span>
+              <span className="text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white leading-none">SOON</span>
+            </button>
+
             {/* CEnT-S Slot Tracker button — only for cent-s-prep exam */}
             {activeExam?.id === 'cent-s-prep' && (
               <button

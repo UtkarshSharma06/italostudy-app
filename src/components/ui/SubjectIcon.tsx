@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 
 export function getSubjectColorClass(subjectName: string): string {
   const nameLower = subjectName.toLowerCase();
+  if (nameLower.includes('reading') || nameLower.includes('comprehension')) return "bg-rose-50 text-rose-500 dark:bg-rose-500/10 dark:text-rose-400";
   if (nameLower.includes('math')) return "bg-purple-50 text-purple-600 dark:bg-purple-500/10 dark:text-purple-400";
   if (nameLower.includes('reasoning') || nameLower.includes('logic')) return "bg-green-50 text-green-500 dark:bg-green-500/10 dark:text-green-400";
   if (nameLower.includes('bio')) return "bg-blue-50 text-blue-500 dark:bg-blue-500/10 dark:text-blue-400";
@@ -22,6 +23,10 @@ export const SubjectIcon: React.FC<SubjectIconProps> = ({
   fallbackIcon = '📝'
 }) => {
   const nameLower = subjectName.toLowerCase();
+
+  if (nameLower.includes('reading') || nameLower.includes('comprehension')) {
+    return <span className={cn("text-[26px] drop-shadow-sm leading-none shrink-0 flex items-center justify-center", className)}>📖</span>;
+  }
 
   if (nameLower.includes('math')) {
     return (

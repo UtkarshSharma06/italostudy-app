@@ -114,7 +114,7 @@ export default function Footer() {
                 <div className="pt-8 border-t border-slate-200 flex flex-col md:flex-row justify-between items-center gap-6">
                     <div className="flex flex-col items-center md:items-start gap-1">
                         <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
-                            © {new Date().getFullYear()} ITALOSTUDY. ALL RIGHTS RESERVED.
+                            © {new Date().getFullYear()} ITALOSTUDY PRIVATE LIMITED. ALL RIGHTS RESERVED.
                         </p>
                     </div>
 

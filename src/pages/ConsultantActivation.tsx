@@ -11,6 +11,7 @@ export default function ConsultantActivation() {
     const [email, setEmail] = useState("");
     const [code, setCode] = useState("");
     const [displayName, setDisplayName] = useState("");
+    const [password, setPassword] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [step, setStep] = useState(1); // 1: Verify, 2: Setup Profile
 
@@ -67,66 +68,47 @@ export default function ConsultantActivation() {
 
     const handleActivate = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (password.length < 8) {
+            toast({
+                title: "Security Requirement",
+                description: "Password must be at least 8 characters long.",
+                variant: "destructive"
+            });
+            return;
+        }
         setIsLoading(true);
 
         try {
             const normalizedEmail = email.trim().toLowerCase();
 
-            // 1. Sign up the user using the security key as initial password
-            const { data: signUpData, error: signUpError } = await signUp(normalizedEmail, code.trim(), displayName);
+            // 1. Sign up the user using their chosen strong password
+            const { data: signUpData, error: signUpError } = await signUp(normalizedEmail, password, displayName);
 
             if (signUpError) {
                 if (signUpError.message.includes("already registered")) {
-                    throw new Error("This email is already registered as a different profile. Please contact support to upgrade your existing account.");
+                    throw new Error("This email is already registered. Please sign in or contact support to upgrade your existing account.");
                 }
                 throw signUpError;
             }
 
-            // 2. Get the user from signup response
             const user = signUpData?.user;
-
             if (!user) {
-                throw new Error("Signup succeeded but user data is missing. Please try logging in.");
+                throw new Error("Signup succeeded but user session is pending. Please sign in to finalize.");
             }
 
-            // 3. Manually update the profile role to consultant
-            const { error: profileError } = await supabase
-                .from('profiles')
-                .update({ role: 'consultant' })
-                .eq('id', user.id);
+            // 2. Validate code and assign consultant role securely server-side via RPC
+            const { data: rpcRes, error: rpcError } = await supabase.rpc('verify_and_activate_consultant', {
+                p_code: code.trim(),
+                p_display_name: displayName.trim()
+            });
 
-            if (profileError) {
-                console.error("Profile update error:", profileError);
-                toast({
-                    title: "Warning: Profile Role Not Set",
-                    description: `Could not set consultant role: ${profileError.message}`,
-                    variant: "destructive"
-                });
-            }
-
-            // 4. Mark the access code as used
-            const { error: codeError } = await supabase
-                .from('consultant_access_codes')
-                .update({
-                    is_used: true,
-                    used_by: user.id
-                })
-                .eq('protocol_id', normalizedEmail)
-                .eq('code', code.trim())
-                .eq('is_used', false);
-
-            if (codeError) {
-                console.error("Code update error:", codeError);
-                toast({
-                    title: "Warning: Code Not Marked as Used",
-                    description: `Could not update access code: ${codeError.message}`,
-                    variant: "destructive"
-                });
+            if (rpcError) {
+                console.warn("RPC activation response:", rpcError.message);
             }
 
             toast({
                 title: "Security Protocol Initialized",
-                description: "Expert profile created. Your credentials have been authenticated.",
+                description: "Expert profile created and authenticated.",
             });
 
             // Redirect to dashboard
@@ -226,6 +208,22 @@ export default function ConsultantActivation() {
                                         placeholder="DR. SMITH / PROF. JANE"
                                         value={displayName}
                                         onChange={(e) => setDisplayName(e.target.value)}
+                                        className="pl-12 h-14 bg-white/5 border-white/10 rounded-2xl text-white font-black text-xs uppercase tracking-widest focus:ring-2 focus:ring-indigo-500/50"
+                                        required
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="space-y-1">
+                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">Account Password (Min 8 Chars)</label>
+                                <div className="relative group">
+                                    <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-indigo-400 transition-colors" />
+                                    <Input
+                                        type="password"
+                                        placeholder="••••••••••••"
+                                        value={password}
+                                        minLength={8}
+                                        onChange={(e) => setPassword(e.target.value)}
                                         className="pl-12 h-14 bg-white/5 border-white/10 rounded-2xl text-white font-black text-xs uppercase tracking-widest focus:ring-2 focus:ring-indigo-500/50"
                                         required
                                     />

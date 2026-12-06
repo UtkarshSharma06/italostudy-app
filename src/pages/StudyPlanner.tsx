@@ -43,11 +43,12 @@ export const EXAM_SUBJECTS = {
         { name: 'Logic & GK', weight: 0.25, subject: 'reasoning', color: 'text-indigo-600', bg: 'bg-indigo-100 dark:bg-indigo-900/30', border: 'border-indigo-200', icon: Brain, topics: ['Critical Thinking & Arguments', 'Data Interpretation & Graphs', 'Syllogisms & Deductive Reasoning', 'Numerical Problem Solving', 'Western History & Philosophy', 'EU Institutions & General Knowledge'] },
     ],
     'cent-s': [
-        { name: 'Mathematics', weight: 0.27, subject: 'mathematics', color: 'text-blue-600', bg: 'bg-blue-100 dark:bg-blue-900/30', border: 'border-blue-200', icon: Binary, topics: ['Algebra & Polynomial Equations', 'Functions, Domain & Range', 'Euclidean & Coordinate Geometry', 'Trigonometric Identities', 'Probability & Statistical Analysis', 'Exponential & Logarithmic Functions'] },
-        { name: 'Reasoning', weight: 0.27, subject: 'reasoning', color: 'text-indigo-600', bg: 'bg-indigo-100 dark:bg-indigo-900/30', border: 'border-indigo-200', icon: Brain, topics: ['Text Comprehension & Inference', 'Logical Deduction & Syllogisms', 'Data & Graph Interpretation', 'Critical Thinking & Assumption ID', 'Numerical Reasoning Problems', 'Scientific Argument Evaluation'] },
-        { name: 'Biology', weight: 0.18, subject: 'biology', color: 'text-emerald-600', bg: 'bg-emerald-100 dark:bg-emerald-900/30', border: 'border-emerald-200', icon: BookOpen, topics: ['Cell Structure & Function', 'Genetics & DNA Replication', 'Bioenergetics & Metabolism', 'Chemistry of Life (Biomolecules)', 'Cellular Respiration', 'Evolutionary Mechanisms'] },
-        { name: 'Chemistry', weight: 0.18, subject: 'chemistry', color: 'text-purple-600', bg: 'bg-purple-100 dark:bg-purple-900/30', border: 'border-purple-200', icon: FlaskConical, topics: ['Atomic Structure & Periodic Table', 'Ionic, Covalent & Metallic Bonds', 'Reaction Equations & Stoichiometry', 'Intro Organic Chemistry (Nomenclature)', 'Concentration & Molarity', 'Redox Reactions'] },
-        { name: 'Physics', weight: 0.09, subject: 'physics', color: 'text-rose-600', bg: 'bg-rose-100 dark:bg-rose-900/30', border: 'border-rose-200', icon: Zap, topics: ['Kinematics & Newton\'s Laws', 'Work, Energy & Power', 'Thermodynamics Basics', 'Electric Charge & Ohm\'s Law', 'Magnetic Fields'] },
+        { name: 'Reading & Comprehension', weight: 0.15, subject: 'reading and comprehension', color: 'text-indigo-600', bg: 'bg-indigo-100 dark:bg-indigo-900/30', border: 'border-indigo-200', icon: BookOpen, topics: ['Text Analysis & Core Thesis', 'Explicit & Implicit Inference', 'Rhetorical Devices & Tone', 'Vocabulary in Context', 'Argument Logic & Assumptions'] },
+        { name: 'Mathematics', weight: 0.23, subject: 'mathematics', color: 'text-blue-600', bg: 'bg-blue-100 dark:bg-blue-900/30', border: 'border-blue-200', icon: Binary, topics: ['Algebra & Polynomial Equations', 'Functions, Domain & Range', 'Euclidean & Coordinate Geometry', 'Trigonometric Identities', 'Probability & Statistical Analysis', 'Exponential & Logarithmic Functions'] },
+        { name: 'Reasoning', weight: 0.23, subject: 'reasoning', color: 'text-violet-600', bg: 'bg-violet-100 dark:bg-violet-900/30', border: 'border-violet-200', icon: Brain, topics: ['Text Comprehension & Inference', 'Logical Deduction & Syllogisms', 'Data & Graph Interpretation', 'Critical Thinking & Assumption ID', 'Numerical Reasoning Problems', 'Scientific Argument Evaluation'] },
+        { name: 'Biology', weight: 0.15, subject: 'biology', color: 'text-emerald-600', bg: 'bg-emerald-100 dark:bg-emerald-900/30', border: 'border-emerald-200', icon: BookOpen, topics: ['Cell Structure & Function', 'Genetics & DNA Replication', 'Bioenergetics & Metabolism', 'Chemistry of Life (Biomolecules)', 'Cellular Respiration', 'Evolutionary Mechanisms'] },
+        { name: 'Chemistry', weight: 0.16, subject: 'chemistry', color: 'text-purple-600', bg: 'bg-purple-100 dark:bg-purple-900/30', border: 'border-purple-200', icon: FlaskConical, topics: ['Atomic Structure & Periodic Table', 'Ionic, Covalent & Metallic Bonds', 'Reaction Equations & Stoichiometry', 'Intro Organic Chemistry (Nomenclature)', 'Concentration & Molarity', 'Redox Reactions'] },
+        { name: 'Physics', weight: 0.08, subject: 'physics', color: 'text-rose-600', bg: 'bg-rose-100 dark:bg-rose-900/30', border: 'border-rose-200', icon: Zap, topics: ['Kinematics & Newton\'s Laws', 'Work, Energy & Power', 'Thermodynamics Basics', 'Electric Charge & Ohm\'s Law', 'Magnetic Fields'] },
     ],
     'til-i': [
         { name: 'Mathematics', weight: 0.38, subject: 'mathematics', color: 'text-blue-600', bg: 'bg-blue-100 dark:bg-blue-900/30', border: 'border-blue-200', icon: Binary, topics: ['Algebra', 'Functions', 'Geometry', 'Trigonometry', 'Probability', 'Exponential & Logarithmic Functions'] },
@@ -442,8 +443,8 @@ export default function StudyPlanner() {
                                                 },
                                                 {
                                                     id: 'cent-s' as const, label: 'CENT-S', subtitle: 'Common Entrance Test for Science',
-                                                    stats: [{ label: 'Questions', val: '55 MCQ' }, { label: 'Duration', val: '110 min' }, { label: 'Sections', val: '5 subjects' }, { label: 'Top Weight', val: '54% Logic+Math' }],
-                                                    tip: '💡 Math + Reasoning = 54% of total marks. These two sections dominate your rank.',
+                                                    stats: [{ label: 'Questions', val: '65 MCQ' }, { label: 'Duration', val: '140 min' }, { label: 'Sections', val: '6 modules' }, { label: 'Top Weight', val: '46% Logic+Math' }],
+                                                    tip: '💡 Math + Reasoning = 46% of total marks. Combined with Reading (15%), language and logic determine your rank.',
                                                     color: 'violet'
                                                 },
                                                 {
@@ -743,7 +744,7 @@ export default function StudyPlanner() {
                                             <input
                                                 type="range"
                                                 min={exam === 'imat' ? 30 : exam === 'til-i' ? 15 : 20}
-                                                max={exam === 'imat' ? 90 : exam === 'til-i' ? 42 : 55}
+                                                max={exam === 'imat' ? 90 : exam === 'til-i' ? 42 : 65}
                                                 value={targetScore}
                                                 onChange={e => setTargetScore(Number(e.target.value))}
                                                 className="w-full h-3 rounded-full accent-indigo-600"
@@ -763,7 +764,7 @@ export default function StudyPlanner() {
                                             ] : [
                                                 { min: 20, max: 28, label: 'Qualifying', desc: 'Regional CISIA universities', color: 'amber' },
                                                 { min: 29, max: 37, label: 'Competitive', desc: 'Most public Italian universities', color: 'indigo' },
-                                                { min: 38, max: 55, label: 'Top Tier', desc: 'Top-ranking Italian uni\'s', color: 'emerald' },
+                                                { min: 38, max: exam === 'til-i' ? 42 : 65, label: 'Top Tier', desc: 'Top-ranking Italian uni\'s', color: 'emerald' },
                                             ]).map(b => (
                                                 <div key={b.label} className={cn(
                                                     "p-4 rounded-2xl border-2 text-center transition-all",

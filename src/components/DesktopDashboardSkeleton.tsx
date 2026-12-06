@@ -18,7 +18,7 @@ const HeroSkeleton = () => (
         <div className="absolute top-0 right-0 w-96 h-full opacity-10 bg-[radial-gradient(circle_at_center,white,transparent_70%)]" />
 
         {/* Content */}
-        <div className="relative z-10 max-w-7xl mx-auto px-6 h-full flex items-center justify-between">
+        <div className="relative z-10 w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 h-full flex items-center justify-between">
             {/* Left: greeting + title shimmer */}
             <div className="space-y-2.5">
                 <div className="flex items-center gap-2">
@@ -205,8 +205,8 @@ export const DesktopDashboardSkeleton = () => (
         <HeroSkeleton />
 
         {/* Body */}
-        <div className="max-w-7xl mx-auto w-full px-6 py-6">
-            <div className="grid lg:grid-cols-12 gap-6">
+        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 py-6">
+            <div className="grid lg:grid-cols-12 gap-6 2xl:gap-7">
 
                 {/* ── Left col (8/12) ── */}
                 <div className="lg:col-span-8 space-y-5">

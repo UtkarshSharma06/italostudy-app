@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import html2canvas from 'html2canvas';
 import { Question } from '@/types/test';
 import { MathText } from '@/components/MathText';
+import DOMPurify from 'dompurify';
 
 const COLORS = {
     primary: '#0f172a', // Deep Indigo (Indigo-950)
@@ -121,7 +122,7 @@ const renderBatchToImages = async (
                     style: { width: `${widthPx}px`, backgroundColor: '#fff', overflow: 'visible' }
                 }, item.type === 'question' 
                     ? React.createElement(MathText, { content: item.html, isHtml: true, variant: 'default', className: 'true-elite-math' })
-                    : React.createElement('div', { dangerouslySetInnerHTML: { __html: item.html } })
+                    : React.createElement('div', { dangerouslySetInnerHTML: { __html: DOMPurify.sanitize(item.html || '') } })
                 )
             )
         )

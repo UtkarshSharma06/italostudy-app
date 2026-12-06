@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/auth';
 import {
     GraduationCap, Target, ChevronDown, BookOpen, Crown,
     ShoppingBag, Bookmark, LogOut, MessageCircle, ChevronRight,
-    ClipboardList, Disc, BarChart3, TrendingUp, Trophy, X, History, FileText
+    ClipboardList, Disc, BarChart3, TrendingUp, Trophy, X, History, FileText, Brain
 } from 'lucide-react';
 import {
     Sheet,
@@ -21,6 +21,7 @@ import { getOptimizedImageUrl } from '@/lib/image-optimizer';
 import { cn } from '@/lib/utils';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
+import { openDoubtsterIntro } from '@/lib/doubtster';
 
 interface MobileSidebarProps {
     isOpen: boolean;
@@ -76,6 +77,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
         { icon: Target, label: 'Mock Exams', sub: 'Test your preparation', path: '/mobile/mock-exams', color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-100 dark:bg-rose-500/20' },
         { icon: FileText, label: 'Resources', sub: 'Study material', path: '/resources', color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-100 dark:bg-orange-500/20' },
         { icon: GraduationCap, label: 'Courses', sub: 'Video Lectures', path: '/courses', color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-100 dark:bg-blue-500/20' },
+        { icon: Brain, customIcon: '/doubtster-icon.svg', label: 'Doubtster', sub: 'Coming Soon · Official AI Partner', path: '/mobile/Doubtster', color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-100 dark:bg-blue-500/20', isPartner: true, isComingSoon: true },
     ];
 
     const learningActions = [
@@ -183,14 +185,36 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
                             {mainActions.map((item) => (
                                 <button
                                     key={item.label}
-                                    onClick={() => handleNav(item.path)}
+                                    onClick={() => {
+                                        if ((item as any).isComingSoon) {
+                                            onOpenChange(false);
+                                            setTimeout(() => openDoubtsterIntro(), 300);
+                                            return;
+                                        }
+                                        handleNav(item.path);
+                                    }}
                                     className="flex items-center gap-4 px-6 py-3 hover:bg-slate-100/50 dark:hover:bg-slate-900/50 active:scale-[0.98] transition-all duration-200 w-full text-left"
                                 >
                                     <div className={cn("w-10 h-10 rounded-full flex items-center justify-center shrink-0", item.bg, item.color)}>
-                                        <item.icon size={20} strokeWidth={2} />
+                                        {(item as any).customIcon ? (
+                                            <img src={(item as any).customIcon} alt={item.label} className="w-5 h-5 rounded-[4px] object-contain shadow-2xs" />
+                                        ) : (
+                                            <item.icon size={20} strokeWidth={2} />
+                                        )}
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <h4 className="text-[14px] font-bold text-slate-900 dark:text-slate-100">{item.label}</h4>
+                                        <div className="flex items-center gap-1.5">
+                                            <h4 className="text-[14px] font-bold text-slate-900 dark:text-slate-100">{item.label}</h4>
+                                            {(item as any).isComingSoon ? (
+                                                <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[7px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider">
+                                                    COMING SOON
+                                                </span>
+                                            ) : (item as any).isPartner && (
+                                                <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[7px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider">
+                                                    PARTNER
+                                                </span>
+                                            )}
+                                        </div>
                                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{item.sub}</p>
                                     </div>
                                     <ChevronRight size={16} className="text-slate-300 dark:text-slate-600 shrink-0" />

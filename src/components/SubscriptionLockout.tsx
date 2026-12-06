@@ -28,14 +28,7 @@ export const SubscriptionLockout = () => {
         if (!user) return;
 
         try {
-            const { error } = await supabase
-                .from('profiles')
-                .update({
-                    selected_plan: 'explorer',
-                    subscription_tier: 'free'
-                })
-                .eq('id', user.id);
-
+            const { error } = await (supabase as any).rpc('switch_to_explorer_plan');
             if (error) throw error;
 
             await refreshProfile();
@@ -47,7 +40,7 @@ export const SubscriptionLockout = () => {
         } catch (error: any) {
             toast({
                 title: "Update Failed",
-                description: error.message,
+                description: error.message || "Failed to switch plan",
                 variant: "destructive"
             });
         }

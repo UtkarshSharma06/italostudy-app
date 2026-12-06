@@ -230,13 +230,8 @@ export default function CrossSellBanner({ variant = 'banner', onUpgradeClick }: 
 
         if (variant === 'banner') {
             return (
-                <div className="w-full relative overflow-hidden"
-                    style={{ background: 'linear-gradient(135deg, #2d1b69 0%, #4338ca 50%, #6d28d9 100%)' }}>
-                    <div className="absolute inset-0 pointer-events-none">
-                        <div className="absolute top-0 left-1/4 w-28 h-28 bg-white/5 rounded-full blur-2xl" />
-                        <div className="absolute top-0 right-1/3 w-20 h-20 bg-violet-300/10 rounded-full blur-xl" />
-                    </div>
-                    <div className="relative max-w-[1200px] mx-auto px-4 py-2.5 flex items-center gap-3">
+                <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 mb-4 mt-2">
+                    <div className="w-full relative overflow-hidden rounded-2xl bg-[#131326] border border-slate-800 shadow-xs px-5 py-3 flex items-center gap-3">
                         <div className="flex-1 min-w-0">{slides[explorerSlide % totalSlides]}</div>
                         {totalSlides > 1 && (
                             <div className="flex gap-1 shrink-0">
@@ -306,20 +301,17 @@ export default function CrossSellBanner({ variant = 'banner', onUpgradeClick }: 
 
         if (variant === 'banner') {
             return (
-                <div className="w-full relative overflow-hidden"
-                    style={{ background: 'linear-gradient(135deg, #78350f 0%, #b45309 50%, #d97706 100%)' }}>
-                    <div className="absolute inset-0 opacity-[0.08]"
-                        style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
-                    <div className="relative max-w-[1200px] mx-auto px-4 py-2.5 flex items-center gap-3">
-                        <div className="hidden sm:flex items-center gap-1.5 bg-white/15 border border-white/20 text-white text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap">
-                            <GraduationCap className="w-3 h-3" /> Member Perk
+                <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 mb-4 mt-2">
+                    <div className="w-full relative overflow-hidden rounded-2xl bg-[#131326] border border-slate-800 shadow-xs px-5 py-3 flex items-center gap-3">
+                        <div className="hidden sm:flex items-center gap-1.5 bg-[#231e13] border border-[#5c441b] text-[#f2ba38] text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md shrink-0 whitespace-nowrap">
+                            <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> MEMBER PERK
                         </div>
-                        <p className="flex-1 text-white text-[11px] sm:text-sm font-bold min-w-0 truncate">
-                            🎓 <strong>Premium perk</strong> — Get <strong className="text-yellow-200">{courseToShow.title}</strong> for just <strong className="text-yellow-200">€{price}</strong>
+                        <p className="flex-1 text-white text-[11px] sm:text-sm font-medium min-w-0 truncate">
+                            Premium perk: get <strong className="text-yellow-400 font-bold">{courseToShow.title}</strong> for just <strong className="text-yellow-400 font-bold">€{price}</strong>
                         </p>
                         <button onClick={() => navigate(`/courses/${courseToShow.id}`)}
-                            className="flex items-center gap-1.5 bg-white text-amber-700 font-black text-[11px] uppercase tracking-wider px-3 py-1.5 rounded-full hover:bg-amber-50 transition-all shrink-0 shadow-md whitespace-nowrap">
-                            Enroll Now <ArrowRight className="w-3 h-3" />
+                            className="flex items-center gap-1.5 bg-white text-slate-900 font-bold text-xs px-4 py-1.5 rounded-full hover:bg-slate-100 transition-all shrink-0 shadow-xs whitespace-nowrap">
+                            Enroll now →
                         </button>
                         {dismissBtn}
                     </div>
@@ -371,7 +363,7 @@ export default function CrossSellBanner({ variant = 'banner', onUpgradeClick }: 
                     <div className="absolute inset-0 pointer-events-none">
                         <div className="absolute top-0 left-1/3 w-24 h-24 bg-violet-500/20 rounded-full blur-2xl" />
                     </div>
-                    <div className="relative max-w-[1200px] mx-auto px-4 py-2.5 flex items-center gap-3 sm:gap-4">
+                    <div className="relative w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 py-2.5 flex items-center gap-3 sm:gap-4">
                         <div className="hidden sm:flex items-center gap-1.5 bg-violet-400/20 border border-violet-400/30 text-violet-300 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shrink-0">
                             <Zap className="w-3 h-3 fill-violet-300" /> Exclusive
                         </div>

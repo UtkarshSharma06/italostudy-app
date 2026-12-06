@@ -122,25 +122,22 @@ export const DashboardShowcase = memo(({ examName, userId }: { examName?: string
     if (isLoading || videos.length === 0) return null;
 
     return (
-        <div className="w-full max-w-7xl mx-auto px-4 md:px-6 mt-6 mb-2">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5 shadow-xs">
             <div className="flex items-center justify-between mb-4">
                 <div>
-                    <h2 className="text-lg md:text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-                        <Play className="w-5 h-5 text-indigo-500 fill-indigo-500" />
-                        Featured Videos
+                    <h2 className="text-sm md:text-base font-black text-slate-900 dark:text-white">
+                        Featured videos
                     </h2>
-                    <p className="text-sm text-slate-500 font-medium">Watch exclusive content and highly recommended lectures.</p>
+                    <p className="text-xs text-slate-400 font-normal">Exclusive content and highly recommended lectures</p>
                 </div>
-                {videos.length > 3 && (
-                    <div className="flex items-center gap-2">
-                        <button onClick={scrollPrev} className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-900 transition-colors">
-                            <ChevronLeft className="w-4 h-4" />
-                        </button>
-                        <button onClick={scrollNext} className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-900 transition-colors">
-                            <ChevronRight className="w-4 h-4" />
-                        </button>
-                    </div>
-                )}
+                <div className="flex items-center gap-1.5">
+                    <button onClick={scrollPrev} className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-900 transition-colors">
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <button onClick={scrollNext} className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-900 transition-colors">
+                        <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                </div>
             </div>
 
             <div className="overflow-hidden" ref={emblaRef}>
@@ -150,57 +147,58 @@ export const DashboardShowcase = memo(({ examName, userId }: { examName?: string
                         const isEnrolled = video.course_id ? (enrolledCourseIds.has(video.course_id) || video.is_preview) : true;
                         
                         return (
-                            <div key={video.id} className="flex-[0_0_85%] md:flex-[0_0_45%] lg:flex-[0_0_31%] min-w-0">
-                                <div className="group relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm aspect-video bg-slate-900">
-                                    {/* Thumbnail */}
-                                    <img 
-                                        src={video.thumbnail_url || `https://img.youtube.com/vi/${video.youtube_video_id}/maxresdefault.jpg`} 
-                                        alt={video.title}
-                                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-80 group-hover:opacity-100"
-                                    />
-                                    
-                                    {/* Play Button Overlay */}
-                                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                        <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30 shadow-xl transition-transform duration-300 group-hover:scale-110">
-                                            <Play className="w-5 h-5 text-white fill-white ml-1" />
+                            <div key={video.id} className="flex-[0_0_80%] sm:flex-[0_0_46%] lg:flex-[0_0_31%] 2xl:flex-[0_0_24%] min-w-0">
+                                <div 
+                                    className="cursor-pointer group"
+                                    onClick={() => {
+                                        if (isEnrolled || !video.course_id) {
+                                            setPlayingVideo(video);
+                                        } else {
+                                            navigate(`/courses/${video.course_id}/checkout`);
+                                        }
+                                    }}
+                                >
+                                    <div className="group relative rounded-xl overflow-hidden border border-slate-100 dark:border-slate-800 shadow-2xs aspect-video bg-slate-900">
+                                        {/* Thumbnail */}
+                                        <img 
+                                            src={video.thumbnail_url || `https://img.youtube.com/vi/${video.youtube_video_id}/maxresdefault.jpg`} 
+                                            alt={video.title}
+                                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                        />
+                                        
+                                        {/* Play Button Overlay */}
+                                        <div className="absolute inset-0 bg-black/20 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+                                            <div className="w-8 h-8 rounded-full bg-white/25 backdrop-blur-md flex items-center justify-center border border-white/30 text-white shadow-sm transition-transform duration-300 group-hover:scale-110">
+                                                <Play className="w-3.5 h-3.5 text-white fill-white ml-0.5" />
+                                            </div>
                                         </div>
-                                    </div>
 
-                                    {/* Content Gradient Overlay */}
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent pointer-events-none" />
-
-                                    {/* Title & Description */}
-                                    <div className="absolute bottom-0 left-0 right-0 p-4 pointer-events-none">
-                                        <h3 className="text-white font-bold text-sm md:text-base line-clamp-1 mb-1">{video.title}</h3>
-                                        {video.description && (
-                                            <p className="text-white/70 text-xs line-clamp-2">{video.description}</p>
+                                        {/* Hover CTA Overlay for locked courses */}
+                                        {!isEnrolled && video.course_id && (
+                                            <div className="absolute inset-0 bg-black/80 backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-3 text-center">
+                                                <Lock className="w-5 h-5 text-amber-400 mb-1.5" />
+                                                <h4 className="text-white font-bold text-xs mb-0.5">Unlock Course</h4>
+                                                <Button 
+                                                    size="sm"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        navigate(`/courses/${video.course_id}/checkout`);
+                                                    }}
+                                                    className="bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px] h-7 px-3 rounded-full mt-1"
+                                                >
+                                                    Enroll Now
+                                                </Button>
+                                            </div>
                                         )}
                                     </div>
-
-                                    {/* Hover CTA Overlay for locked courses */}
-                                    {!isEnrolled && video.course_id && (
-                                        <div className="absolute inset-0 bg-black/80 backdrop-blur-sm opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-6 text-center">
-                                            <Lock className="w-8 h-8 text-amber-400 mb-3" />
-                                            <h4 className="text-white font-bold text-lg mb-1">Unlock Full Course</h4>
-                                            <p className="text-white/70 text-xs mb-4">Enroll in this course to watch the full lecture and master the subject.</p>
-                                            <Button 
-                                                onClick={() => navigate(`/courses/${video.course_id}/checkout`)}
-                                                className="bg-amber-500 hover:bg-amber-600 text-white font-bold px-6 py-2 rounded-full"
-                                            >
-                                                Enroll Now
-                                            </Button>
-                                        </div>
-                                    )}
-
-                                    {/* Click Target for playing (if not locked) */}
-                                    {(isEnrolled || !video.course_id) && (
-                                        <div 
-                                            className="absolute inset-0 z-10 cursor-pointer"
-                                            onClick={() => {
-                                                setPlayingVideo(video);
-                                            }}
-                                        />
-                                    )}
+                                    <div className="mt-2.5">
+                                        <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-indigo-600 transition-colors">
+                                            {video.title}
+                                        </h3>
+                                        <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate mt-0.5 font-medium">
+                                            {video.description || `${examName || 'CEnT-S 2027'} · Video`}
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
                         );

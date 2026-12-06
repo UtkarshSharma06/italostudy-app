@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Calendar, X } from 'lucide-react';
+import DOMPurify from 'dompurify';
 
 interface SeriesScheduleModalProps {
     isOpen: boolean;
@@ -47,7 +48,7 @@ export const SeriesScheduleModal: React.FC<SeriesScheduleModalProps> = ({ isOpen
                         <div className="p-6 sm:p-10 max-h-[70vh] sm:max-h-[60vh] overflow-y-auto custom-scrollbar">
                             <div 
                                 className="prose prose-slate dark:prose-invert max-w-none prose-p:text-sm prose-p:leading-relaxed prose-li:text-sm overflow-x-auto" 
-                                dangerouslySetInnerHTML={{ __html: series.schedule_info }} 
+                                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(series.schedule_info || '') }} 
                             />
                         </div>
                         <div className="p-8 bg-slate-50 dark:bg-slate-800/50 flex justify-end">

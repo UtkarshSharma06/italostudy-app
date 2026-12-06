@@ -322,6 +322,10 @@ export default function StartTest() {
             if (sectionMatch) return sectionMatch.name;
 
             // 2. Keyword-based heuristics (STRICT mapping to official names)
+            if (/reading|comprehension/i.test(lowerName)) {
+              const readingSection = activeExam.sections.find(s => /reading|comprehension/i.test(s.name));
+              if (readingSection) return readingSection.name;
+            }
             if (/math|number|algebra|function|exponen|logarithm|calculus|geometry|statistic/i.test(lowerName)) {
               const mathSection = activeExam.sections.find(s => /math/i.test(s.name));
               return mathSection ? mathSection.name : 'Mathematics';

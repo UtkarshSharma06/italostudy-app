@@ -252,7 +252,7 @@ export const SidebarSkeleton = () => {
 
 export const HeaderSkeleton = () => {
     return (
-        <div className="container mx-auto px-6 h-[56px] flex items-center justify-between relative overflow-hidden">
+        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 h-[56px] flex items-center justify-between relative overflow-hidden">
             <div className="flex items-center gap-4">
                 <Skeleton className="h-4 w-32 rounded-full opacity-60" />
             </div>

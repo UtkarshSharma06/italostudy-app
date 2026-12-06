@@ -1,16 +1,15 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Check, Loader2, CreditCard, Lock, ShieldCheck, Ticket, Zap, FileText, PlaySquare, BarChart2, Target, MessageSquare, Globe, Circle, ChevronDown } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { initializePaddle, Paddle } from '@paddle/paddle-js';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { usePricing } from '@/context/PricingContext';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useAuth } from '@/lib/auth';
 import { DodoPayments } from 'dodopayments-checkout';
+import '@/components/pricing/hub-checkout.css';
 
 interface CheckoutModalProps {
     isOpen: boolean;
@@ -120,13 +119,14 @@ export default function CheckoutModal({
     const [couponCode, setCouponCode] = useState('');
     const [isValidating, setIsValidating] = useState(false);
     const [discount, setDiscount] = useState<{ type: 'percent' | 'fixed', value: number, id: string } | null>(null);
-    const [isMobileCouponOpen, setIsMobileCouponOpen] = useState(false);
     const [gateways, setGateways] = useState<any>({});
     const [isLoadingGateways, setIsLoadingGateways] = useState(true);
     const [isProcessing, setIsProcessing] = useState(false);
     const [selectedGateway, setSelectedGateway] = useState<string | null>(null);
+    const [logoFailed, setLogoFailed] = useState(false);
     const { getPaymentDetails, formatPrice, getRegionalPrice, currency: currentCurrency } = useCurrency();
-    const { user } = useAuth() as any;
+    const { user, refreshProfile } = useAuth() as any;
+    const navigate = useNavigate();
     const [hasLoggedAbandonment, setHasLoggedAbandonment] = useState(false);
 
     useEffect(() => {
@@ -179,9 +179,21 @@ export default function CheckoutModal({
                 setSelectedGateway('razorpay');
             } else if (targetCurrency !== 'INR' && gateways.dodo?.enabled) {
                 setSelectedGateway('dodo');
+            } else if (targetCurrency !== 'INR' && gateways.paypal?.enabled) {
+                setSelectedGateway('paypal');
             }
         }
     }, [isOpen, isLoadingGateways, selectedGateway, targetCurrency, gateways]);
+
+    // Escape key closes checkout modal
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isOpen, onClose]);
 
     const fetchGateways = async (retries = 3) => {
         setIsLoadingGateways(true);
@@ -734,10 +746,23 @@ export default function CheckoutModal({
             // Trigger confetti animation globally
             window.dispatchEvent(new Event('premium-upgrade-success'));
 
-            // Force profile refresh to get updated plan
+            try {
+                sessionStorage.removeItem('italostudy_onboarding_in_progress');
+                localStorage.removeItem('italostudy_auth_profile_v1');
+                Object.keys(localStorage).forEach((k) => {
+                    if (k.startsWith('italostudy_onb3')) localStorage.removeItem(k);
+                });
+            } catch { /* ignore */ }
+
+            try {
+                await refreshProfile();
+            } catch { /* ignore */ }
+
+            // Redirect cleanly across Desktop Web, Mobile Web (/mobile/dashboard), and Native APK HashRouter
             setTimeout(() => {
-                window.location.href = '/dashboard?upgraded=1';
-            }, 2500); // Increased delay to let animation play
+                onClose();
+                navigate('/dashboard?upgraded=1', { replace: true });
+            }, 1800);
         } catch (err: any) {
             console.error('Payment verification error:', err);
             toast.error(err?.message || 'Payment verification failed');
@@ -840,9 +865,13 @@ export default function CheckoutModal({
 
                         case 'checkout.redirect':
                             // Payment complete — Dodo will redirect; intercept and show our callback page
+                            try {
+                                sessionStorage.removeItem('italostudy_onboarding_in_progress');
+                                localStorage.removeItem('italostudy_auth_profile_v1');
+                            } catch { /* ignore */ }
                             DodoPayments.Checkout.close();
                             onClose();
-                            window.location.href = `/payment/callback?order_id=${transactionId}`;
+                            navigate(`/payment/callback?order_id=${transactionId}`, { replace: true });
                             break;
 
                         case 'checkout.closed':
@@ -973,351 +1002,314 @@ export default function CheckoutModal({
     };
 
     return (
-        <AnimatePresence>
+        <>
             {isOpen && (
-                <>
-                    {/* Backdrop */}
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.2, ease: "easeOut" }}
-                        style={{ willChange: 'opacity' }}
-                        onClick={onClose}
-                        className="fixed inset-0 bg-slate-900/40 optimize-blur z-[200]"
-                    />
+                <div
+                    className="hub-overlay hub-checkout-overlay"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Secure checkout"
+                    onClick={onClose}
+                >
+                    <div className="hub-modal" onClick={(e) => e.stopPropagation()}>
+                        {/* Header */}
+                        <div className="hub-mhd">
+                            <div className="hub-mhd-l">
+                                {!logoFailed ? (
+                                    <img
+                                        src="/logo.webp"
+                                        alt="ItaloStudy"
+                                        className="hub-logo-img"
+                                        onError={() => setLogoFailed(true)}
+                                    />
+                                ) : (
+                                    <span className="hub-logo-fallback">
+                                        <span>italo</span>study
+                                    </span>
+                                )}
+                                <div className="hub-mhd-sep" />
+                                <span className="hub-mhd-title">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <rect x="4" y="11" width="16" height="10" rx="2" />
+                                        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                                    </svg>
+                                    Secure checkout
+                                </span>
+                            </div>
+                            <button type="button" className="hub-close" aria-label="Close" onClick={onClose}>
+                                <svg viewBox="0 0 16 16">
+                                    <path d="M4 4l8 8M12 4l-8 8" />
+                                </svg>
+                            </button>
+                        </div>
 
-                    {/* Modal */}
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                        style={{ willChange: 'transform, opacity' }}
-                        className="fixed inset-0 flex items-center justify-center z-[210] p-0 pointer-events-none"
-                    >
-                        <div className="w-full h-[100dvh] md:h-auto md:min-h-[600px] max-w-[1000px] max-h-[100dvh] bg-[#f8f9fc] md:bg-white dark:bg-slate-950 md:dark:bg-slate-900 md:rounded-none shadow-2xl overflow-hidden pointer-events-auto border-0 md:border md:border-slate-100 dark:border-slate-800 flex flex-col relative font-sans">
-                            {/* Header row (Title + Close) */}
-                            <div className="px-5 md:px-8 pt-12 md:pt-8 pb-4 flex items-start justify-between shrink-0 bg-[#f8f9fc] md:bg-transparent dark:bg-slate-950 md:dark:bg-transparent">
-                                <div className="flex flex-col">
-                                    <h2 className="text-[26px] md:text-[28px] font-black text-[#131131] dark:text-white tracking-tight leading-tight">Checkout</h2>
-                                    <p className="text-[12px] md:text-sm text-slate-500 font-medium flex items-center gap-1.5 mt-1">
-                                        <Lock className="w-3.5 h-3.5 md:w-4 md:h-4" /> Secure & Encrypted Payment
-                                    </p>
+                        <div className="hub-cv">
+                            {/* Left: Order summary + benefits */}
+                            <div className="hub-cv-left">
+                                <div className="hub-order-card">
+                                    <span className="hub-best">BEST VALUE</span>
+                                    <div className="hub-orow">
+                                        <div className="hub-oicon">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                                <circle cx="12" cy="12" r="9" />
+                                                <path d="M12 6v12M6 12h12" />
+                                            </svg>
+                                        </div>
+                                        <div className="min-w-0">
+                                            <div className="hub-oname">{planName}</div>
+                                            <div className="hub-odesc">All premium features. Everywhere.</div>
+                                            <span className="hub-obill">Billed {getDurationLabel()}</span>
+                                        </div>
+                                        <div className="hub-oprice">
+                                            {discount && (
+                                                <span className="hub-owas">
+                                                    {formatPrice(amountInTargetCurrency, targetCurrency)}
+                                                </span>
+                                            )}
+                                            <b>{formatPrice(calculateTotal(), targetCurrency)}</b>
+                                            <small>
+                                                PER{' '}
+                                                {actualDurationUnit === 'days'
+                                                    ? actualDurationValue === 7
+                                                        ? 'WEEK'
+                                                        : 'DAY'
+                                                    : actualDurationUnit === 'months'
+                                                        ? actualDurationValue === 3
+                                                            ? 'QUARTER'
+                                                            : 'MONTH'
+                                                        : 'YEAR'}
+                                            </small>
+                                        </div>
+                                    </div>
                                 </div>
-                                <button onClick={onClose} className="w-8 h-8 flex items-center justify-center bg-white md:bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-full transition-colors shadow-sm md:shadow-none mt-1 md:mt-0">
-                                    <X className="w-4 h-4 text-[#131131] md:text-slate-500 dark:text-white" />
-                                </button>
+
+                                <h4>You'll get</h4>
+                                <ul className="hub-yget">
+                                    <li>
+                                        <svg className="hub-ycheck" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M20 6L9 17l-5-5" />
+                                        </svg>
+                                        <span>
+                                            <b>Unlimited access</b> to all content
+                                        </span>
+                                    </li>
+                                    <li>
+                                        <svg className="hub-ycheck" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M20 6L9 17l-5-5" />
+                                        </svg>
+                                        <span>
+                                            <b>Mock tests</b> with detailed analysis
+                                        </span>
+                                    </li>
+                                    <li>
+                                        <svg className="hub-ycheck" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M20 6L9 17l-5-5" />
+                                        </svg>
+                                        <span>
+                                            <b>Doubtster AI</b> tutor (coming soon · included at launch)
+                                        </span>
+                                    </li>
+                                    <li>
+                                        <svg className="hub-ycheck" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M20 6L9 17l-5-5" />
+                                        </svg>
+                                        <span>
+                                            <b>24/7 CEnT-S seat tracker</b>{' '}
+                                            <span className="hub-tgw">
+                                                <svg className="hub-tg-anim" viewBox="0 0 240 240" width="16" height="16" aria-hidden="true">
+                                                    <circle cx="120" cy="120" r="120" fill="#2AABEE" />
+                                                    <path fill="#fff" d="M98 175c-3.9 0-3.2-1.5-4.6-5.2L82 132.2 176 80l3.2 2.8-2 3-74 67" />
+                                                    <path fill="#fff" d="M98 175c3 0 4.3-1.4 6-3l16-15.6-20-12" />
+                                                    <path fill="#fff" d="M100 144.4l48.4 35.7c5.5 3 9.5 1.5 10.9-5.1L179 82.2c2-8-3-11.6-8.3-9.3L57 121c-7.7 3-7.6 7.3-1.4 9.2l30.6 9.5 71-44.8c3.3-2 6.4-.9 3.9 1.3" />
+                                                </svg>
+                                            </span>
+                                        </span>
+                                    </li>
+                                    <li>
+                                        <svg className="hub-ycheck" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M20 6L9 17l-5-5" />
+                                        </svg>
+                                        <span>
+                                            <b>Priority support</b> and multi-device
+                                        </span>
+                                    </li>
+                                    <li>
+                                        <svg className="hub-ycheck" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M20 6L9 17l-5-5" />
+                                        </svg>
+                                        <span>
+                                            <b>Cancel anytime</b>, no questions asked
+                                        </span>
+                                    </li>
+                                </ul>
                             </div>
 
-                            {/* Scrollable Content: 2-column Grid */}
-                            <div className="flex-1 overflow-y-auto custom-scrollbar px-5 md:px-8 pb-6 md:pb-8 flex flex-col md:flex-row gap-5 md:gap-8 bg-[#f8f9fc] md:bg-transparent dark:bg-slate-950 md:dark:bg-transparent">
-
-                                {/* LEFT COLUMN: Plan Details & Features */}
-                                <div className="flex-1 flex flex-col gap-6">
-                                    {/* YOU'RE BUYING Card */}
-                                    <div className="border border-slate-200/60 md:border-slate-200 dark:border-slate-800 md:dark:border-slate-700 rounded-2xl p-4 md:p-5 relative bg-white dark:bg-slate-900 md:dark:bg-slate-800 shadow-sm">
-                                        <div className="absolute top-0 right-0 bg-[#D81865] text-white text-[9px] md:text-[10px] font-black px-3 md:px-4 py-1 rounded-bl-xl md:rounded-bl-2xl rounded-tr-2xl tracking-wider uppercase shadow-sm">
-                                            Best Value
-                                        </div>
-                                        <h4 className="hidden md:block text-[10px] font-bold text-indigo-600 tracking-widest uppercase mb-4">You're Buying</h4>
-                                        <div className="flex gap-3 md:gap-4 items-center">
-                                            <div className="w-14 h-14 bg-[#5022f5] md:bg-indigo-600 rounded-[14px] flex items-center justify-center shrink-0 shadow-sm md:shadow-md">
-                                                <Globe className="w-7 h-7 text-white" />
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <h3 className="text-[17px] md:text-lg font-black text-[#131131] dark:text-white leading-tight truncate">{planName}</h3>
-                                                <p className="text-[11px] md:text-[12px] text-slate-500 font-medium mt-0.5 md:mt-0.5 truncate">All premium features. Everywhere.</p>
-                                                <div className="mt-1 md:mt-1.5 inline-block bg-[#f3f0ff] md:bg-slate-100 dark:bg-indigo-500/10 md:dark:bg-slate-700 px-2 py-0.5 rounded text-[10px] md:text-[11px] font-bold text-[#5022f5] md:text-slate-600 dark:text-indigo-300 md:dark:text-slate-300">
-                                                    Billed {getDurationLabel()}
-                                                </div>
-                                            </div>
-                                            <div className="text-right pl-2 shrink-0">
-                                                {discount && (
-                                                    <p className="text-[10px] md:text-xs font-bold text-rose-500 line-through mb-0.5">
-                                                        {formatPrice(amountInTargetCurrency, targetCurrency)}
-                                                    </p>
-                                                )}
-                                                <div className={cn("text-[22px] md:text-2xl font-black tracking-tight", discount ? "text-emerald-500" : "text-[#5022f5] md:text-indigo-600 dark:text-indigo-400")}>
-                                                    {formatPrice(calculateTotal(), targetCurrency)}
-                                                </div>
-                                                <div className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
-                                                    per {actualDurationUnit === 'days' ? (actualDurationValue === 7 ? 'week' : 'day') : (actualDurationUnit === 'months' ? 'month' : 'year')}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* YOU'LL GET Section */}
-                                    <div className="hidden md:flex flex-col gap-4">
-                                        <h4 className="text-[10px] font-bold text-indigo-600 tracking-widest uppercase ml-1">You'll Get</h4>
-                                        <div className="flex flex-col gap-1">
-                                            {[
-                                                { title: "Unlimited Access", sub: "All premium content & resources", icon: FileText, color: "text-indigo-600 bg-indigo-100 dark:bg-indigo-500/20" },
-                                                { title: "Mock Tests & Analysis", sub: "Full-length mocks with detailed analytics", icon: Target, color: "text-blue-600 bg-blue-100 dark:bg-blue-500/20" },
-                                                { title: "Priority Support", sub: "Faster response & dedicated support", icon: MessageSquare, color: "text-emerald-600 bg-emerald-100 dark:bg-emerald-500/20" },
-                                                { title: "24/7 Cent-s Slot Tracker", sub: "Never miss a test slot", icon: Zap, color: "text-purple-600 bg-purple-100 dark:bg-purple-500/20" },
-                                                { title: "Cancel Anytime", sub: "No questions asked", icon: Lock, color: "text-slate-600 bg-slate-100 dark:bg-slate-700" }
-                                            ].map((f, i) => (
-                                                <div key={i} className="flex items-center gap-4 py-3 border-b border-slate-100 dark:border-slate-800 last:border-0">
-                                                    <div className={cn("w-8 h-8 rounded-full flex items-center justify-center shrink-0", f.color)}>
-                                                        <f.icon className="w-4 h-4" />
-                                                    </div>
-                                                    <div className="flex flex-col flex-1">
-                                                        <span className="text-[13px] font-bold text-slate-900 dark:text-white leading-tight mb-0.5">{f.title}</span>
-                                                        <span className="text-[11px] text-slate-500">{f.sub}</span>
-                                                    </div>
-                                                    <div className="w-5 h-5 rounded-full border-2 border-emerald-500 flex items-center justify-center">
-                                                        <Check className="w-3 h-3 text-emerald-500" strokeWidth={3} />
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-
-
-                                    </div>
-                                </div>
-
-                                {/* RIGHT COLUMN: Coupons & Payments */}
-                                <div className="flex-1 flex flex-col gap-6 w-full max-w-[420px] mx-auto md:mx-0">
-
-                                    {/* Coupon Code Box */}
-                                    <div className="border border-slate-200/60 md:border-slate-200 dark:border-slate-800 md:dark:border-slate-700 rounded-xl md:rounded-2xl bg-white dark:bg-slate-900 md:dark:bg-slate-800 shadow-sm overflow-hidden flex flex-col">
-                                        {/* Mobile Accordion Header */}
-                                        <div
-                                            className="p-3.5 md:p-4 flex items-center justify-between cursor-pointer md:cursor-default"
+                            {/* Right: Coupon & Payment */}
+                            <div className="hub-cv-right">
+                                <h4>Have a coupon?</h4>
+                                <div className="hub-coupon">
+                                    <input
+                                        type="text"
+                                        placeholder="Enter coupon code"
+                                        value={couponCode}
+                                        onChange={(e) => setCouponCode(e.target.value)}
+                                        disabled={!!discount}
+                                    />
+                                    {discount ? (
+                                        <button
+                                            type="button"
+                                            className="remove"
                                             onClick={() => {
-                                                if (window.innerWidth < 768) {
-                                                    setIsMobileCouponOpen(!isMobileCouponOpen);
-                                                }
+                                                setDiscount(null);
+                                                setCouponCode('');
                                             }}
                                         >
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-7 h-7 md:w-8 md:h-8 bg-slate-50 md:bg-indigo-50 dark:bg-slate-800 md:dark:bg-indigo-500/10 rounded-lg flex items-center justify-center shrink-0">
-                                                    <Ticket className="w-3.5 h-3.5 md:w-4 md:h-4 text-slate-600 md:text-indigo-600 dark:text-slate-400 md:dark:text-indigo-400" />
-                                                </div>
-                                                <div>
-                                                    <h5 className="text-[13px] font-bold text-[#131131] dark:text-white leading-tight">
-                                                        <span className="md:hidden">Coupon code</span>
-                                                        <span className="hidden md:inline">Have a coupon code?</span>
-                                                    </h5>
-                                                    <p className="hidden md:block text-[11px] text-slate-500 mt-0.5">Enter it to get exciting discounts</p>
-                                                </div>
-                                            </div>
-                                            <div className="md:hidden flex items-center gap-1 text-[#5022f5] font-bold text-[12px]">
-                                                {discount ? 'Applied' : 'Add code'}
-                                                <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", isMobileCouponOpen ? "rotate-180" : "")} />
-                                            </div>
-                                        </div>
-                                        <div className={cn(
-                                            "p-4 bg-slate-50/50 dark:bg-slate-900/20 border-t border-slate-100 dark:border-slate-800 md:border-slate-100 md:dark:border-slate-700/50",
-                                            isMobileCouponOpen ? "block" : "hidden md:block"
-                                        )}>
-                                            <div className="flex gap-2">
-                                                <Input
-                                                    value={couponCode}
-                                                    onChange={e => setCouponCode(e.target.value)}
-                                                    placeholder="Enter coupon code"
-                                                    className="uppercase tracking-widest text-xs h-10 bg-white dark:bg-slate-800 border-slate-200"
-                                                    disabled={!!discount}
-                                                />
-                                                {discount ? (
-                                                    <Button variant="outline" onClick={() => { setDiscount(null); setCouponCode(''); }} className="h-10 text-rose-500 hover:text-rose-600 border-rose-200 hover:bg-rose-50">
-                                                        Remove
-                                                    </Button>
-                                                ) : (
-                                                    <Button variant="secondary" onClick={handleValidateCoupon} disabled={isValidating || !couponCode} className="h-10 bg-indigo-50 md:bg-indigo-50 text-[#5022f5] md:text-indigo-600 hover:bg-indigo-100 border border-indigo-100 px-6 font-bold text-xs">
-                                                        {isValidating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Apply'}
-                                                    </Button>
-                                                )}
-                                            </div>
-                                        </div>
+                                            Remove
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={handleValidateCoupon}
+                                            disabled={isValidating || !couponCode.trim()}
+                                        >
+                                            {isValidating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Apply'}
+                                        </button>
+                                    )}
+                                </div>
+
+                                <h4>Payment method</h4>
+                                {isLoadingGateways ? (
+                                    <div className="hub-pmethods">
+                                        <div className="h-[68px] rounded-[14px] bg-white/80 animate-pulse border border-[#E5E5EA]" />
+                                        <div className="h-[68px] rounded-[14px] bg-white/80 animate-pulse border border-[#E5E5EA]" />
                                     </div>
-
-                                    {/* Payment Methods */}
-                                    <div className="flex flex-col gap-2.5 md:gap-3">
-                                        <h4 className="text-[10px] font-bold text-slate-400 tracking-widest uppercase ml-1">Choose Payment Method</h4>
-
-                                        {isLoadingGateways ? (
-                                            <div className="space-y-3">
-                                                <div className="w-full h-14 bg-slate-100 dark:bg-slate-800 rounded-xl animate-pulse" />
-                                                <div className="w-full h-14 bg-slate-100 dark:bg-slate-800 rounded-xl animate-pulse" />
-                                            </div>
-                                        ) : (
-                                            <div className="flex flex-col gap-2 md:gap-2">
-                                                {/* INDIA SPECIFIC: Razorpay */}
-                                                {targetCurrency === 'INR' && gateways.razorpay?.enabled && (
-                                                    <>
-                                                        <button
-                                                            onClick={() => setSelectedGateway('razorpay')}
-                                                            className={cn(
-                                                                "w-full h-[52px] md:h-[92px] px-4 md:px-5 rounded-xl border flex items-center justify-between transition-all group bg-white dark:bg-slate-900 md:bg-transparent",
-                                                                selectedGateway === 'razorpay' ? "border-[#5022f5] md:border-indigo-600 bg-[#fbfaff] md:bg-indigo-50/30 dark:bg-indigo-500/10 shadow-sm" : "border-slate-200/80 md:border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
-                                                            )}
-                                                        >
-                                                            <div className="flex items-center gap-3 md:gap-5">
-                                                                <div className={cn("w-4 h-4 md:w-5 md:h-5 rounded-full border-[1.5px] md:border-2 flex items-center justify-center shrink-0", selectedGateway === 'razorpay' ? "border-[#5022f5] md:border-indigo-600" : "border-slate-300 dark:border-slate-600")}>
-                                                                    {selectedGateway === 'razorpay' && <div className="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-[#5022f5] md:bg-indigo-600" />}
-                                                                </div>
-                                                                <div className="flex flex-col items-start gap-0.5 md:gap-1.5 mt-0.5 md:mt-0">
-                                                                    <div className="flex items-center gap-2">
-                                                                        <img src="/payments/razorpay.webp" alt="Razorpay" className="h-3.5 md:h-6 w-auto object-contain" />
-                                                                    </div>
-                                                                    <div className="hidden md:flex items-center gap-1.5 opacity-60">
-                                                                        <img src="/payments/upi.webp" alt="UPI" className="h-3 w-auto dark:invert" />
-                                                                        <img src="/payments/visa.webp" alt="Visa" className="h-3 w-auto" />
-                                                                        <img src="/payments/mastercard.webp" alt="MC" className="h-3 w-auto" />
-                                                                        <img src="/payments/amex.webp" alt="Amex" className="h-3 w-auto" />
-                                                                    </div>
-                                                                </div>
-                                                                <div className="md:hidden flex items-center gap-1.5 opacity-80 ml-1">
-                                                                    <img src="/payments/upi.webp" alt="UPI" className="h-2.5 w-auto dark:invert" />
-                                                                    <img src="/payments/visa.webp" alt="Visa" className="h-2.5 w-auto" />
-                                                                    <img src="/payments/mastercard.webp" alt="MC" className="h-2.5 w-auto" />
-                                                                    <img src="/payments/amex.webp" alt="Amex" className="h-2.5 w-auto" />
-                                                                </div>
-                                                            </div>
-                                                            
-                                                            <div className="flex items-center gap-3 shrink-0">
-                                                                <div className="bg-emerald-50 md:bg-emerald-100/80 text-emerald-600 md:text-emerald-700 text-[8px] md:text-[10px] font-black px-1.5 md:px-2.5 py-0.5 md:py-1 rounded uppercase tracking-wider">Recommended</div>
-                                                            </div>
-                                                        </button>
-
-                                                    </>
-                                                )}
-
-                                                {/* GLOBAL SPECIFIC: Dodo */}
-                                                {targetCurrency !== 'INR' && gateways.dodo?.enabled && (
-                                                    <button
-                                                        onClick={() => setSelectedGateway('dodo')}
-                                                        className={cn(
-                                                            "w-full h-[52px] md:h-[92px] px-4 md:px-5 rounded-xl border flex items-center justify-between transition-all group bg-white dark:bg-slate-900 md:bg-transparent",
-                                                            selectedGateway === 'dodo' ? "border-[#5022f5] md:border-indigo-600 bg-indigo-50/10 md:bg-indigo-50/30 dark:bg-indigo-500/10 shadow-sm" : "border-slate-200/80 md:border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
-                                                        )}
-                                                    >
-                                                        <div className="flex items-center gap-3 md:gap-5">
-                                                            <div className={cn("w-4 h-4 md:w-5 md:h-5 rounded-full border-[1.5px] md:border-2 flex items-center justify-center shrink-0", selectedGateway === 'dodo' ? "border-[#5022f5] md:border-indigo-600" : "border-slate-300 dark:border-slate-600")}>
-                                                                {selectedGateway === 'dodo' && <div className="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-[#5022f5] md:bg-indigo-600" />}
-                                                            </div>
-                                                            <div className="flex flex-col items-start gap-0.5 md:gap-1.5 mt-0.5 md:mt-0">
-                                                                <div className="flex items-center gap-2">
-                                                                    <img src="/payments/dodopayments.webp" alt="Dodo Payments" className="h-6 md:h-9 w-auto object-contain" />
-                                                                </div>
-                                                                <div className="hidden md:flex items-center gap-1.5 opacity-60">
-                                                                    <img src="/payments/stripe.webp" alt="Stripe" className="h-3 w-auto" />
-                                                                    <img src="/payments/visa.webp" alt="Visa" className="h-3 w-auto" />
-                                                                    <img src="/payments/mastercard.webp" alt="MC" className="h-3 w-auto" />
-                                                                    <img src="/payments/amex.webp" alt="Amex" className="h-3 w-auto" />
-                                                                    <img src="/payments/googlepay.webp" alt="Google Pay" className="h-3 w-auto dark:invert" />
-                                                                    <img src="/payments/applepay.webp" alt="Apple Pay" className="h-3 w-auto dark:invert" />
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        
-                                                        <div className="flex items-center gap-3 shrink-0">
-                                                            <div className="bg-emerald-50 md:bg-emerald-100/80 text-emerald-600 md:text-emerald-700 text-[8px] md:text-[10px] font-black px-1.5 md:px-2.5 py-0.5 md:py-1 rounded uppercase tracking-wider">Recommended</div>
-                                                        </div>
-                                                    </button>
-                                                )}
-
-                                                {/* PayPal (All Regions) */}
-                                                {gateways.paypal?.enabled && targetCurrency !== 'INR' && (
-                                                    <button
-                                                        onClick={() => setSelectedGateway('paypal')}
-                                                        className={cn(
-                                                            "w-full h-[52px] md:h-16 px-4 rounded-xl border flex items-center justify-between transition-all group bg-white dark:bg-slate-900 md:bg-transparent",
-                                                            selectedGateway === 'paypal' ? "border-[#5022f5] md:border-indigo-600 bg-indigo-50/10 md:bg-indigo-50/30 dark:bg-indigo-500/10 shadow-sm" : "border-slate-200/80 md:border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
-                                                        )}
-                                                    >
-                                                        <div className="flex items-center gap-3">
-                                                            <div className={cn("w-4 h-4 rounded-full border-[1.5px] md:border-2 flex items-center justify-center", selectedGateway === 'paypal' ? "border-[#5022f5] md:border-indigo-600" : "border-slate-300 dark:border-slate-600")}>
-                                                                {selectedGateway === 'paypal' && <div className="w-2 h-2 rounded-full bg-[#5022f5] md:bg-indigo-600" />}
-                                                            </div>
-                                                            <div className="flex flex-col items-start">
-                                                                <img src="/payments/paypal.webp" alt="PayPal" className="h-3.5 md:h-4 w-auto object-contain mb-0.5" />
-                                                                {targetCurrency === 'INR' && <span className="text-[9px] text-slate-400">Charges in EUR</span>}
-                                                            </div>
-                                                        </div>
-                                                    </button>
-                                                )}
-                                            </div>
+                                ) : (
+                                    <div className="hub-pmethods">
+                                        {/* INDIA: Razorpay */}
+                                        {targetCurrency === 'INR' && gateways.razorpay?.enabled && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedGateway('razorpay')}
+                                                className={cn('hub-pm', selectedGateway === 'razorpay' && 'sel')}
+                                            >
+                                                <div className="hub-radio" />
+                                                <div className="min-w-0">
+                                                    <img src="/payments/razorpay.webp" alt="Razorpay" className="hub-gw-logo" />
+                                                    <div className="hub-pmeta">UPI, cards, netbanking, wallets</div>
+                                                    <div className="hub-plogos">
+                                                        <img src="/payments/upi.webp" alt="UPI" />
+                                                        <img src="/payments/visa.webp" alt="Visa" />
+                                                        <img src="/payments/mastercard.webp" alt="Mastercard" />
+                                                        <img src="/payments/googlepay.webp" alt="Google Pay" />
+                                                    </div>
+                                                </div>
+                                                <span className="hub-prec">RECOMMENDED</span>
+                                            </button>
                                         )}
-                                        {/* PayPal Subscriptions JS Button Container */}
-                                        <div id="paypal-button-container" className={cn("empty:hidden", selectedGateway === 'paypal' ? "mt-2" : "hidden")}></div>
-                                    </div>
 
-                                    {/* Mobile Secure Banner */}
-                                    <div className="md:hidden mt-2 mb-2 w-full bg-[#f6f4ff] dark:bg-indigo-500/10 rounded-xl p-4 flex items-center gap-4 border border-[#e4dfff] dark:border-indigo-500/20">
-                                        <div className="w-8 h-8 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center shrink-0 border border-slate-100 dark:border-slate-700">
-                                            <ShieldCheck className="w-4 h-4 text-[#5022f5] dark:text-indigo-400" />
-                                        </div>
-                                        <div>
-                                            <h5 className="text-[12px] font-bold text-[#131131] dark:text-white leading-tight mb-0.5">100% Secure Payment</h5>
-                                            <p className="text-[11px] text-slate-500">Your payment details are safe with us.</p>
-                                        </div>
-                                    </div>
+                                        {/* GLOBAL: Dodo Payments */}
+                                        {targetCurrency !== 'INR' && gateways.dodo?.enabled && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedGateway('dodo')}
+                                                className={cn('hub-pm', selectedGateway === 'dodo' && 'sel')}
+                                            >
+                                                <div className="hub-radio" />
+                                                <div className="min-w-0">
+                                                    <img src="/payments/dodopayments.webp" alt="Dodo Payments" className="hub-gw-logo dodo" />
+                                                    <div className="hub-pmeta">Cards, Apple Pay, Google Pay, wallets</div>
+                                                    <div className="hub-plogos">
+                                                        <img src="/payments/visa.webp" alt="Visa" />
+                                                        <img src="/payments/mastercard.webp" alt="Mastercard" />
+                                                        <img src="/payments/applepay.webp" alt="Apple Pay" />
+                                                        <img src="/payments/googlepay.webp" alt="Google Pay" />
+                                                    </div>
+                                                </div>
+                                                <span className="hub-prec">RECOMMENDED</span>
+                                            </button>
+                                        )}
 
+                                        {/* GLOBAL: PayPal */}
+                                        {gateways.paypal?.enabled && targetCurrency !== 'INR' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedGateway('paypal')}
+                                                className={cn('hub-pm', selectedGateway === 'paypal' && 'sel')}
+                                            >
+                                                <div className="hub-radio" />
+                                                <div className="min-w-0">
+                                                    <img src="/payments/paypal.webp" alt="PayPal" className="hub-gw-logo" />
+                                                    <div className="hub-pmeta">PayPal balance, cards</div>
+                                                </div>
+                                                <div className="hub-plogos" style={{ marginLeft: 'auto', marginTop: 0 }}>
+                                                    <img src="/payments/visa.webp" alt="Visa" />
+                                                    <img src="/payments/mastercard.webp" alt="Mastercard" />
+                                                </div>
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* PayPal Subscriptions JS Button Container */}
+                                <div
+                                    id="paypal-button-container"
+                                    className={cn('empty:hidden', selectedGateway === 'paypal' ? 'mb-5' : 'hidden')}
+                                />
+
+                                <div className="hub-total">
+                                    <span>Total amount</span>
+                                    <b>{formatPrice(calculateTotal(), targetCurrency)}</b>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    className="hub-paybtn"
+                                    onClick={() => {
+                                        if (selectedGateway === 'razorpay') handleRazorpay();
+                                        else if (selectedGateway === 'dodo') handleDodoPayment();
+                                        else if (selectedGateway === 'paypal') handlePayPal();
+                                    }}
+                                    disabled={isProcessing || !selectedGateway}
+                                >
+                                    {isProcessing ? (
+                                        <Loader2 className="w-5 h-5 animate-spin" />
+                                    ) : (
+                                        <>
+                                            <svg className="hub-lock" viewBox="0 0 24 24" aria-hidden="true">
+                                                <rect x="4" y="11" width="16" height="10" rx="2" />
+                                                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                                            </svg>
+                                            <span>Pay {formatPrice(calculateTotal(), targetCurrency)} securely</span>
+                                        </>
+                                    )}
+                                </button>
+
+                                <div className="hub-ctrust">
+                                    <span>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                                        </svg>
+                                        100% secure
+                                    </span>
+                                    <span>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M13 2L3 14h9l-1 8 10-12h-9z" />
+                                        </svg>
+                                        Instant access
+                                    </span>
+                                    <span>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                                            <path d="M3 3v5h5" />
+                                        </svg>
+                                        Cancel anytime
+                                    </span>
                                 </div>
                             </div>
-
-                            {/* Footer / CTA Row */}
-                            <div className="bg-white md:bg-slate-50 dark:bg-slate-900 md:dark:bg-slate-800/50 p-4 md:p-6 border-t border-slate-200/80 md:border-slate-200 dark:border-slate-800 md:dark:border-slate-700/50 flex flex-col md:flex-row items-center justify-between gap-4 shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.03)] md:shadow-none z-10">
-
-                                {/* Trust Badges */}
-                                <div className="hidden md:flex items-center gap-6 shrink-0 order-1">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center"><ShieldCheck className="w-3.5 h-3.5" /></div>
-                                        <div className="flex flex-col">
-                                            <span className="text-[10px] font-bold text-slate-900 dark:text-white leading-tight">100% Secure</span>
-                                            <span className="text-[9px] text-slate-500">SSL Encrypted</span>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center"><Zap className="w-3.5 h-3.5" /></div>
-                                        <div className="flex flex-col">
-                                            <span className="text-[10px] font-bold text-slate-900 dark:text-white leading-tight">Instant Access</span>
-                                            <span className="text-[9px] text-slate-500">Start learning immediately</span>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center"><Circle className="w-3 h-3" /></div>
-                                        <div className="flex flex-col">
-                                            <span className="text-[10px] font-bold text-slate-900 dark:text-white leading-tight">Cancel Anytime</span>
-                                            <span className="text-[9px] text-slate-500">No questions asked</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Pay Button & Total */}
-                                <div className="flex items-center justify-between w-full md:w-auto gap-4 md:gap-6 order-2">
-                                    <div className="flex flex-col items-start md:items-end">
-                                        <span className="text-[10px] md:text-[10px] font-bold text-slate-500 md:text-slate-400 md:uppercase tracking-widest">Total Amount</span>
-                                        <span className="text-[22px] md:text-xl font-black text-[#5022f5] md:text-slate-900 dark:text-white leading-none mt-0.5 md:mt-1">{formatPrice(calculateTotal(), targetCurrency)}</span>
-                                    </div>
-                                    <button
-                                        onClick={() => {
-                                            if (selectedGateway === 'razorpay') handleRazorpay();
-                                            else if (selectedGateway === 'dodo') handleDodoPayment();
-                                            else if (selectedGateway === 'paypal') handlePayPal();
-                                        }}
-                                        disabled={isProcessing || !selectedGateway}
-                                        className="h-[52px] md:h-12 px-5 md:px-6 flex-1 md:flex-none bg-gradient-to-r from-[#8134e7] to-[#d81865] hover:from-[#6c2bbd] hover:to-[#be1558] md:bg-none md:bg-[#6332F6] md:hover:bg-[#5326D4] text-white rounded-[14px] md:rounded-xl font-bold flex items-center justify-center md:justify-start gap-2.5 md:gap-3 transition-all disabled:opacity-50 active:scale-95 shadow-lg shadow-purple-500/25 md:shadow-indigo-500/20"
-                                    >
-                                        {isProcessing ? <Loader2 className="w-5 h-5 animate-spin" /> : (
-                                            <>
-                                                <Lock className="w-4 h-4 md:w-4 md:h-4 opacity-90" />
-                                                <span className="text-[15px] md:text-base">Pay {formatPrice(calculateTotal(), targetCurrency)} <span className="hidden sm:inline">Securely</span></span>
-                                                <svg className="w-4 h-4 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
-                                            </>
-                                        )}
-                                    </button>
-                                </div>
-                            </div>
-
                         </div>
-                    </motion.div>
-                </>
+                    </div>
+                </div>
             )}
-        </AnimatePresence>
+        </>
     );
 }

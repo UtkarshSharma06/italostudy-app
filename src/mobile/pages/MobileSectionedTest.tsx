@@ -488,7 +488,18 @@ export default function MobileSectionedTest() {
                 const examConfig = allExams[normalizedId];
 
                 if (examConfig?.sections && (testData.test_type === 'mock' || testData.is_mock)) {
-                    dynamicSections = examConfig.sections.map((s, idx) => ({
+                    const isCents = normalizedId === 'cent-s-prep' || testData.exam_type?.includes('cent-s');
+                    const hasReading = finalQuestions.some((q: any) => {
+                        const sec = (q.section_name || q.subject || q.topic || '').toLowerCase();
+                        return sec.includes('reading') || sec.includes('comprehension');
+                    });
+
+                    let baseSections = examConfig.sections;
+                    if (isCents && !hasReading && finalQuestions.length <= 55) {
+                        baseSections = baseSections.filter((s: any) => !s.name.toLowerCase().includes('reading') && !s.name.toLowerCase().includes('comprehension'));
+                    }
+
+                    dynamicSections = baseSections.map((s, idx) => ({
                         number: idx + 1,
                         name: s.name,
                         questionCount: s.questionCount, // will be corrected below

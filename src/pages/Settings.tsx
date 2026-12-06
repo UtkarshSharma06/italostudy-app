@@ -294,34 +294,9 @@ export default function Settings() {
         }
     };
 
-    const handleUpdatePlan = async (planId: string) => {
-        if (!user) return;
-        setLoading(true);
-        try {
-            const tierMap: Record<string, string> = {
-                'explorer': 'initiate',
-                'pro': 'elite',
-                'elite': 'global'
-            };
-
-            const { error } = await supabase
-                .from('profiles')
-                .update({
-                    selected_plan: planId,
-                    subscription_tier: tierMap[planId] || 'initiate'
-                })
-                .eq('id', user.id);
-
-            if (error) throw error;
-
-            toast({ title: "Plan Updated", description: `You have switched to the ${planId.toUpperCase()} plan.` });
-            refreshProfile();
-            setActiveSection('main');
-        } catch (error: any) {
-            toast({ title: "Update Failed", description: error.message, variant: "destructive" });
-        } finally {
-            setLoading(false);
-        }
+    const handleUpdatePlan = async (_planId: string) => {
+        // Direct client-side plan updates are strictly forbidden. Redirect to pricing checkout.
+        navigate('/pricing');
     };
 
     const handleCancelSubscription = async () => {

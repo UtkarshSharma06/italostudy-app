@@ -9,6 +9,9 @@ let globalUsagePromise: Promise<any> | null = null;
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 let lastFetchTime = 0;
 
+export const PRACTICE_DAILY_LIMIT = 5;
+export const MOCK_TOTAL_LIMIT = 1;
+
 export function invalidatePlanCache() {
     globalUsageCache = null;
     globalUsagePromise = null;
@@ -58,8 +61,7 @@ export function usePlanAccess() {
     // ----------------------------------------------------------------------
     // LIMIT LOGIC
     // ----------------------------------------------------------------------
-    const PRACTICE_DAILY_LIMIT = 5;
-    const MOCK_TOTAL_LIMIT = 1;
+    // Uses module-level PRACTICE_DAILY_LIMIT & MOCK_TOTAL_LIMIT
 
     const fetchUsageData = useCallback(async () => {
         if (!user) {

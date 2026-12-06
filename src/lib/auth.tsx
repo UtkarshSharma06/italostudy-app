@@ -82,10 +82,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         // Cross-domain session detection for marketing site
         const domain = window.location.hostname.includes('italostudy.com') ? '.italostudy.com' : window.location.hostname;
+        const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
         if (session?.user) {
-          document.cookie = `italostudy_logged_in=true; path=/; domain=${domain}; max-age=31536000; SameSite=Lax`;
+          document.cookie = `italostudy_logged_in=true; path=/; domain=${domain}; max-age=31536000; SameSite=Lax${secureFlag}`;
         } else if (event === 'SIGNED_OUT') {
-          document.cookie = `italostudy_logged_in=; path=/; domain=${domain}; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
+          document.cookie = `italostudy_logged_in=; path=/; domain=${domain}; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${secureFlag}`;
         }
 
         if (session?.user) {
@@ -190,10 +191,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        // FIX #3: Telegram token generation is non-blocking — fire-and-forget.
-        // Previously this was an awaited write in the hot login path (+200ms).
+        // Cryptographically secure Telegram token generation (non-blocking)
         if (!data.telegram_verification_token) {
-          const newToken = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+          const randBytes = new Uint8Array(16);
+          window.crypto.getRandomValues(randBytes);
+          const newToken = Array.from(randBytes, b => b.toString(16).padStart(2, '0')).join('');
           data.telegram_verification_token = newToken; // Update local data immediately
           // Write to DB in the background — does NOT block profile rendering
           Promise.resolve(

@@ -22,9 +22,9 @@ const removePreSkeleton = () => {
     sk.classList.add('sk-out');
     setTimeout(() => {
         sk.remove();
-        // Force unlock body scroll in case any logic locked it during boot
-        document.body.style.overflow = 'auto';
-        document.documentElement.style.overflow = 'auto';
+        // Clear any inline overflow locks without setting overflow:auto (which breaks position:sticky)
+        document.body.style.overflow = '';
+        document.documentElement.style.overflow = '';
     }, 200);
 };
 requestAnimationFrame(() => requestAnimationFrame(removePreSkeleton));

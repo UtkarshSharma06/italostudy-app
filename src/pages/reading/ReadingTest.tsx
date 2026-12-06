@@ -9,6 +9,7 @@ import { MultipleChoiceQuestion, TrueFalseQuestion, GapFillQuestion, MultiSelect
 import { Loader2, Timer, ChevronLeft, ChevronRight, Save, Bookmark, AlertTriangle, Lock } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from '@/lib/auth';
+import DOMPurify from 'dompurify';
 
 export default function ReadingTest({
     overrideId,
@@ -367,7 +368,7 @@ export default function ReadingTest({
                                         <img src={currentPassage.image_url} alt="Passage" className="w-full rounded-lg mb-8" />
                                     )}
                                     <div
-                                        dangerouslySetInnerHTML={{ __html: currentPassage?.content || '' }}
+                                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(currentPassage?.content || '') }}
                                         className="whitespace-pre-wrap leading-relaxed text-lg"
                                     />
                                 </div>

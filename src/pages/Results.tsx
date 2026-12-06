@@ -235,6 +235,18 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
     }
     // 3. If still null (unknown exam_type), fall back to first exam only as last resort
     if (!examConfig) examConfig = Object.values(allExams)[0] || null;
+
+    if (examConfig?.sections) {
+      const isCents = testData.exam_type?.includes('cent-s');
+      if (isCents && (testData.time_limit_minutes <= 110 || (testData.total_questions > 0 && testData.total_questions <= 55))) {
+        examConfig = {
+          ...examConfig,
+          durationMinutes: 110,
+          totalQuestions: 55,
+          sections: examConfig.sections.filter((s: any) => !s.name.toLowerCase().includes('reading') && !s.name.toLowerCase().includes('comprehension'))
+        };
+      }
+    }
     setTestConfig(examConfig);
 
     // Fetch rankings for mock/ranked tests
@@ -378,40 +390,64 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
       if (isMock && testData.exam_type) {
         const cfg = allExams[testData.exam_type] || activeExam || Object.values(allExams)[0];
         if (cfg?.sections) {
-          const sectionOrder = cfg.sections.map((s: any) => s.name.toLowerCase());
+          const isCents = testData.exam_type?.includes('cent-s');
+          const hasReading = questionsData.some((q: any) => {
+            const val = (q.section_name || q.subject || q.topic || '').toLowerCase();
+            return val.includes('reading') || val.includes('comprehension');
+          });
+          const activeSections = (isCents && !hasReading && questionsData.length <= 55)
+            ? cfg.sections.filter((s: any) => !s.name.toLowerCase().includes('reading') && !s.name.toLowerCase().includes('comprehension'))
+            : cfg.sections;
+
+          const sectionOrder = activeSections.map((s: any) => s.name.toLowerCase());
           const getName = (q: any) => {
             let name = (q.section_name || q.subject || q.topic || '').toLowerCase().trim();
-            if (!name && cfg.sections) {
+            if (!name && activeSections) {
               const qNum = q.question_number || (questionsData.indexOf(q) + 1);
               let cum = 0;
-              for (const sec of cfg.sections) {
+              for (const sec of activeSections) {
                 cum += sec.questionCount;
                 if (qNum <= cum) { name = sec.name.toLowerCase(); break; }
               }
             }
+            if (name.includes('reading') || name.includes('comprehension')) return 'reading and comprehension';
             if (name.includes('math')) return 'mathematics';
             if (name.includes('logic') || name.includes('reasoning') || name.includes('texts')) return 'reasoning on texts and data';
             if (name.includes('bio')) return 'biology';
             if (name.includes('chem')) return 'chemistry';
             if (name.includes('phys')) return 'physics';
+            return name;
           };
           
           // Strict enforcement for cent-s-prep distribution
           if (testData.exam_type === 'cent-s-prep') {
+            const readingQs = questionsData.filter(q => getName(q) === 'reading and comprehension');
             const mathQs = questionsData.filter(q => getName(q) === 'mathematics');
             const reasoningQs = questionsData.filter(q => getName(q) === 'reasoning on texts and data');
             const bioQs = questionsData.filter(q => getName(q) === 'biology');
             const chemQs = questionsData.filter(q => getName(q) === 'chemistry');
             const physQs = questionsData.filter(q => getName(q) === 'physics');
             
-            // Re-order based on requested distribution: 15, 15, 10, 10, 5
-            finalQs = [
-              ...mathQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 15),
-              ...reasoningQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 15),
-              ...bioQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 10),
-              ...chemQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 10),
-              ...physQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 5)
-            ];
+            if (readingQs.length > 0 || questionsData.length > 55) {
+              // 6-section new CEnT-S (10, 15, 15, 10, 10, 5)
+              finalQs = [
+                ...readingQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 10),
+                ...mathQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 15),
+                ...reasoningQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 15),
+                ...bioQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 10),
+                ...chemQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 10),
+                ...physQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 5)
+              ];
+            } else {
+              // Legacy 5-section CEnT-S (15, 15, 10, 10, 5)
+              finalQs = [
+                ...mathQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 15),
+                ...reasoningQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 15),
+                ...bioQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 10),
+                ...chemQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 10),
+                ...physQs.sort((a,b) => (a.question_number || 0) - (b.question_number || 0)).slice(0, 5)
+              ];
+            }
 
             // If some questions weren't matched by getName, add them at the end
             const usedIds = new Set(finalQs.map(q => q.id));
@@ -650,9 +686,14 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
           if (physTopics.test(lower)) scores[sec.name] += 60;
         }
 
+        // ── READING & COMPREHENSION ──────────────────────────────────────────
+        if (sn.includes('reading') || sn.includes('comprehension')) {
+          if (/\b(reading|comprehension|passage|text analysis|core meaning|text structure)\b/.test(lower)) scores[sec.name] += 100;
+        }
+
         // ── LOGICAL REASONING & GENERAL KNOWLEDGE ─────────────────────────────
         if (sn.includes('logic') || sn.includes('reason') || sn.includes('general') || sn.includes('knowledge')) {
-          if (/\b(logic|logical|reasoning|reason\b|argument|syllogism|deduction|induction|inference|assumption|conclusion|critical thinking|analogy|general knowledge|gk\b|history\b|geography\b|culture\b|philosophy|politics|european union|eu\b|civics|comprehension|reading)\b/.test(lower)) scores[sec.name] += 80;
+          if (/\b(logic|logical|reasoning|reason\b|argument|syllogism|deduction|induction|inference|assumption|conclusion|critical thinking|analogy|general knowledge|gk\b|history\b|geography\b|culture\b|philosophy|politics|european union|eu\b|civics)\b/.test(lower)) scores[sec.name] += 80;
         }
       }
 

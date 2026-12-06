@@ -18,6 +18,7 @@ import { BohrAtom } from '@/components/labs/subjects/chemistry/BohrAtom';
 import { ForceVisualizer } from '@/components/labs/subjects/physics/ForceVisualizer';
 import { TrigCircle } from '@/components/labs/subjects/math/TrigCircle';
 import { Button } from '@/components/ui/button';
+import DOMPurify from 'dompurify';
 
 const componentMap: Record<string, React.ReactNode> = {
     'DNAHelix': <DNAHelix />,
@@ -106,14 +107,14 @@ export default function MobileLabs() {
                             <div
                                 className="absolute -top-[10%] left-0 w-full h-[120%] [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-none scale-[1.05]"
                                 dangerouslySetInnerHTML={{
-                                    __html: currentModel.embed_code
+                                    __html: DOMPurify.sanitize(currentModel.embed_code
                                         .replace(/width="[^"]*"/g, 'width="100%"')
                                         .replace(/height="[^"]*"/g, 'height="100%"')
                                         .replace(/src="([^"]*)"/g, (match, src) => {
                                             const connector = src.includes('?') ? '&' : '?';
                                             const params = 'ui_infos=0&ui_watermark=0&ui_help=0&ui_settings=0&ui_ar=0&ui_vr=0&ui_fullscreen=0&ui_annotations=0&ui_theme=dark';
                                             return `src="${src}${connector}${params}"`;
-                                        })
+                                        }), { ADD_TAGS: ['iframe'], ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'scrolling'] })
                                 }}
                             />
                         </div>

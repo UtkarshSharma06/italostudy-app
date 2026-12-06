@@ -1,4 +1,5 @@
 import { Check, Bell, X } from 'lucide-react';
+import DOMPurify from 'dompurify';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -112,7 +113,7 @@ export default function NotificationView({
                                         "w-full overflow-x-hidden break-words",
                                         !show_minimal && "prose prose-sm dark:prose-invert prose-headings:font-black prose-p:text-slate-600 prose-img:rounded-3xl prose-img:mx-auto prose-strong:text-indigo-600 font-bold leading-relaxed text-center px-1"
                                     )}
-                                    dangerouslySetInnerHTML={{ __html: content }}
+                                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(content || '') }}
                                 />
                             )}
                         </div>
@@ -123,7 +124,7 @@ export default function NotificationView({
                                 <button
                                     onClick={() => {
                                         if (link_type === 'external') {
-                                            window.open(link_url, '_blank');
+                                            window.open(link_url, '_blank', 'noopener,noreferrer');
                                         } else {
                                             navigate(link_url);
                                             onClose();

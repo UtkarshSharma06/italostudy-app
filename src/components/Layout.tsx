@@ -50,7 +50,8 @@ import { useTheme } from 'next-themes';
 import { cn } from '@/lib/utils';
 // Heavy modules lazy-loaded
 const NotificationDropdown = lazy(() => import('./NotificationDropdown'));
-import { useState, useEffect, useCallback, createContext, useContext } from 'react';
+const DoubtsterChat = lazy(() => import('@/pages/Chat'));
+import { useState, useEffect, useCallback, createContext, useContext, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -67,6 +68,7 @@ import { usePlanAccess } from '@/hooks/usePlanAccess';
 const PremiumSuccessAnimation = lazy(() => import('./PremiumSuccessAnimation').then(m => ({ default: m.PremiumSuccessAnimation })));
 import { useToast } from '@/hooks/use-toast';
 import { getOptimizedImageUrl } from '@/lib/image-optimizer';
+import { openDoubtsterIntro } from '@/lib/doubtster';
 import { useLiveEdit } from '@/contexts/LiveEditContext';
 import { usePageVisibility } from '@/hooks/usePageVisibility';
 import { useSystemSettings } from '@/context/SystemSettingsContext';
@@ -124,7 +126,23 @@ export default function Layout({
         }
         return null;
     });
-    const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+    const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+        if (typeof window !== 'undefined') {
+            const saved = localStorage.getItem('sidebar_collapsed');
+            if (saved !== null) {
+                return saved === 'true';
+            }
+            return true; // Default to collapsed on app.italostudy.com
+        }
+        return true;
+    });
+
+    const handleToggleSidebar = (collapsed: boolean) => {
+        setIsSidebarCollapsed(collapsed);
+        try {
+            localStorage.setItem('sidebar_collapsed', collapsed ? 'true' : 'false');
+        } catch {}
+    };
     const { shouldBlockAccess, isExplorer, plan, isSubscriptionExpired, hasPremiumAccess, isGlobal, isElite } = usePlanAccess();
     const { openPricingModal } = usePricing();
     const [showPremiumAnimation, setShowPremiumAnimation] = useState(false);
@@ -216,8 +234,24 @@ export default function Layout({
     }, [user]);
 
     const [hasUnreadCommunityMessages, setHasUnreadCommunityMessages] = useState(false);
+    const doubtsterItemRef = useRef<HTMLButtonElement>(null);
+    const isDoubtsterRoute = location.pathname.toLowerCase().startsWith('/doubtster');
+    const [hasLoadedDoubtster, setHasLoadedDoubtster] = useState(false);
+
+    useEffect(() => {
+        if (isDoubtsterRoute && !hasLoadedDoubtster) {
+            setHasLoadedDoubtster(true);
+        }
+    }, [isDoubtsterRoute, hasLoadedDoubtster]);
 
     const { getSetting } = useSystemSettings();
+
+    // Auto-scroll sidebar to Doubtster when on /Doubtster
+    useEffect(() => {
+        if (isDoubtsterRoute && doubtsterItemRef.current) {
+            doubtsterItemRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, [isDoubtsterRoute]);
     const enableCommunity = getSetting('enable_community') !== false; // default true
 
     useEffect(() => {
@@ -269,6 +303,14 @@ export default function Layout({
         { label: 'Notes & PDFs', path: '/notes', icon: FileText },
         { label: 'Mock Tests', path: '/mock-exams', icon: Target },
         { label: 'Resources', path: '/resources', icon: FileText },
+        { 
+            label: 'Doubtster', 
+            path: '/Doubtster', 
+            icon: Brain,
+            customIcon: '/doubtster-icon.svg',
+            badge: 'COMING SOON',
+            isPartner: true 
+        },
     ];
 
     const trackNav = [
@@ -279,12 +321,17 @@ export default function Layout({
 
     const exploreNav = [
         { label: 'Blog', path: '/blog', icon: Newspaper },
-        { label: 'Store', path: '/store', icon: ShoppingBag },
-        { label: 'Community', path: '/community', icon: MessageCircle },
-        { label: 'Doubtster', path: '/Doubtster', icon: Brain }
     ];
 
-    const allNavItems = [...mainNav, ...trackNav, ...exploreNav];
+    const allNavItems = [
+        ...mainNav, 
+        ...trackNav, 
+        ...exploreNav,
+        { label: 'Doubtster', path: '/doubtster', icon: Brain },
+        { label: 'Doubtster', path: '/Doubtster', icon: Brain },
+        { label: 'Community', path: '/community', icon: MessageCircle },
+        { label: 'Settings', path: '/settings', icon: Settings },
+    ];
 
     const displayName = profile?.display_name || profile?.full_name?.split(' ')[0] || user?.user_metadata?.full_name?.split(' ')[0] || 'Student';
 
@@ -364,16 +411,18 @@ export default function Layout({
                                 </Link>
                                 {!isSidebarCollapsed && (
                                     <button 
-                                        onClick={() => setIsSidebarCollapsed(true)}
-                                        className="w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 transition-colors shrink-0"
+                                        onClick={() => handleToggleSidebar(true)}
+                                        className="w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 transition-colors shrink-0 cursor-pointer"
+                                        title="Collapse sidebar"
                                     >
                                         <ChevronsLeft size={14} />
                                     </button>
                                 )}
                                 {isSidebarCollapsed && (
                                     <button 
-                                        onClick={() => setIsSidebarCollapsed(false)}
-                                        className="absolute right-[-12px] top-1 w-6 h-6 rounded-full bg-indigo-500 flex items-center justify-center text-white shadow-md z-10 hover:scale-110 transition-transform opacity-0 group-hover:opacity-100"
+                                        onClick={() => handleToggleSidebar(false)}
+                                        className="absolute -right-3 top-7 w-6 h-6 rounded-full bg-indigo-600 hover:bg-indigo-700 flex items-center justify-center text-white shadow-md z-[130] hover:scale-110 transition-all cursor-pointer opacity-90 hover:opacity-100"
+                                        title="Open sidebar"
                                     >
                                         <ChevronRight size={14} />
                                     </button>
@@ -386,58 +435,62 @@ export default function Layout({
                                 <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide flex flex-col gap-4 px-4 pb-8">
                                     {/* Profile Card */}
                                     {!isSidebarCollapsed ? (
-                                        <div className="p-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col gap-2 shrink-0">
+                                        <div className="p-3 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col gap-2.5 shrink-0">
                                             <div className="flex items-center gap-2.5">
-                                                <div className="w-8 h-8 rounded-full bg-indigo-100 border border-indigo-100 dark:border-slate-800 overflow-hidden shrink-0">
+                                                <div className="w-9 h-9 rounded-full bg-blue-600 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
                                                     {profile?.avatar_url ? (
                                                         <img src={getOptimizedImageUrl(profile.avatar_url, 80, 80)} alt="avatar" className="w-full h-full object-cover" />
                                                     ) : (
-                                                        <div className="w-full h-full flex items-center justify-center text-indigo-500 font-bold text-xs">
-                                                            {displayName.charAt(0).toUpperCase()}
-                                                        </div>
+                                                        <span>{(displayName || 'D').charAt(0).toUpperCase()}</span>
                                                     )}
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                                        <h4 className="text-[12px] font-bold text-slate-900 dark:text-white truncate max-w-[120px] leading-tight">{displayName.split(' ')[0]}</h4>
+                                                        <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate max-w-[120px] leading-tight">{displayName.split(' ')[0]}</h4>
                                                         {hasPremiumAccess ? (
-                                                            <span className="flex items-center gap-0.5 bg-gradient-to-r from-amber-200 to-yellow-400 text-yellow-900 text-[7px] font-black px-1 py-[1px] rounded uppercase tracking-widest shadow-sm shrink-0">
+                                                            <span className="flex items-center gap-0.5 bg-gradient-to-r from-amber-200 to-yellow-400 text-yellow-900 text-[7px] font-black px-1 py-[1px] rounded uppercase tracking-widest shadow-xs shrink-0">
                                                                 <Crown size={8} className="shrink-0" />
                                                                 GLOBAL
                                                             </span>
                                                         ) : (
-                                                            <ShieldCheck size={12} className="text-indigo-500 shrink-0" />
+                                                            <ShieldCheck size={13} className="text-blue-500 fill-blue-500/20 shrink-0" />
                                                         )}
                                                     </div>
-                                                    <p className="text-[10px] text-slate-500 leading-tight">Level {gamification.level} Student</p>
+                                                    <p className="text-[10px] text-slate-400 font-medium leading-tight">Level {gamification.level} Student</p>
                                                 </div>
                                             </div>
-                                            <div className="flex justify-between items-center px-0.5">
+                                            <div className="flex items-center justify-between text-[9px] font-semibold text-slate-600 dark:text-slate-300">
                                                 <div className="flex items-center gap-1">
-                                                    <Flame size={10} className="text-amber-500" />
-                                                    <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300">{gamification.xp} XP</span>
+                                                    <Flame size={11} className="text-amber-500 fill-amber-500" />
+                                                    <span>{gamification.xp} XP</span>
                                                 </div>
                                                 <div className="flex items-center gap-1">
-                                                    <Trophy size={10} className="text-yellow-500" />
-                                                    <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300">{gamification.stars} Stars</span>
+                                                    <span className="text-yellow-500">⭐</span>
+                                                    <span>{gamification.stars} Stars</span>
+                                                </div>
+                                                <div className="flex items-center gap-1">
+                                                    <span className="text-orange-500">⚡</span>
+                                                    <span>{gamification.streak} day streak</span>
                                                 </div>
                                             </div>
                                             <div className="w-full bg-slate-100 dark:bg-slate-800 h-1 rounded-full overflow-hidden">
                                                 <div className="bg-indigo-500 h-full transition-all duration-1000 ease-out" style={{ width: `${gamification.progressPercent}%` }} />
                                             </div>
-                                            <div className="flex justify-between items-center px-0.5">
-                                                <p className="text-[8px] text-slate-400 font-medium">{gamification.streak} Day Streak</p>
-                                                <p className="text-[8px] text-slate-400 font-medium">Next: {gamification.nextLevelTotalXp}</p>
+                                            <div className="flex justify-between items-center text-[9px] text-slate-400 font-medium">
+                                                <p>Level {gamification.level}</p>
+                                                <p>Next: {gamification.nextLevelTotalXp || 100} XP</p>
                                             </div>
                                         </div>
                                     ) : (
-                                        <div className="w-10 h-10 rounded-full bg-indigo-100 border-2 border-indigo-100 dark:border-slate-800 overflow-hidden mx-auto shrink-0 cursor-pointer" onClick={() => setIsSidebarCollapsed(false)}>
+                                        <div 
+                                            className="w-10 h-10 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center overflow-hidden mx-auto shrink-0 cursor-pointer shadow-xs hover:ring-2 hover:ring-indigo-500 transition-all" 
+                                            onClick={() => handleToggleSidebar(false)}
+                                            title="Open sidebar"
+                                        >
                                             {profile?.avatar_url ? (
                                                 <img src={getOptimizedImageUrl(profile.avatar_url, 80, 80)} alt="avatar" className="w-full h-full object-cover" />
                                             ) : (
-                                                <div className="w-full h-full flex items-center justify-center text-indigo-500 font-bold">
-                                                    {displayName.charAt(0).toUpperCase()}
-                                                </div>
+                                                <span>{(displayName || 'D').charAt(0).toUpperCase()}</span>
                                             )}
                                         </div>
                                     )}
@@ -454,29 +507,91 @@ export default function Layout({
                                             )}
                                             <div className="flex flex-col gap-1">
                                                 {section.items.map((item) => {
-                                                    const isActive = location.pathname === item.path;
+                                                    const isDoubtster = item.path.toLowerCase() === '/doubtster';
+                                                    const isActive = location.pathname === item.path || (isDoubtster && location.pathname.toLowerCase().startsWith('/doubtster'));
                                                     return (
                                                         <button
                                                             key={item.path}
-                                                            onClick={() => handleNavClick(item.path)}
+                                                            title={isSidebarCollapsed ? (isDoubtster ? 'Doubtster (Coming Soon)' : item.label) : undefined}
+                                                            ref={isDoubtster ? doubtsterItemRef : undefined}
+                                                            onClick={() => {
+                                                                if (isDoubtster) {
+                                                                    if (doubtsterItemRef.current) {
+                                                                        doubtsterItemRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                                                    }
+                                                                    openDoubtsterIntro();
+                                                                    return;
+                                                                }
+                                                                handleNavClick(item.path);
+                                                            }}
                                                             className={cn(
-                                                                "relative flex items-center h-10 transition-all duration-300 group",
-                                                                isSidebarCollapsed ? "justify-center w-10 mx-auto rounded-xl" : "w-full px-3 rounded-[10px]",
-                                                                isActive 
-                                                                    ? "bg-indigo-50/80 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold" 
-                                                                    : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-800 dark:hover:text-slate-200"
+                                                                "relative flex items-center transition-all duration-300 group cursor-pointer",
+                                                                isSidebarCollapsed 
+                                                                    ? "justify-center w-10 h-10 mx-auto rounded-xl" 
+                                                                    : isDoubtster 
+                                                                        ? "w-full h-11 px-3 rounded-[12px]" 
+                                                                        : "w-full h-10 px-3 rounded-[10px]",
+                                                                isDoubtster
+                                                                    ? isActive
+                                                                        ? "bg-gradient-to-r from-blue-500/20 via-indigo-500/15 to-purple-500/10 text-blue-700 dark:text-blue-300 font-bold border border-blue-400 dark:border-blue-600 shadow-[0_0_14px_rgba(59,130,246,0.2)]"
+                                                                        : "bg-gradient-to-r from-blue-500/10 via-indigo-500/5 to-transparent text-slate-800 dark:text-slate-100 hover:from-blue-500/15 hover:to-indigo-500/10 hover:bg-blue-50/80 dark:hover:bg-blue-950/40 font-semibold border border-blue-200/80 dark:border-blue-900/50 hover:border-blue-300 dark:hover:border-blue-700 shadow-xs"
+                                                                    : isActive 
+                                                                        ? "bg-indigo-50/80 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold" 
+                                                                        : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-800 dark:hover:text-slate-200"
                                                             )}
                                                         >
-                                                            <item.icon className={cn(
-                                                                "w-[18px] h-[18px] shrink-0 transition-transform",
-                                                                isActive ? "scale-105" : "group-hover:scale-110",
-                                                                isSidebarCollapsed ? "" : "mr-3"
-                                                            )} strokeWidth={isActive ? 2.5 : 2} />
+                                                            {isDoubtster ? (
+                                                                <div className={cn(
+                                                                    "w-[22px] h-[22px] rounded-[6px] bg-blue-500/10 dark:bg-blue-500/20 flex items-center justify-center shrink-0 p-0.5",
+                                                                    isSidebarCollapsed ? "" : "mr-2.5"
+                                                                )}>
+                                                                    <img
+                                                                        src="/doubtster-icon.svg"
+                                                                        alt="Doubtster"
+                                                                        className="w-full h-full object-contain rounded-[4px] shadow-2xs group-hover:scale-110 transition-transform"
+                                                                    />
+                                                                </div>
+                                                            ) : (item as any).customIcon ? (
+                                                                <img
+                                                                    src={(item as any).customIcon}
+                                                                    alt={item.label}
+                                                                    className={cn(
+                                                                        "w-[19px] h-[19px] shrink-0 rounded-[5px] object-contain shadow-2xs transition-transform",
+                                                                        isActive ? "scale-105" : "group-hover:scale-110",
+                                                                        isSidebarCollapsed ? "" : "mr-3"
+                                                                    )}
+                                                                />
+                                                            ) : (
+                                                                <item.icon className={cn(
+                                                                    "w-[18px] h-[18px] shrink-0 transition-transform",
+                                                                    isActive ? "scale-105" : "group-hover:scale-110",
+                                                                    isSidebarCollapsed ? "" : "mr-3"
+                                                                )} strokeWidth={isActive ? 2.5 : 2} />
+                                                            )}
                                                             
                                                             {!isSidebarCollapsed && (
-                                                                <span className="text-[13px] whitespace-nowrap overflow-hidden">
-                                                                    {item.label}
-                                                                </span>
+                                                                <div className="flex items-center justify-between w-full min-w-0 pr-0.5">
+                                                                    <div className="flex flex-col min-w-0 text-left">
+                                                                        <span className="text-[13px] whitespace-nowrap overflow-hidden truncate leading-tight">
+                                                                            {item.label}
+                                                                        </span>
+                                                                        {isDoubtster && (
+                                                                            <span className="text-[9px] font-medium text-blue-600 dark:text-blue-400 leading-none mt-0.5">
+                                                                                Official AI Partner
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    {(item as any).badge && (
+                                                                        <span className={cn(
+                                                                            "text-[7px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full shrink-0 shadow-2xs ml-1.5",
+                                                                            isDoubtster
+                                                                                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white"
+                                                                                : "bg-indigo-600 text-white"
+                                                                        )}>
+                                                                            {(item as any).badge}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
                                                             )}
 
                                                             {/* Notification Badge for Community */}
@@ -552,6 +667,7 @@ export default function Layout({
                                 {/* Chats / Community */}
                                 <button
                                     onClick={() => handleNavClick('/community')}
+                                    title={isSidebarCollapsed ? "Chats" : undefined}
                                     className={cn(
                                         "flex items-center h-10 transition-all group relative",
                                         isSidebarCollapsed ? "justify-center w-10 mx-auto rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800" : "w-full px-3 justify-between hover:bg-white dark:hover:bg-slate-800/50 rounded-[10px]",
@@ -599,6 +715,7 @@ export default function Layout({
                                 {/* Settings */}
                                 <button
                                     onClick={() => navigate('/settings')}
+                                    title={isSidebarCollapsed ? "Settings" : undefined}
                                     className={cn(
                                         "flex items-center h-10 transition-all group",
                                         isSidebarCollapsed ? "justify-center w-10 mx-auto rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800" : "w-full px-3 justify-between hover:bg-white dark:hover:bg-slate-800/50 rounded-[10px]"
@@ -614,6 +731,7 @@ export default function Layout({
                                 {/* Logout */}
                                 <button
                                     onClick={handleSignOut}
+                                    title={isSidebarCollapsed ? "Sign Out" : undefined}
                                     className={cn(
                                         "flex items-center h-10 transition-all group",
                                         isSidebarCollapsed ? "justify-center w-10 mx-auto rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10" : "w-full px-3 justify-between hover:bg-white dark:hover:bg-red-500/10 rounded-[10px]"
@@ -648,78 +766,89 @@ export default function Layout({
                                 {isLoading ? (
                                     <HeaderSkeleton />
                                 ) : (
-                                    <div className="container mx-auto px-6 h-[56px] flex items-center justify-between">
-                                        <div className="flex items-center gap-4">
-                                            {/* Page Identifier / Breadcrumb feel */}
-                                            <div className="hidden lg:flex items-center gap-3">
-                                                <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
-                                                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                                                    {allNavItems.find(i => i.path === location.pathname)?.label || 'Protocol'}
+                                    <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 h-[56px] flex items-center justify-between">
+                                        <div className="flex items-center gap-3">
+                                            {isSidebarCollapsed && (
+                                                <button
+                                                    onClick={() => handleToggleSidebar(false)}
+                                                    className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400 flex items-center justify-center transition-all cursor-pointer shadow-2xs mr-1"
+                                                    title="Open sidebar"
+                                                >
+                                                    <ChevronsRight size={15} />
+                                                </button>
+                                            )}
+                                            {/* Breadcrumb matching target design */}
+                                            <div className="flex items-center gap-1.5 text-xs">
+                                                <Link to="/" className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium transition-colors">
+                                                    Home
+                                                </Link>
+                                                <span className="text-slate-300 dark:text-slate-600 font-medium">›</span>
+                                                <span className="text-slate-800 dark:text-slate-100 font-semibold">
+                                                    {allNavItems.find(i => i.path === location.pathname)?.label || 'Dashboard'}
                                                 </span>
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-3 xl:gap-5">
+                                        <div className="flex items-center gap-2.5">
                                             {!isMobile && (
-                                                <div className="hidden md:flex items-center gap-3">
+                                                <div className="hidden md:flex items-center gap-2.5">
+                                                    {/* Doubtster Pill Button */}
                                                     <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                                                        className="rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-transform w-9 h-9"
+                                                        id="doubtster-header-btn"
+                                                        variant="outline"
+                                                        title="Doubtster — Coming Soon"
+                                                        onClick={() => {
+                                                            if (doubtsterItemRef.current) {
+                                                                doubtsterItemRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                                            }
+                                                            openDoubtsterIntro();
+                                                        }}
+                                                        className="h-8 px-3 rounded-full bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-all shadow-xs flex items-center gap-1.5 group cursor-pointer"
                                                     >
-                                                        <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 text-amber-500" />
-                                                        <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100 text-indigo-400" />
-                                                        <span className="sr-only">Toggle theme</span>
+                                                        <img
+                                                            src="/doubtster-icon.svg"
+                                                            alt="Doubtster"
+                                                            className="w-4 h-4 rounded-[4px] object-contain shadow-2xs group-hover:scale-110 transition-transform"
+                                                        />
+                                                        <span className="text-xs font-bold text-blue-700 dark:text-blue-300 tracking-tight">Doubtster</span>
+                                                        <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white leading-none">
+                                                            Soon
+                                                        </span>
                                                     </Button>
+
+                                                    {/* Slot Tracker Pill Button */}
                                                     <Button
                                                         variant="outline"
-                                                        onClick={() => navigate('/download-app')}
-                                                        className="hidden h-9 px-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all shadow-sm group"
+                                                        onClick={() => setIsTrackerModalOpen(true)}
+                                                        className="h-8 px-3.5 rounded-full bg-orange-50/90 dark:bg-orange-950/40 border border-orange-200/80 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition-all shadow-xs flex items-center gap-1.5 group"
                                                     >
-                                                        <Smartphone className="w-4 h-4 text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform" />
-                                                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-700 dark:text-slate-300">Mobile App</span>
+                                                        <Radar className="w-3.5 h-3.5 text-orange-600" />
+                                                        <span className="text-xs font-semibold text-orange-700 dark:text-orange-300">Slot tracker</span>
                                                     </Button>
 
-                                                    {(profile?.role === 'admin' || profile?.role === 'sub_admin') && (
-                                                        <Button
-                                                            variant="outline"
-                                                            onClick={() => navigate('/admin')}
-                                                            className="h-9 px-4 rounded-xl bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 transition-all shadow-sm flex items-center gap-2 group"
-                                                        >
-                                                            <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                                                            <span className="text-[10px] font-black uppercase tracking-widest text-indigo-700">Admin Panel</span>
-                                                        </Button>
-                                                    )}
+                                                    {/* Bug Report / Feedback Pill Button */}
+                                                    <Suspense fallback={null}>
+                                                        <FeedbackDialog
+                                                            trigger={
+                                                                <Button
+                                                                    variant="outline"
+                                                                    className="h-8 px-3 rounded-full bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 transition-all shadow-xs flex items-center gap-1.5 group cursor-pointer"
+                                                                    title="Report Bug / Feedback"
+                                                                >
+                                                                    <Bug className="w-3.5 h-3.5 group-hover:animate-pulse text-rose-500" />
+                                                                    <span className="text-xs font-semibold">Report Bug</span>
+                                                                </Button>
+                                                            }
+                                                        />
+                                                    </Suspense>
 
-                                                    {activeExam?.id === 'cent-s-prep' && (
-                                                        <Button
-                                                            variant="outline"
-                                                            onClick={() => setIsTrackerModalOpen(true)}
-                                                            className="h-9 px-4 rounded-xl bg-orange-50 border border-orange-100 hover:bg-orange-100 transition-all shadow-sm flex items-center gap-2 group"
-                                                        >
-                                                            <Radar className="w-4 h-4 text-orange-600 animate-pulse" />
-                                                            <span className="text-[10px] font-black uppercase tracking-widest text-orange-700">Slot Tracker</span>
-                                                        </Button>
-                                                    )}
-
-                                                    {(profile?.role === 'consultant' || profile?.is_consultant) && (
-                                                        <Button
-                                                            variant="outline"
-                                                            onClick={() => navigate('/consultant/dashboard')}
-                                                            className="h-9 px-4 rounded-xl bg-emerald-50 border border-emerald-100 hover:bg-emerald-100 transition-all shadow-sm flex items-center gap-2 group"
-                                                        >
-                                                            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                                                            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-700">Consultant Dashboard</span>
-                                                        </Button>
-                                                    )}
-
+                                                    {/* Exam Selector Dropdown */}
                                                     <DropdownMenu modal={false}>
                                                         <DropdownMenuTrigger asChild>
-                                                            <Button variant="outline" className="h-9 px-4 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 transition-all shadow-sm flex items-center gap-2">
-                                                                <Globe className="w-4 h-4 text-indigo-600" />
-                                                                <span className="text-[10px] font-black uppercase tracking-widest text-slate-800">{activeExam?.id?.split('-')[0].toUpperCase()}</span>
-                                                                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                                                            <Button variant="outline" className="h-8 px-3.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 transition-all shadow-xs flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
+                                                                <Globe className="w-3.5 h-3.5 text-slate-500" />
+                                                                <span className="text-xs font-semibold">{activeExam?.name || 'CEnT-S 2027'}</span>
+                                                                <ChevronDown className="w-3 h-3 text-slate-400" />
                                                             </Button>
                                                         </DropdownMenuTrigger>
                                                         <DropdownMenuContent align="end" className="w-56 p-2 rounded-2xl border-indigo-500/10 dark:border-indigo-500/20 shadow-2xl backdrop-blur-3xl bg-white/90 dark:bg-slate-900/90">
@@ -743,28 +872,36 @@ export default function Layout({
                                                                 ))}
                                                         </DropdownMenuContent>
                                                     </DropdownMenu>
+
+                                                    {(profile?.role === 'admin' || profile?.role === 'sub_admin') && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={() => navigate('/admin')}
+                                                            className="rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-transform w-8 h-8 text-slate-600 dark:text-slate-300"
+                                                            title="Admin Panel"
+                                                        >
+                                                            <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                                                        </Button>
+                                                    )}
+
+                                                    {/* Theme Toggle */}
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                                                        className="rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-transform w-8 h-8"
+                                                    >
+                                                        <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 text-slate-500" />
+                                                        <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100 text-indigo-400" />
+                                                        <span className="sr-only">Toggle theme</span>
+                                                    </Button>
                                                 </div>
                                             )}
 
 
 
-                                            <div className="w-[1px] h-6 bg-slate-200/60 hidden md:block" />
-                                            
-                                            <Suspense fallback={null}>
-                                                <FeedbackDialog 
-                                                    trigger={
-                                                        <Button 
-                                                            variant="ghost" 
-                                                            size="sm" 
-                                                            className="hidden lg:flex items-center gap-2 px-3 py-1.5 h-auto rounded-full bg-rose-50 dark:bg-rose-950/20 text-rose-600 border border-rose-100 dark:border-rose-900/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-all group shadow-sm shadow-rose-500/5"
-                                                        >
-                                                            <Bug className="w-3.5 h-3.5 group-hover:animate-pulse" />
-                                                            <span className="text-[10px] font-black uppercase tracking-widest">Feedback / Bug</span>
-                                                        </Button>
-                                                    }
-                                                />
-                                            </Suspense>
-
+                                            {/* Notification Bell */}
                                             <Suspense fallback={<Loader2 className="w-4 h-4 animate-spin text-slate-400" />}>
                                                 <NotificationDropdown />
                                             </Suspense>
@@ -841,25 +978,35 @@ export default function Layout({
                             location.pathname.startsWith('/community') ? 'flex flex-col min-h-0 overflow-hidden' :
                             isLoading ? 'overflow-y-auto overflow-x-hidden' : ''
                         }`}>
-                            <Suspense fallback={
-                                <div className={cn(
-                                    "w-full",
-                                    !['/', '/dashboard', '/mobile/dashboard'].includes(location.pathname) && "p-4 md:p-8"
-                                )}>
-                                    {getSkeletonForPath(location.pathname)}
+                            {hasLoadedDoubtster && (
+                                <div className={cn("w-full h-full", isDoubtsterRoute ? "block" : "hidden")}>
+                                    <Suspense fallback={null}>
+                                        <DoubtsterChat />
+                                    </Suspense>
                                 </div>
-                            }>
-                                {isLoading ? (
+                            )}
+
+                            <div className={cn("w-full h-full", isDoubtsterRoute ? "hidden" : "block")}>
+                                <Suspense fallback={
                                     <div className={cn(
                                         "w-full",
                                         !['/', '/dashboard', '/mobile/dashboard'].includes(location.pathname) && "p-4 md:p-8"
                                     )}>
                                         {getSkeletonForPath(location.pathname)}
                                     </div>
-                                ) : (
-                                    children
-                                )}
-                            </Suspense>
+                                }>
+                                    {isLoading ? (
+                                        <div className={cn(
+                                            "w-full",
+                                            !['/', '/dashboard', '/mobile/dashboard'].includes(location.pathname) && "p-4 md:p-8"
+                                        )}>
+                                            {getSkeletonForPath(location.pathname)}
+                                        </div>
+                                    ) : (
+                                        children
+                                    )}
+                                </Suspense>
+                            </div>
                         </main>
                     </div>
                     <Suspense fallback={null}>
@@ -890,24 +1037,45 @@ export default function Layout({
                                 <button onClick={() => setIsMobileMenuOpen(false)} className="p-2"><X className="w-6 h-6" /></button>
                             </div>
                             <div className="flex flex-col gap-4">
-                                {allNavItems.map((item) => (
-                                    <button
-                                        key={item.path}
-                                        onClick={() => {
-                                            setIsMobileMenuOpen(false);
-                                            handleNavClick(item.path);
-                                        }}
-                                        className="p-4 bg-slate-50 dark:bg-slate-900 rounded-2xl flex items-center justify-between w-full"
-                                    >
-                                        <div className="flex items-center gap-4">
-                                            <item.icon className="w-5 h-5 text-indigo-600" />
-                                            <span className="font-black text-xs uppercase tracking-widest leading-none">{item.label}</span>
-                                        </div>
-                                        {(item as any).isSoon && (
-                                            <span className="bg-indigo-600 text-white text-[7px] font-black px-1.5 py-0.5 rounded-full tracking-widest">SOON</span>
-                                        )}
-                                    </button>
-                                ))}
+                                {allNavItems.map((item) => {
+                                    const isDoubtster = item.path === '/Doubtster';
+                                    return (
+                                        <button
+                                            key={item.path}
+                                            onClick={() => {
+                                                setIsMobileMenuOpen(false);
+                                                if (isDoubtster) {
+                                                    openDoubtsterIntro();
+                                                    return;
+                                                }
+                                                handleNavClick(item.path);
+                                            }}
+                                            className={cn(
+                                                "p-4 rounded-2xl flex items-center justify-between w-full transition-all",
+                                                isDoubtster
+                                                    ? "bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/30 border border-blue-200/80 dark:border-blue-800/60"
+                                                    : "bg-slate-50 dark:bg-slate-900"
+                                            )}
+                                        >
+                                            <div className="flex items-center gap-4">
+                                                {(item as any).customIcon ? (
+                                                    <img src={(item as any).customIcon} alt={item.label} className="w-5 h-5 rounded-md object-contain shadow-xs shrink-0" />
+                                                ) : (
+                                                    <item.icon className="w-5 h-5 text-indigo-600 shrink-0" />
+                                                )}
+                                                <span className="font-black text-xs uppercase tracking-widest leading-none">{item.label}</span>
+                                                {isDoubtster && (
+                                                    <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[7.5px] font-black px-1.5 py-0.5 rounded-full tracking-widest uppercase">
+                                                        COMING SOON
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {(item as any).isSoon && (
+                                                <span className="bg-indigo-600 text-white text-[7px] font-black px-1.5 py-0.5 rounded-full tracking-widest">SOON</span>
+                                            )}
+                                        </button>
+                                    );
+                                })}
                             </div>
                         </div>
                     )}

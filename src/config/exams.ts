@@ -40,8 +40,8 @@ export const EXAMS: Record<string, ExamConfig> = {
     'cent-s-prep': {
         id: 'cent-s-prep',
         name: 'CENT-S Entrance Exam',
-        durationMinutes: 110,
-        totalQuestions: 55,
+        durationMinutes: 140,
+        totalQuestions: 65,
         proctored: true,
         scoring: {
             correct: 1,
@@ -51,7 +51,8 @@ export const EXAMS: Record<string, ExamConfig> = {
         },
         isLive: true,
         sections: [
-            // Verified Breakdown: Math (15), Reasoning (15), Bio (10), Chem (10), Phys (5)
+            // Official CISIA CEnT-S Breakdown (65 Qs, 140 min): Reading (10), Math (15), Reasoning (15), Bio (10), Chem (10), Phys (5)
+            { id: 'reading', name: 'Reading and Comprehension', questionCount: 10, durationMinutes: 30, icon: '📖', color: 'indigo' },
             { id: 'maths', name: 'Mathematics', questionCount: 15, durationMinutes: 30, icon: '🔢', color: 'blue' },
             { id: 'reasoning', name: 'Reasoning on texts and data', questionCount: 15, durationMinutes: 30, icon: '💡', color: 'purple' },
             { id: 'biology', name: 'Biology', questionCount: 10, durationMinutes: 20, icon: '🧬', color: 'green' },
@@ -59,6 +60,10 @@ export const EXAMS: Record<string, ExamConfig> = {
             { id: 'physics', name: 'Physics', questionCount: 5, durationMinutes: 10, icon: '⚡', color: 'red' }
         ],
         syllabus: {
+            'Reading and Comprehension': [
+                { id: 'reading_analysis', name: 'Text Analysis & Core Meaning', subtopics: ['Main Thesis Identification', 'Explicit Information Retrieval', 'Implicit Inference', 'Tone & Rhetorical Devices'] },
+                { id: 'reading_structure', name: 'Text Structure & Logic', subtopics: ['Paragraph Organization', 'Fact vs Opinion', 'Argument Evaluation', 'Contextual Vocabulary'] }
+            ],
             'Reasoning on texts and data': [
                 { id: 'logic_deduction', name: 'Logic and deductive reasoning', subtopics: ['Connectives', 'Quantifiers', 'Compatibility/Equivalence', 'Negation', 'Necessary/Sufficient conditions'] },
                 { id: 'data_interpretation', name: 'Interpretation and manipulation of data', subtopics: ['Language conversion', 'Numerical extraction', 'Data sorting', 'Process recognition'] },

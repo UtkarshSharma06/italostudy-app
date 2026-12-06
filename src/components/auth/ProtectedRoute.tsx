@@ -92,6 +92,13 @@ export default function ProtectedRoute({ children, allowedRoles, allowedPlans }:
 
     // Onboarding Enforcement: Ensure non-admin users have selected an exam, plan, study hours, and provided a phone number
     const isOnboardingPage = location.pathname === '/onboarding' || location.pathname === '/mobile/onboarding';
+    const isPaymentCallback =
+        location.pathname === '/payment/callback' ||
+        location.pathname === '/course-payment/callback' ||
+        location.pathname === '/bundle-payment/callback';
+    const onboardingInProgress =
+        typeof window !== 'undefined' && sessionStorage.getItem('italostudy_onboarding_in_progress') === '1';
+
     const hasOnboarded = isAdmin || (
         profile?.selected_exam && 
         profile?.selected_plan && 
@@ -100,12 +107,12 @@ export default function ProtectedRoute({ children, allowedRoles, allowedPlans }:
     );
 
     // Only redirect if profile is loaded and user is explicitly not onboarded
-    if (profile && !hasOnboarded && !isOnboardingPage && !isAdmin) {
+    if (profile && !hasOnboarded && !isOnboardingPage && !isPaymentCallback && !isAdmin) {
         return <Navigate to="/onboarding" state={{ from: location }} replace />;
     }
 
-    // Prevent access to onboarding if already completed
-    if (profile && hasOnboarded && isOnboardingPage) {
+    // Prevent access to onboarding if already completed (but don't kick users out mid-flow before Building/Plan/Checkout)
+    if (profile && hasOnboarded && isOnboardingPage && !onboardingInProgress) {
         return <Navigate to="/" replace />;
     }
 

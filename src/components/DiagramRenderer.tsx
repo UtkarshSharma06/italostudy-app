@@ -1,4 +1,5 @@
 import { useMemo, memo } from 'react';
+import DOMPurify from 'dompurify';
 
 interface DiagramData {
   type: 'svg' | 'description' | 'coordinates';
@@ -22,11 +23,11 @@ const DiagramRenderer = memo(function DiagramRenderer({ diagram, className = '' 
 
   const renderedContent = useMemo(() => {
     if (diagram.type === 'svg' && diagram.svg) {
-      // Render inline SVG
+      // Render inline SVG safely sanitized against XSS
       return (
         <div
           className="diagram-svg"
-          dangerouslySetInnerHTML={{ __html: diagram.svg }}
+          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(diagram.svg, { USE_PROFILES: { svg: true } }) }}
         />
       );
     }

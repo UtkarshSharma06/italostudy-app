@@ -49,6 +49,9 @@ import { useToast } from '@/hooks/use-toast';
 import { PWAPrompt } from '@/components/PWAPrompt';
 import StudyPlannerWidget from '@/components/StudyPlannerWidget';
 import { DashboardShowcase } from '@/components/dashboard/DashboardShowcase';
+import { AskDoubtsterCard } from '@/components/AskDoubtsterCard';
+import { openDoubtsterIntro } from '@/lib/doubtster';
+import { computeGettingStarted, hasReviewedAnalytics } from '@/lib/gettingStarted';
 interface SubjectMastery {
     subject: string;
     solved: number;
@@ -128,6 +131,14 @@ const MobileDashboard: React.FC = () => {
             navigate('/onboarding');
         }
     }, [user, loading, profile, navigate]);
+
+    // Doubtster Intro Popup (mobile)
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            openDoubtsterIntro({ onceKey: 'ds_intro_seen_v2' });
+        }, 500);
+        return () => clearTimeout(timer);
+    }, []);
 
     const getGreeting = () => {
         const hour = new Date().getHours();
@@ -212,6 +223,8 @@ const MobileDashboard: React.FC = () => {
         totalActiveDays: 0,
         totalQuestions: 0,
         mockSolved: 0,
+        completedPracticeTests: 0,
+        completedMockExams: 0,
         avgTime: 0,
         todayPracticeMinutes: 0
     });
@@ -558,7 +571,7 @@ const MobileDashboard: React.FC = () => {
         // Apply cached data instantly (stale-while-revalidate)
         const cached = readMobileDashCache();
         if (cached) {
-            setStats(cached.stats);
+            setStats((prev) => ({ ...prev, ...cached.stats }));
             setSubjectMastery(cached.subjectMastery || []);
             // Restore activeDates Set from cached array
             if (cached.activeDates) {
@@ -645,6 +658,8 @@ const MobileDashboard: React.FC = () => {
             const subjectStats = (subjectStatsRes.data as any[]) || [];
             const mockSubmissions = mockSubmissionsRes?.data || [];
             const mockSolved = tests.filter((t: any) => t.is_mock || t.test_type === 'mock').length + mockSubmissions.length;
+            const completedPracticeTests = tests.filter((t: any) => !t.is_mock && t.test_type !== 'mock' && t.status === 'completed').length;
+            const completedMockExams = tests.filter((t: any) => (t.is_mock || t.test_type === 'mock') && t.status === 'completed').length + mockSubmissions.length;
 
             const practiceTotal = summary.total_solved || 0;
             const globalAccuracy = Math.round(summary.accuracy_percent || 0);
@@ -666,6 +681,8 @@ const MobileDashboard: React.FC = () => {
                 bestStreak: bestStreak,
                 totalActiveDays: activeDatesSet.size,
                 mockSolved: mockSolved,
+                completedPracticeTests,
+                completedMockExams,
                 accuracy: globalAccuracy,
                 totalQuestions: totalQuestionsIncludingSkipped,
                 solved: practiceTotal,
@@ -674,7 +691,7 @@ const MobileDashboard: React.FC = () => {
             });
 
 
-            // â”€â”€ PROCESS MASTERY â”€â”€
+            // ── PROCESS MASTERY ──
             const mastery = (activeExam.sections || []).map((section: any) => {
                 const sectionName = section.name || '';
                 const subjStat = subjectStats.find(s => (s.subject || '').toLowerCase() === sectionName.toLowerCase());
@@ -691,7 +708,8 @@ const MobileDashboard: React.FC = () => {
             writeMobileDashCache({
                 stats: {
                     streak, bestStreak, totalActiveDays: activeDatesSet.size,
-                    mockSolved, accuracy: globalAccuracy, totalQuestions: totalQuestionsIncludingSkipped,
+                    mockSolved, completedPracticeTests, completedMockExams,
+                    accuracy: globalAccuracy, totalQuestions: totalQuestionsIncludingSkipped,
                     solved: practiceTotal, avgTime: summary.time_spent_hours || 0,
                     todayPracticeMinutes: todayPracticeCount || 0
                 },
@@ -777,15 +795,21 @@ const MobileDashboard: React.FC = () => {
 
     // Removed: if (isLoading) return <DashboardSkeleton />;
 
-    // Compute overall progress percentage (used in Getting Started card)
-    const overallProgress = React.useMemo(() => {
-        let progressScore = 0;
-        if (stats.solved > 0) progressScore += 25;
-        if (stats.streak > 0) progressScore += 25;
-        if (stats.mockSolved > 0) progressScore += 25;
-        if (lastProgress) progressScore += 25;
-        return progressScore;
-    }, [stats.solved, stats.streak, stats.mockSolved, lastProgress]);
+    // Compute real Getting Started progress (4 steps)
+    const gettingStarted = React.useMemo(() => {
+        const effectiveMockCount = activeExam?.id === 'ielts-academic'
+            ? (stats.completedMockExams || 0) + ieltsStats.reading + ieltsStats.listening + ieltsStats.writing
+            : (stats.completedMockExams || 0);
+
+        return computeGettingStarted({
+            hasAccount: Boolean(user),
+            practiceSolved: stats.solved,
+            completedPracticeTests: stats.completedPracticeTests || 0,
+            mockExams: effectiveMockCount,
+            analyticsReviewed: hasReviewedAnalytics(user?.id),
+            examLabel: activeExam?.name?.split(' ')[0] || 'CEnT-S',
+        });
+    }, [user, stats.solved, stats.completedPracticeTests, stats.completedMockExams, activeExam?.id, activeExam?.name, ieltsStats]);
 
     return (
         <MobileLayout isLoading={isLoading}>
@@ -985,6 +1009,11 @@ const MobileDashboard: React.FC = () => {
                     <DashboardShowcase examName={activeExam?.name} userId={user?.id} />
                 </div>
 
+                {/* ── ASK DOUBTSTER CARD ── */}
+                <div className="mx-4 mt-3">
+                    <AskDoubtsterCard />
+                </div>
+
                 {/* ─── GETTING STARTED CARD ─── */}
                 <motion.div
                     initial={{ opacity: 0, y: 16 }}
@@ -992,14 +1021,70 @@ const MobileDashboard: React.FC = () => {
                     transition={{ delay: 0.1 }}
                     className="mx-4 mt-3 bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-100 dark:border-slate-800 shadow-sm"
                 >
-                    <div className="flex items-center gap-3 mb-3">
-                        <div className="w-9 h-9 rounded-2xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-xl">
-                            🏅
+                    <div className="flex items-center justify-between gap-3 mb-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-2xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-xl shrink-0">
+                                🏅
+                            </div>
+                            <div className="min-w-0">
+                                <p className="text-[9px] font-black text-primary uppercase tracking-widest">Getting Started</p>
+                                <h3 className="text-sm font-black text-slate-900 dark:text-white leading-tight">Your guided path to mastering ItaloStudy</h3>
+                            </div>
                         </div>
-                        <div>
-                            <p className="text-[9px] font-black text-primary uppercase tracking-widest">Getting Started</p>
-                            <h3 className="text-sm font-black text-slate-900 dark:text-white leading-tight">Your guided path to mastering ItaloStudy</h3>
-                        </div>
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-300 shrink-0">
+                            {gettingStarted.completedCount}/4
+                        </span>
+                    </div>
+
+                    {/* 4 Real Steps (2x2 grid) */}
+                    <div className="grid grid-cols-2 gap-2 my-3">
+                        {gettingStarted.steps.map((step) => {
+                            const mobileStepPaths: Record<string, string | null> = {
+                                account: null,
+                                practice: '/mobile/practice',
+                                mock: '/mobile/mock-exams',
+                                analytics: '/mobile/analytics',
+                            };
+                            const targetPath = mobileStepPaths[step.id];
+                            const Tag = targetPath ? 'button' : 'div';
+                            return (
+                                <Tag
+                                    key={step.id}
+                                    {...(targetPath ? { type: 'button' as const, onClick: () => navigate(targetPath) } : {})}
+                                    className={`text-left rounded-2xl p-2.5 flex items-start gap-2.5 transition-all ${
+                                        targetPath ? 'active:scale-[0.98]' : ''
+                                    } ${
+                                        step.completed
+                                            ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/50'
+                                            : step.active
+                                                ? 'bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/80'
+                                                : 'bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800'
+                                    }`}
+                                >
+                                    {step.completed ? (
+                                        <div className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">
+                                            ✓
+                                        </div>
+                                    ) : step.active ? (
+                                        <div className="w-5 h-5 rounded-md bg-primary text-white flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">
+                                            {step.number}
+                                        </div>
+                                    ) : (
+                                        <div className="w-5 h-5 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">
+                                            {step.number}
+                                        </div>
+                                    )}
+                                    <div className="min-w-0">
+                                        <p className="text-[11px] font-bold text-slate-900 dark:text-white leading-tight truncate">{step.title}</p>
+                                        <p className={`text-[9px] font-medium leading-tight mt-0.5 truncate ${
+                                            step.completed ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
+                                        }`}>
+                                            {step.subtitle}
+                                        </p>
+                                    </div>
+                                </Tag>
+                            );
+                        })}
                     </div>
 
                     {/* Progress bar */}
@@ -1007,29 +1092,50 @@ const MobileDashboard: React.FC = () => {
                         <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mr-3">
                             <motion.div
                                 initial={{ width: 0 }}
-                                animate={{ width: `${overallProgress}%` }}
-                                transition={{ duration: 1.2, ease: 'easeOut', delay: 0.3 }}
-                                className="h-full rounded-full bg-primary"
+                                animate={{ width: `${gettingStarted.progressPercent}%` }}
+                                transition={{ duration: 0.8, ease: 'easeOut' }}
+                                className={`h-full rounded-full ${gettingStarted.progressPercent === 100 ? 'bg-emerald-500' : 'bg-primary'}`}
                             />
                         </div>
-                        <span className="text-xs font-black text-slate-600 dark:text-slate-300 shrink-0">{overallProgress}%</span>
+                        <span className={`text-xs font-black shrink-0 ${gettingStarted.progressPercent === 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'}`}>
+                            {gettingStarted.progressPercent}%
+                        </span>
                     </div>
 
                     {/* CTA Buttons */}
-                    <div className="flex gap-2 mt-3">
-                        <button
-                            onClick={() => navigate('/mobile/practice')}
-                            className="flex-1 bg-primary text-white font-black text-[11px] uppercase tracking-widest rounded-xl py-3 active:scale-95 transition-all"
-                        >
-                            Start Practice
-                        </button>
-                        <button
-                            onClick={() => navigate('/mobile/mock-exams')}
-                            className="flex-1 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white font-black text-[11px] uppercase tracking-widest rounded-xl py-3 active:scale-95 transition-all"
-                        >
-                            Take a Mock
-                        </button>
-                    </div>
+                    {(() => {
+                        const primary =
+                            gettingStarted.nextStep?.id === 'mock'
+                                ? { label: 'Take a Mock', path: '/mobile/mock-exams' }
+                                : gettingStarted.nextStep?.id === 'analytics'
+                                    ? { label: 'Review Analytics', path: '/mobile/analytics' }
+                                    : { label: gettingStarted.completedCount === 4 ? 'Continue Practice' : 'Start Practice', path: '/mobile/practice' };
+                        const secondary =
+                            primary.path === '/mobile/mock-exams'
+                                ? { label: 'Practice', path: '/mobile/practice' }
+                                : primary.path === '/mobile/analytics'
+                                    ? { label: 'Take a Mock', path: '/mobile/mock-exams' }
+                                    : gettingStarted.completedCount === 4
+                                        ? { label: 'View Analytics', path: '/mobile/analytics' }
+                                        : { label: 'Take a Mock', path: '/mobile/mock-exams' };
+
+                        return (
+                            <div className="flex gap-2 mt-3">
+                                <button
+                                    onClick={() => navigate(primary.path)}
+                                    className="flex-1 bg-primary text-white font-black text-[11px] uppercase tracking-widest rounded-xl py-3 active:scale-95 transition-all"
+                                >
+                                    {primary.label}
+                                </button>
+                                <button
+                                    onClick={() => navigate(secondary.path)}
+                                    className="flex-1 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white font-black text-[11px] uppercase tracking-widest rounded-xl py-3 active:scale-95 transition-all"
+                                >
+                                    {secondary.label}
+                                </button>
+                            </div>
+                        );
+                    })()}
                 </motion.div>
 
                 {/* ─── WEEKLY STREAK + UPCOMING EXAMS (2-column) ─── */}

@@ -1,4 +1,4 @@
-import { useEffect, useState, memo, useCallback, useRef } from 'react';
+import { useEffect, useState, memo, useCallback, useRef, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { format } from 'date-fns';
@@ -78,6 +78,9 @@ import { PWAPrompt } from '@/components/PWAPrompt';
 import CrossSellBanner from '@/components/CrossSellBanner';
 import ExitIntentPopup from '@/components/ExitIntentPopup';
 import { DashboardShowcase } from '@/components/dashboard/DashboardShowcase';
+import { AskDoubtsterCard } from '@/components/AskDoubtsterCard';
+import { openDoubtsterIntro } from '@/lib/doubtster';
+import { computeGettingStarted, hasReviewedAnalytics } from '@/lib/gettingStarted';
 
 interface SubjectMastery {
     subject: string;
@@ -311,6 +314,14 @@ export default function Dashboard() {
         setHasStudyPlan(shouldShowPlan);
     }, [user, activeExam?.id]);
 
+    // Doubtster Intro Popup
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            openDoubtsterIntro({ onceKey: 'ds_intro_seen_v2' });
+        }, 500);
+        return () => clearTimeout(timer);
+    }, []);
+
     const [stats, setStats] = useState<{
         totalQuestions: number;
         solved: number;
@@ -319,9 +330,10 @@ export default function Dashboard() {
         totalActiveDays: number;
         avgTime: number;
         mockExams: number;
+        completedPracticeTests: number;
+        completedMockExams: number;
         accuracy: number;
         lastExamScore: number | null;
-        gettingStartedProgress: number;
     }>({
         totalQuestions: 0,
         solved: 0,
@@ -330,9 +342,10 @@ export default function Dashboard() {
         totalActiveDays: 0,
         avgTime: 0,
         mockExams: 0,
+        completedPracticeTests: 0,
+        completedMockExams: 0,
         accuracy: 0,
         lastExamScore: null,
-        gettingStartedProgress: 5,
     });
     const [subjectMastery, setSubjectMastery] = useState<SubjectMastery[]>([]);
     const [topStudents, setTopStudents] = useState<TopStudent[]>([]);
@@ -650,6 +663,8 @@ export default function Dashboard() {
             const subjectStats = (subjectStatsRes.data as any[]) || [];
             const mockSubmissions = mockSubmissionsRes?.data || [];
             const mockSolved = tests.filter((t: any) => t.is_mock || t.test_type === 'mock').length + mockSubmissions.length;
+            const completedPracticeTests = tests.filter((t: any) => !t.is_mock && t.test_type !== 'mock' && t.status === 'completed').length;
+            const completedMockExams = tests.filter((t: any) => (t.is_mock || t.test_type === 'mock') && t.status === 'completed').length + mockSubmissions.length;
             
             const practiceTotal = summary.total_solved || 0;
             const globalAccuracy = Math.round(summary.accuracy_percent || 0);
@@ -659,14 +674,6 @@ export default function Dashboard() {
             const lastExam = tests.filter(t => t.status === 'completed').sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
             const lastExamScore = lastExam ? Math.round((lastExam.correct_answers / lastExam.total_questions) * 100) : 0;
 
-            // Calculate "Getting Started" progress
-            let progressScore = 0;
-            if (practiceTotal > 0) progressScore += 25;
-            if (streak > 0) progressScore += 25;
-            if (mockSolved > 0) progressScore += 25;
-            if (learningProgress.length > 0) progressScore += 25;
-            if (progressScore === 0) progressScore = 5;
-
             setStats({
                 totalQuestions: totalQuestionsIncludingSkipped,
                 solved: practiceTotal,
@@ -675,9 +682,10 @@ export default function Dashboard() {
                 totalActiveDays: activeDatesSet.size,
                 avgTime: summary.time_spent_hours || 0,
                 mockExams: mockSolved,
+                completedPracticeTests,
+                completedMockExams,
                 accuracy: globalAccuracy,
                 lastExamScore: lastExamScore,
-                gettingStartedProgress: progressScore
             });
             
             setHasAnyCourse(hasPremiumAccess || (courseEnrollmentsRes.data && courseEnrollmentsRes.data.length > 0));
@@ -1047,38 +1055,10 @@ export default function Dashboard() {
             {/* 🎯 Cross-sell: personalized course/subscription offer */}
             {!loading && !isDashboardLoading && <CrossSellBanner variant="banner" />}
 
-            {/* 🔒 Free user daily limit nudge */}
-            {!loading && !isDashboardLoading && isExplorer && (
-                <div className="mx-4 md:mx-6 mt-3 mb-1 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="flex flex-col gap-1 flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-bold text-amber-800 dark:text-amber-300">
-                                    {Math.max(0, practiceLimit - totalPracticeCount)} of {practiceLimit} free questions left today
-                                </span>
-                                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium shrink-0">Resets at midnight IST</span>
-                            </div>
-                            <div className="w-full h-1.5 bg-amber-200 dark:bg-amber-900 rounded-full overflow-hidden">
-                                <div
-                                    className="h-full bg-amber-500 dark:bg-amber-400 rounded-full transition-all duration-500"
-                                    style={{ width: `${Math.min(100, (totalPracticeCount / practiceLimit) * 100)}%` }}
-                                />
-                            </div>
-                        </div>
-                    </div>
-                    <button
-                        onClick={() => openPlanModal()}
-                        className="shrink-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-black px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
-                    >
-                        Upgrade →
-                    </button>
-                </div>
-            )}
-
             {/* Active Test Resume Strip */}
             {!loading && !isDashboardLoading && activeTest && !isTestNotificationDismissed && (
                 <div className="sticky top-0 z-50 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 shadow-lg shadow-indigo-900/20 border-b border-white/10">
-                    <div className="max-w-7xl mx-auto px-4 md:px-6">
+                    <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10">
                         <div className="flex items-center gap-3 py-2.5">
                             {/* Pulsing dot + icon */}
                             <div className="relative flex-shrink-0">
@@ -1123,7 +1103,7 @@ export default function Dashboard() {
             {/* Resolved Question Reports Banner */}
             {!loading && !isDashboardLoading && resolvedReports.length > 0 && (
                 <div className="bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-500/30">
-                    <div className="max-w-7xl mx-auto px-4 md:px-6 py-3 flex items-center justify-between gap-4">
+                    <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 py-3 flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
                             <div className="w-8 h-8 bg-amber-100 dark:bg-amber-900/40 rounded-lg flex items-center justify-center">
                                 <ShieldCheck className="w-4 h-4 text-amber-600 animate-bounce" />
@@ -1150,97 +1130,187 @@ export default function Dashboard() {
                 ) : (
                     <>
                 {/* â”€â”€ HERO GREETING BANNER â”€â”€ */}
-                <div className="relative overflow-hidden bg-gradient-to-r from-orange-400 via-rose-500 to-purple-600 dark:from-orange-600 dark:via-rose-700 dark:to-purple-800">
-                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_50%,rgba(255,255,255,0.08),transparent_60%)]" />
-                    <div className="absolute top-0 right-0 w-96 h-full opacity-10 bg-[radial-gradient(circle_at_center,white,transparent_70%)]" />
-                    <div className="max-w-7xl mx-auto px-4 md:px-6 py-7 relative z-10">
-                        <div className="flex items-center justify-between gap-4 flex-wrap">
-                            <div>
-                                <p className="text-white/70 text-sm font-semibold mb-1 flex items-center gap-2">
-                                    <span className="text-lg">
-                                        {new Date().getHours() < 12 ? 'ðŸŒ…' : new Date().getHours() < 17 ? 'â˜€ï¸' : new Date().getHours() < 21 ? 'ðŸŒ†' : 'ðŸŒ™'}
-                                    </span>
-                                    {getGreeting()}, <span className="text-white font-bold capitalize">{displayName.split(' ')[0]}</span>!
-                                </p>
-                                <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight leading-tight flex items-center gap-3">
-                                    {hasStudyPlan ? (
-                                        <>
-                                            Your study plan is active
-                                            <span className="inline-flex items-center gap-1 text-indigo-400 font-bold bg-indigo-900/40 border border-indigo-500/30 px-2.5 py-1 rounded-lg text-sm uppercase tracking-widest shadow-inner">
-                                                <Target className="w-4 h-4" /> On Track
-                                            </span>
-                                        </>
-                                    ) : (
-                                        "Great things never come from comfort zones."
-                                    )}
-                                </h1>
+                <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 pt-5 pb-8">
+                    {/* Hero Greeting Section */}
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                        <div>
+                            <p className="text-slate-400 dark:text-slate-500 text-xs font-semibold mb-1 flex items-center gap-1.5">
+                                <span>🗓</span> {format(new Date(), 'EEEE, d MMMM')}
+                            </p>
+                            <h1 className="text-2xl md:text-3xl 2xl:text-[2rem] font-black text-slate-900 dark:text-white tracking-tight leading-tight">
+                                {getGreeting()},{' '}
+                                <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-400 dark:to-purple-400">
+                                    {displayName.split(' ')[0]}
+                                </span>
+                            </h1>
+                            <p className="text-slate-400 dark:text-slate-500 italic text-xs mt-1 font-medium">
+                                "Great things never come from comfort zones."
+                            </p>
+                        </div>
+                        {/* 3 Stat Badges on top-right */}
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                            <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl px-4 py-2.5 shadow-xs flex items-center gap-3">
+                                <span className="text-lg">🔥</span>
+                                <div>
+                                    <p className="text-sm font-black text-slate-900 dark:text-white leading-none">
+                                        <CountUp to={gamification.xp} />
+                                    </p>
+                                    <p className="text-[10px] font-bold text-slate-400 mt-0.5">XP earned</p>
+                                </div>
                             </div>
-                            {/* Stats Pills */}
-                            <div className="flex items-center gap-3 flex-wrap">
-                                <div className="flex items-center gap-2 bg-white/15 backdrop-blur-md rounded-full px-4 py-2 border border-white/20 shadow-[0_0_15px_rgba(255,255,255,0.05)]">
-                                    <Flame className="w-4 h-4 text-amber-400" />
-                                    <span className="text-white font-black text-sm"><CountUp to={gamification.xp} /> <span className="text-white/60 font-medium text-xs">XP</span></span>
+                            <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl px-4 py-2.5 shadow-xs flex items-center gap-3">
+                                <span className="text-lg">⭐</span>
+                                <div>
+                                    <p className="text-sm font-black text-slate-900 dark:text-white leading-none">
+                                        <CountUp to={gamification.stars} />
+                                    </p>
+                                    <p className="text-[10px] font-bold text-slate-400 mt-0.5">Stars</p>
                                 </div>
-                                <div className="flex items-center gap-2 bg-white/15 backdrop-blur-md rounded-full px-4 py-2 border border-white/20 shadow-[0_0_15px_rgba(255,255,255,0.05)]">
-                                    <Trophy className="w-4 h-4 text-yellow-400" />
-                                    <span className="text-white font-black text-sm"><CountUp to={gamification.stars} /> <span className="text-white/60 font-medium text-xs">Stars</span></span>
-                                </div>
-                                <div className="flex items-center gap-2 bg-white/15 backdrop-blur-md rounded-full px-4 py-2 border border-white/20 shadow-[0_0_15px_rgba(255,255,255,0.05)]">
-                                    <Zap className="w-4 h-4 text-orange-400" />
-                                    <span className="text-white font-black text-sm"><CountUp to={gamification.streak} /> <span className="text-white/60 font-medium text-xs">Days</span></span>
+                            </div>
+                            <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl px-4 py-2.5 shadow-xs flex items-center gap-3">
+                                <span className="text-lg">⚡</span>
+                                <div>
+                                    <p className="text-sm font-black text-slate-900 dark:text-white leading-none">
+                                        <CountUp to={gamification.streak} />
+                                    </p>
+                                    <p className="text-[10px] font-bold text-slate-400 mt-0.5">Day streak</p>
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
-
-                {/* ── SHOWCASE VIDEOS ── */}
-                <DashboardShowcase examName={activeExam?.name} userId={user?.id} />
-
-                {/* ── MAIN CONTENT ── */}
-                <div className="max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-8">
-                    <div className="grid lg:grid-cols-12 gap-6">
+                    <div className="grid lg:grid-cols-12 gap-6 2xl:gap-7">
 
                         {/* ── LEFT MAIN COLUMN ── */}
                         <div className="lg:col-span-8 space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
 
                             {/* Getting Started / Guided Path */}
-                            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5 shadow-sm">
-                                <div className="flex items-start justify-between mb-4">
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-8 h-8 bg-amber-50 dark:bg-amber-900/30 rounded-xl flex items-center justify-center">
-                                            <span className="text-lg">🌟</span>
+                            {(() => {
+                                const effectiveMockCount = activeExam?.id === 'ielts-academic'
+                                    ? stats.completedMockExams + ieltsStats.reading + ieltsStats.listening + ieltsStats.writing
+                                    : stats.completedMockExams;
+                                const gettingStarted = computeGettingStarted({
+                                    hasAccount: Boolean(user),
+                                    practiceSolved: stats.solved,
+                                    completedPracticeTests: stats.completedPracticeTests,
+                                    mockExams: effectiveMockCount,
+                                    analyticsReviewed: hasReviewedAnalytics(user?.id),
+                                    examLabel: activeExam?.name?.split(' ')[0] || 'CEnT-S',
+                                });
+
+                                const stepPaths: Record<string, string | null> = {
+                                    account: null,
+                                    practice: '/practice',
+                                    mock: '/mock-exams',
+                                    analytics: '/analytics',
+                                };
+
+                                const primaryAction =
+                                    gettingStarted.nextStep?.id === 'mock'
+                                        ? { label: 'Take a mock →', path: '/mock-exams' }
+                                        : gettingStarted.nextStep?.id === 'analytics'
+                                            ? { label: 'Review analytics →', path: '/analytics' }
+                                            : { label: gettingStarted.completedCount === 4 ? 'Continue practicing →' : 'Start practice →', path: '/practice' };
+
+                                const secondaryAction =
+                                    primaryAction.path === '/mock-exams'
+                                        ? { label: 'Practice more', path: '/practice' }
+                                        : primaryAction.path === '/analytics'
+                                            ? { label: 'Take a mock', path: '/mock-exams' }
+                                            : gettingStarted.completedCount === 4
+                                                ? { label: 'View analytics', path: '/analytics' }
+                                                : { label: 'Take a mock', path: '/mock-exams' };
+
+                                return (
+                                    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-6 shadow-xs">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div>
+                                                <p className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-1">Getting started</p>
+                                                <h2 className="text-base md:text-lg font-black text-slate-900 dark:text-white leading-tight">Your guided path to mastering ItaloStudy</h2>
+                                            </div>
+                                            <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/60 shrink-0">
+                                                {gettingStarted.completedCount}/4 done
+                                            </span>
                                         </div>
-                                        <div>
-                                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Getting started</p>
-                                            <h2 className="text-base font-black text-slate-900 dark:text-white leading-tight">Your guided path to mastering ItaloStudy</h2>
+
+                                        {/* 4 Steps */}
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-5">
+                                            {gettingStarted.steps.map((step) => {
+                                                const targetPath = stepPaths[step.id];
+                                                const Tag = targetPath ? 'button' : 'div';
+                                                return (
+                                                    <Tag
+                                                        key={step.id}
+                                                        {...(targetPath ? { type: 'button' as const, onClick: () => navigate(targetPath) } : {})}
+                                                        className={`text-left rounded-xl p-3.5 flex flex-col justify-between transition-all ${
+                                                            targetPath ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-700 active:scale-[0.98]' : ''
+                                                        } ${
+                                                            step.completed
+                                                                ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/50'
+                                                                : step.active
+                                                                    ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/80'
+                                                                    : 'bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800'
+                                                        }`}
+                                                    >
+                                                        {step.completed ? (
+                                                            <div className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs mb-3">
+                                                                ✓
+                                                            </div>
+                                                        ) : step.active ? (
+                                                            <div className="w-5 h-5 rounded-md bg-indigo-600 text-white flex items-center justify-center font-bold text-[10px] mb-3">
+                                                                {step.number}
+                                                            </div>
+                                                        ) : (
+                                                            <div className="w-5 h-5 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center font-bold text-[10px] mb-3">
+                                                                {step.number}
+                                                            </div>
+                                                        )}
+                                                        <div>
+                                                            <p className="text-xs font-bold text-slate-900 dark:text-white">{step.title}</p>
+                                                            <p className={`text-[10px] font-medium ${
+                                                                step.completed
+                                                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                                                    : step.active
+                                                                        ? 'text-slate-600 dark:text-slate-300'
+                                                                        : 'text-slate-400'
+                                                            }`}>
+                                                                {step.subtitle}
+                                                            </p>
+                                                        </div>
+                                                    </Tag>
+                                                );
+                                            })}
+                                        </div>
+
+                                        {/* Progress bar */}
+                                        <div className="flex items-center gap-3 my-4">
+                                            <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                                <motion.div
+                                                    initial={{ width: 0 }}
+                                                    animate={{ width: `${gettingStarted.progressPercent}%` }}
+                                                    transition={{ duration: 0.8, ease: 'easeOut' }}
+                                                    className={`h-full rounded-full ${gettingStarted.progressPercent === 100 ? 'bg-emerald-500' : 'bg-indigo-600'}`}
+                                                />
+                                            </div>
+                                            <span className={`text-xs font-black whitespace-nowrap ${gettingStarted.progressPercent === 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}`}>
+                                                {gettingStarted.progressPercent}%
+                                            </span>
+                                        </div>
+
+                                        {/* Quick Action Buttons */}
+                                        <div className="flex flex-wrap gap-2.5">
+                                            <Button onClick={() => navigate(primaryAction.path)} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-9 px-5 rounded-xl shadow-md shadow-indigo-200 dark:shadow-none">
+                                                {primaryAction.label}
+                                            </Button>
+                                            <Button onClick={() => navigate(secondaryAction.path)} variant="outline" className="font-bold text-xs h-9 px-5 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+                                                {secondaryAction.label}
+                                            </Button>
                                         </div>
                                     </div>
-                                </div>
-                                {/* Progress bar */}
-                                <div className="flex items-center gap-3 mb-4">
-                                    <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                                        <motion.div
-                                            initial={{ width: 0 }}
-                                            animate={{ width: `${stats.gettingStartedProgress}%` }}
-                                            transition={{ duration: 1.2, ease: 'easeOut' }}
-                                            className="h-full bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full"
-                                        />
-                                    </div>
-                                    <span className="text-xs font-black text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                                        {stats.gettingStartedProgress}%
-                                    </span>
-                                </div>
-                                {/* Quick Action Buttons */}
-                                <div className="flex flex-wrap gap-2">
-                                    <Button onClick={() => navigate('/practice')} className="bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase tracking-widest h-9 px-4 rounded-xl">
-                                        Start Practice
-                                    </Button>
-                                    <Button onClick={() => navigate('/mock-exams')} variant="outline" className="font-black text-xs uppercase tracking-widest h-9 px-4 rounded-xl border-slate-200 dark:border-slate-700">
-                                        Take a Mock
-                                    </Button>
-                                </div>
-                            </div>
+                                );
+                            })()}
+
+                            {/* Featured Videos Showcase */}
+                            <DashboardShowcase examName={activeExam?.name} userId={user?.id} />
 
                             <DynamicStoreAd placementId="dashboard-bottom" onStatusChange={setIsDashboardAdActive} />
 
@@ -1248,7 +1318,7 @@ export default function Dashboard() {
 
                             {/* Quick Navigation Icons */}
                             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5 shadow-sm">
-                                <div className="flex items-center overflow-x-auto gap-4 pb-1 scrollbar-none">
+                                <div className="flex items-center justify-between overflow-x-auto gap-4 pb-1 scrollbar-none">
                                     {[
                                         { label: 'Courses', icon: GraduationCap, path: '/courses', color: 'bg-blue-100 dark:bg-blue-900/30 text-blue-600' },
                                         { label: 'Practice', icon: Pencil, path: '/practice', color: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600' },
@@ -1502,66 +1572,109 @@ export default function Dashboard() {
                         {/* ── RIGHT SIDEBAR ── */}
                         <div className="lg:col-span-4 space-y-5 animate-in fade-in slide-in-from-right-4 duration-700">
 
-                            {/* Weekly Streak Calendar */}
-                            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5 shadow-sm">
-                                <div className="flex items-center gap-2 mb-4">
-                                    <div className="w-7 h-7 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-                                        <Calendar className="w-4 h-4 text-blue-600" />
+                            {/* 1. Free Questions Left Today */}
+                            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5 shadow-xs">
+                                <div className="flex items-center gap-4">
+                                    {/* Circular Progress Gauge */}
+                                    <div className="w-14 h-14 rounded-full border-4 border-amber-400 flex flex-col items-center justify-center shrink-0">
+                                        <span className="text-base font-black text-slate-900 dark:text-white leading-none">
+                                            {hasPremiumAccess ? '∞' : Math.max(0, practiceLimit - totalPracticeCount)}
+                                        </span>
+                                        <span className="text-[9px] font-bold text-slate-400 leading-none mt-0.5">
+                                            {hasPremiumAccess ? 'PRO' : `of ${practiceLimit}`}
+                                        </span>
                                     </div>
                                     <div>
-                                        <h3 className="text-sm font-black text-slate-900 dark:text-white">Weekly Streak</h3>
+                                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                                            {hasPremiumAccess ? 'Unlimited questions active' : 'Free questions left today'}
+                                        </h4>
+                                        <p className="text-xs text-slate-400 font-medium mt-0.5">
+                                            {hasPremiumAccess ? 'Premium member benefit' : 'Resets at midnight IST'}
+                                        </p>
                                     </div>
+                                </div>
+                                {!hasPremiumAccess && (
+                                    <button
+                                        onClick={() => openPlanModal()}
+                                        className="w-full mt-4 bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-xs py-2.5 rounded-xl shadow-xs transition-all text-center"
+                                    >
+                                        Upgrade for unlimited
+                                    </button>
+                                )}
+                            </div>
+
+                            {/* 2. Weekly Streak Calendar */}
+                            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5 shadow-xs">
+                                <div className="flex items-center justify-between mb-4">
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-6 h-6 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center text-xs">
+                                            🗓
+                                        </div>
+                                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Weekly streak</h3>
+                                    </div>
+                                    <span className="text-xs text-slate-400 font-medium">This week</span>
                                 </div>
 
                                 <div className="flex justify-between gap-1 mb-4">
-                                    {(() => {
-                                        const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-                                        return Array.from({ length: 7 }, (_, i) => {
-                                            const d = new Date();
-                                            d.setDate(d.getDate() - (6 - i));
-                                            const dateStr = format(d, 'yyyy-MM-dd');
-                                            const label = ['S','M','T','W','T','F','S'][d.getDay()];
-                                            const isToday = i === 6;
-                                            const didPractice = activeDates.has(dateStr);
-                                            return (
-                                                <div key={i} className="flex flex-col items-center gap-1.5 flex-1 min-w-0">
-                                                    <span className="text-[9px] font-black text-slate-400 uppercase truncate">{label}</span>
-                                                    <div className={`aspect-square w-full max-w-[32px] rounded-full flex items-center justify-center text-xs font-black transition-all ${
-                                                        isToday
-                                                            ? didPractice
-                                                                ? 'bg-emerald-500 text-white shadow-md shadow-emerald-200 dark:shadow-emerald-900'
-                                                                : 'bg-indigo-600 text-white shadow-md shadow-indigo-200 dark:shadow-indigo-900'
-                                                            : didPractice
-                                                                ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600'
-                                                                : 'bg-red-100 dark:bg-red-900/20 text-red-400'
-                                                    }`}>
-                                                        {didPractice ? '✓' : '✗'}
-                                                    </div>
+                                    {Array.from({ length: 7 }, (_, i) => {
+                                        const d = new Date();
+                                        d.setDate(d.getDate() - (6 - i));
+                                        const dateStr = format(d, 'yyyy-MM-dd');
+                                        const label = ['S', 'M', 'T', 'W', 'T', 'F', 'S'][d.getDay()];
+                                        const isToday = i === 6;
+                                        const didPractice = activeDates.has(dateStr);
+                                        return (
+                                            <div key={i} className="flex flex-col items-center gap-1.5 flex-1 min-w-0">
+                                                <span className="text-[10px] font-semibold text-slate-400">{label}</span>
+                                                <div className={cn(
+                                                    "w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-all",
+                                                    isToday
+                                                        ? didPractice
+                                                            ? "bg-indigo-600 text-white shadow-sm"
+                                                            : "border-2 border-indigo-600 bg-white dark:bg-slate-900"
+                                                        : didPractice
+                                                            ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600"
+                                                            : "bg-slate-100 dark:bg-slate-800 text-slate-300 dark:text-slate-600"
+                                                )}>
+                                                    {isToday ? (
+                                                        didPractice ? '✓' : <div className="w-2 h-2 rounded-full bg-indigo-600" />
+                                                    ) : didPractice ? (
+                                                        '✓'
+                                                    ) : (
+                                                        <X className="w-3 h-3 text-slate-300 dark:text-slate-600" />
+                                                    )}
                                                 </div>
-                                            );
-                                        });
-                                    })()}
+                                            </div>
+                                        );
+                                    })}
                                 </div>
 
                                 {/* Streak Stats */}
-                                <div className="grid grid-cols-3 gap-2 text-center">
+                                <div className="grid grid-cols-3 gap-2 text-center my-3">
                                     <div>
-                                        <p className="text-lg font-black text-slate-900 dark:text-white"><CountUp to={stats.streak} /></p>
-                                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Current</p>
+                                        <p className="text-xl font-black text-slate-900 dark:text-white"><CountUp to={stats.streak} /></p>
+                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">CURRENT</p>
                                     </div>
                                     <div>
-                                        <p className="text-lg font-black text-slate-900 dark:text-white"><CountUp to={stats.bestStreak} /></p>
-                                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Best</p>
+                                        <p className="text-xl font-black text-slate-900 dark:text-white"><CountUp to={stats.bestStreak} /></p>
+                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">BEST</p>
                                     </div>
                                     <div>
-                                        <p className="text-lg font-black text-slate-900 dark:text-white"><CountUp to={stats.totalActiveDays} /></p>
-                                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Total</p>
+                                        <p className="text-xl font-black text-slate-900 dark:text-white"><CountUp to={stats.totalActiveDays} /></p>
+                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">TOTAL</p>
                                     </div>
                                 </div>
-                                <p className="text-center text-[9px] text-slate-400 font-bold mt-2">
+
+                                <p className="text-center text-xs text-slate-500 font-medium mt-3">
                                     {stats.streak > 0 ? `🔥 ${stats.streak} day streak — keep it up!` : 'Start practicing to build your streak!'}
                                 </p>
+                                <p className="text-center text-[10px] text-slate-400 mt-0.5">
+                                    Today is circled. Practice once to light it up.
+                                </p>
                             </div>
+
+                            {/* 3. Ask Doubtster Animated Widget */}
+                            <AskDoubtsterCard />
 
                             {/* Upcoming Exams / Mock Sessions */}
                             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5 shadow-sm">

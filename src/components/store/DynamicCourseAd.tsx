@@ -163,10 +163,17 @@ export const DynamicCourseAd = ({
                         const discountPct = hasDiscount ? Math.round(((basePrice - discountedPrice) / basePrice) * 100) : 0;
 
                         return (
-                            <button
+                            <div
                                 key={course.id}
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        navigate(`/courses/${course.id}`);
+                                    }
+                                }}
                                 onClick={() => navigate(`/courses/${course.id}`)}
-                                className="min-w-[160px] w-[160px] snap-center bg-white dark:bg-slate-800 rounded-xl p-3 border-2 border-transparent hover:border-emerald-500 dark:hover:border-emerald-400 shadow-sm hover:shadow-xl transition-all group text-left shrink-0 flex flex-col"
+                                className="min-w-[160px] w-[160px] snap-center bg-white dark:bg-slate-800 rounded-xl p-3 border-2 border-transparent hover:border-emerald-500 dark:hover:border-emerald-400 shadow-sm hover:shadow-xl transition-all group text-left shrink-0 flex flex-col cursor-pointer"
                             >
                                 {/* Thumbnail */}
                                 <div className="aspect-video rounded-lg bg-emerald-50 dark:bg-slate-700 mb-3 overflow-hidden relative">
@@ -251,7 +258,7 @@ export const DynamicCourseAd = ({
                                         </div>
                                     )}
                                 </div>
-                            </button>
+                            </div>
                         );
                     })}
                 </div>

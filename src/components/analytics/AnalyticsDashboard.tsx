@@ -52,6 +52,7 @@ import { Download } from 'lucide-react';
 const VelocityChart = lazy(() => import('@/components/VelocityChart'));
 import { AnalyticsSkeleton } from '@/components/SkeletonLoader';
 import MobileLayout from '@/mobile/components/MobileLayout';
+import { markAnalyticsReviewed } from '@/lib/gettingStarted';
 
 interface AnalyticsDashboardProps {
     userId?: string;
@@ -102,6 +103,12 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
     const isConsultant = authProfile?.is_consultant || authProfile?.role === 'consultant';
 
     const isSelfView = !propUserId || (String(propUserId) === String(authUser?.id));
+
+    useEffect(() => {
+        if (isSelfView && authUser?.id) {
+            markAnalyticsReviewed(authUser.id);
+        }
+    }, [isSelfView, authUser?.id]);
 
     // Premium access for the VIEWER: 
     // If the user's plan is 'explorer', strictly enforce the paywall (blocks them completely, allowing admins to test).
@@ -338,17 +345,21 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
                     return entry;
                 });
 
+                const sectionOrderMap = new Map<string, number>();
+                sections.forEach((s: any, idx: number) => {
+                    sectionOrderMap.set(s.name.toLowerCase().trim(), idx);
+                });
+
                 const filteredDisplaySubjects = subjectArr.filter(s =>
                     s.subject &&
                     s.subject.toLowerCase() !== 'all subjects' &&
                     s.subject.toLowerCase() !== 'all' &&
                     !s.subject.toLowerCase().includes('mock')
                 ).sort((a, b) => {
-                    const subjA = a.subject.toLowerCase();
-                    const subjB = b.subject.toLowerCase();
-                    if (subjA === 'physics') return 1;
-                    if (subjB === 'physics') return -1;
-                    return 0;
+                    const idxA = sectionOrderMap.has(a.subject.toLowerCase().trim()) ? sectionOrderMap.get(a.subject.toLowerCase().trim())! : 999;
+                    const idxB = sectionOrderMap.has(b.subject.toLowerCase().trim()) ? sectionOrderMap.get(b.subject.toLowerCase().trim())! : 999;
+                    if (idxA !== idxB) return idxA - idxB;
+                    return a.subject.localeCompare(b.subject);
                 });
 
                 setSubjectData(filteredDisplaySubjects);
@@ -984,7 +995,7 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
                                         </div>
                                         <div className="space-y-4 p-4 overflow-y-auto custom-scrollbar flex-1">
                                             {isLoading ? (
-                                                Array.from({ length: 5 }).map((_, i) => (
+                                                Array.from({ length: (examObj?.sections?.length || 6) }).map((_, i) => (
                                                     <div key={i} className="grid grid-cols-12 items-center px-4 py-4 rounded-[1.8rem] border border-slate-50 dark:border-white/5 animate-pulse">
                                                         <div className="col-span-6 flex items-center gap-4">
                                                             <div className="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-white/5 shadow-sm" />

@@ -69,7 +69,7 @@ const PremiumSuccessAnimation = lazy(() => import('./PremiumSuccessAnimation').t
 import { useToast } from '@/hooks/use-toast';
 import { getOptimizedImageUrl } from '@/lib/image-optimizer';
 import { openDoubtsterIntro } from '@/lib/doubtster';
-import { openStoreIntro } from '@/lib/storeIntro';
+import { openStoreIntro, scheduleAutoStoreIntro } from '@/lib/storeIntro';
 import { useLiveEdit } from '@/contexts/LiveEditContext';
 import { usePageVisibility } from '@/hooks/usePageVisibility';
 import { useSystemSettings } from '@/context/SystemSettingsContext';
@@ -283,8 +283,23 @@ export default function Layout({
     // Only enforced if not already handled by ProtectedRoute (which is most dashboard pages)
     // but useful for landing pages, syllabus, etc.
     const isProtectedPath = ['/dashboard', '/community', '/subjects', '/practice', '/mock-exams', '/analytics', '/history', '/settings', '/learning'].some(p => location.pathname.startsWith(p));
+    const hasOnboarded = isAdmin || Boolean(
+        profile?.selected_exam &&
+        profile?.selected_plan &&
+        profile?.phone_number &&
+        profile?.study_hours
+    );
+    const canShowPage = isProtectedPath || isPageEnabled(location.pathname) || isBypassed;
+
+    useEffect(() => {
+        return scheduleAutoStoreIntro({
+            enabled: Boolean(!isLoading && !isAdminPath && user && profile && hasOnboarded && !shouldBlockAccess && canShowPage),
+            target: isMobile ? null : '#store-sidebar-btn',
+            delayMs: 900,
+        });
+    }, [isLoading, isAdminPath, user?.id, profile?.id, hasOnboarded, shouldBlockAccess, canShowPage, isMobile]);
     
-    if (!isProtectedPath && !isPageEnabled(location.pathname) && !isBypassed) {
+    if (!canShowPage) {
         return (
             <MaintenanceOverlay 
                 message={getMaintenanceMessage(location.pathname)} 

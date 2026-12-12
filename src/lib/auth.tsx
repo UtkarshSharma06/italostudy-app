@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { invalidateDashboardCache } from '@/hooks/useDashboardPrefetch';
+import { clearStoreIntroSession } from '@/lib/storeIntro';
 
 interface AuthContextType {
   user: User | null;
@@ -98,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             fetchProfile(session.user.id);
           }
         } else {
+          clearStoreIntroSession();
           profileFetchInFlight.current = null;
           setProfile(null);
           setAllowedTabs([]);
@@ -447,6 +449,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    clearStoreIntroSession();
     invalidateDashboardCache(); // Clear prefetch cache before sign-out
     await supabase.auth.signOut();
     setProfile(null);

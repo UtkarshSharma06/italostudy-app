@@ -21,6 +21,9 @@ import { MaintenanceOverlay } from '@/components/MaintenanceOverlay';
 import { MobileHeaderSkeleton, MobileBottomBarSkeleton } from '@/components/SkeletonLoader';
 import { getSkeletonForPath } from '@/lib/skeletons';
 import { openDoubtsterIntro } from '@/lib/doubtster';
+import { scheduleAutoStoreIntro } from '@/lib/storeIntro';
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
 
 const AnnouncementBar = lazy(() => import('@/components/AnnouncementBar'));
 const PremiumSuccessAnimation = lazy(() => import('@/components/PremiumSuccessAnimation').then(module => ({ default: module.PremiumSuccessAnimation })));
@@ -55,7 +58,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
   const location = useLocation();
   const navigate = useNavigate();
   const [showPremiumAnimation, setShowPremiumAnimation] = useState(false);
-  const { isExplorer, isSubscriptionExpired, isGlobal: isGlobalPlan, isElite } = usePlanAccess();
+  const { shouldBlockAccess, isExplorer, isSubscriptionExpired, isGlobal: isGlobalPlan, isElite } = usePlanAccess();
   const { toast } = useToast();
   const { isPageEnabled, getMaintenanceMessage } = usePageVisibility();
   const [isBypassed, setIsBypassed] = useState(false);
@@ -235,8 +238,31 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
     '/mobile/history', '/mobile/settings', '/mobile/learning',
     '/courses', '/course-payment',
   ].some(p => location.pathname.startsWith(p));
+  const isStorePage = location.pathname.includes('/store');
+  const hasOnboarded = isAdmin || Boolean(
+    profile?.selected_exam &&
+    profile?.selected_plan &&
+    profile?.phone_number &&
+    profile?.study_hours
+  );
+  const canShowPage = isProtectedPath || isPageEnabled(location.pathname) || isBypassed;
+
+  useEffect(() => {
+    return scheduleAutoStoreIntro({
+      enabled: Boolean(!isLoading && !isStorePage && user && profile && hasOnboarded && !shouldBlockAccess && canShowPage),
+      target: '#store-mobile-dock-btn',
+      delayMs: 950,
+      onVisit: () => {
+        if (Capacitor.isNativePlatform()) {
+          Browser.open({ url: 'https://store.italostudy.com' });
+        } else {
+          window.open('https://store.italostudy.com', '_blank', 'noopener,noreferrer');
+        }
+      },
+    });
+  }, [isLoading, isStorePage, user?.id, profile?.id, hasOnboarded, shouldBlockAccess, canShowPage]);
   
-  if (!isProtectedPath && !isPageEnabled(location.pathname) && !isBypassed) {
+  if (!canShowPage) {
       return (
           <MaintenanceOverlay 
               message={getMaintenanceMessage(location.pathname)} 
@@ -246,8 +272,6 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
           />
       );
   }
-
-  const isStorePage = location.pathname.includes('/store');
 
   return (
     <div className="flex flex-col h-screen bg-background overflow-hidden relative">
@@ -479,7 +503,12 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
 
               if (tab.isExternal) {
                 return (
-                  <a key={tab.id} href={tab.path} className="flex-1 flex flex-col items-center h-full relative">
+                  <a
+                    key={tab.id}
+                    id={tab.id === 'store' ? 'store-mobile-dock-btn' : undefined}
+                    href={tab.path}
+                    className="flex-1 flex flex-col items-center h-full relative"
+                  >
                     {innerContent}
                   </a>
                 );

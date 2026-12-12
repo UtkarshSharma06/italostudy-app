@@ -150,11 +150,20 @@
   }
 
   function open(opts = {}) {
-    const o = Object.assign({ target: '#store-sidebar-btn', storeUrl: 'https://store.italostudy.com', onceKey: null }, opts);
+    const o = Object.assign({ target: '#store-sidebar-btn', storeUrl: 'https://store.italostudy.com', onceKey: null, storage: 'local', auto: false }, opts);
+    const getStore = () => {
+      try {
+        return o.storage === 'session' ? window.sessionStorage : window.localStorage;
+      } catch {
+        return null;
+      }
+    };
     if (document.querySelector('.sti-wrap')) return;
+    if (o.auto && (document.querySelector('.dsi-wrap') || document.querySelector('[role="dialog"]'))) return;
     if (o.onceKey) {
       try {
-        if (localStorage.getItem(o.onceKey)) return;
+        const store = getStore();
+        if (store && store.getItem(o.onceKey)) return;
       } catch {}
     }
     injectCss();
@@ -258,6 +267,12 @@
 
     document.body.appendChild(bd);
     document.body.appendChild(wrap);
+    if (o.onceKey) {
+      try {
+        const store = getStore();
+        if (store) store.setItem(o.onceKey, '1');
+      } catch {}
+    }
     const card = wrap.querySelector('.sti');
     requestAnimationFrame(() => requestAnimationFrame(() => {
       bd.classList.add('on');
@@ -366,7 +381,8 @@
     function remember() {
       if (o.onceKey) {
         try {
-          localStorage.setItem(o.onceKey, '1');
+          const store = getStore();
+          if (store) store.setItem(o.onceKey, '1');
         } catch {}
       }
     }
@@ -503,8 +519,11 @@
         tip.className = 'sti-tip';
         tip.innerHTML = `<img src="${STORE_ICON}" alt="">ItaloStudy Book Store lives here — tap anytime!`;
         document.body.appendChild(tip);
-        const lft = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, tr.right ? tr.right + 12 : ex + 20));
-        Object.assign(tip.style, { left: lft + 'px', top: Math.max(10, ey - tip.offsetHeight / 2) + 'px' });
+        const preferredLeft = tr.top > innerHeight - 120 ? ex - tip.offsetWidth / 2 : (tr.right ? tr.right + 12 : ex + 20);
+        const lft = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, preferredLeft));
+        const preferredTop = tr.top > innerHeight - 120 ? tr.top - tip.offsetHeight - 12 : ey - tip.offsetHeight / 2;
+        const tp = Math.max(10, Math.min(innerHeight - tip.offsetHeight - 10, preferredTop));
+        Object.assign(tip.style, { left: lft + 'px', top: tp + 'px' });
         setTimeout(() => tip.classList.add('on'), 180);
         setTimeout(() => {
           tip.classList.remove('on');

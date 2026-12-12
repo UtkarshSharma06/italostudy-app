@@ -69,6 +69,7 @@ const PremiumSuccessAnimation = lazy(() => import('./PremiumSuccessAnimation').t
 import { useToast } from '@/hooks/use-toast';
 import { getOptimizedImageUrl } from '@/lib/image-optimizer';
 import { openDoubtsterIntro } from '@/lib/doubtster';
+import { openStoreIntro } from '@/lib/storeIntro';
 import { useLiveEdit } from '@/contexts/LiveEditContext';
 import { usePageVisibility } from '@/hooks/usePageVisibility';
 import { useSystemSettings } from '@/context/SystemSettingsContext';
@@ -303,6 +304,13 @@ export default function Layout({
         { label: 'Notes & PDFs', path: '/notes', icon: FileText },
         { label: 'Mock Tests', path: '/mock-exams', icon: Target },
         { label: 'Resources', path: '/resources', icon: FileText },
+        {
+            label: 'Book Store',
+            path: '/store',
+            icon: ShoppingBag,
+            badge: '20% OFF',
+            isStore: true,
+        },
         { 
             label: 'Doubtster', 
             path: '/Doubtster', 
@@ -508,11 +516,13 @@ export default function Layout({
                                             <div className="flex flex-col gap-1">
                                                 {section.items.map((item) => {
                                                     const isDoubtster = item.path.toLowerCase() === '/doubtster';
+                                                    const isStore = Boolean((item as any).isStore);
                                                     const isActive = location.pathname === item.path || (isDoubtster && location.pathname.toLowerCase().startsWith('/doubtster'));
                                                     return (
                                                         <button
                                                             key={item.path}
-                                                            title={isSidebarCollapsed ? (isDoubtster ? 'Doubtster (Coming Soon)' : item.label) : undefined}
+                                                            id={isStore ? 'store-sidebar-btn' : isDoubtster ? 'doubtster-sidebar-btn' : undefined}
+                                                            title={isSidebarCollapsed ? (isDoubtster ? 'Doubtster (Coming Soon)' : isStore ? 'Book Store (20% OFF)' : item.label) : undefined}
                                                             ref={isDoubtster ? doubtsterItemRef : undefined}
                                                             onClick={() => {
                                                                 if (isDoubtster) {
@@ -522,19 +532,25 @@ export default function Layout({
                                                                     openDoubtsterIntro();
                                                                     return;
                                                                 }
+                                                                if (isStore) {
+                                                                    openStoreIntro({ target: '#store-sidebar-btn' });
+                                                                    return;
+                                                                }
                                                                 handleNavClick(item.path);
                                                             }}
                                                             className={cn(
                                                                 "relative flex items-center transition-all duration-300 group cursor-pointer",
                                                                 isSidebarCollapsed 
                                                                     ? "justify-center w-10 h-10 mx-auto rounded-xl" 
-                                                                    : isDoubtster 
+                                                                    : (isDoubtster || isStore)
                                                                         ? "w-full h-11 px-3 rounded-[12px]" 
                                                                         : "w-full h-10 px-3 rounded-[10px]",
                                                                 isDoubtster
                                                                     ? isActive
                                                                         ? "bg-gradient-to-r from-blue-500/20 via-indigo-500/15 to-purple-500/10 text-blue-700 dark:text-blue-300 font-bold border border-blue-400 dark:border-blue-600 shadow-[0_0_14px_rgba(59,130,246,0.2)]"
                                                                         : "bg-gradient-to-r from-blue-500/10 via-indigo-500/5 to-transparent text-slate-800 dark:text-slate-100 hover:from-blue-500/15 hover:to-indigo-500/10 hover:bg-blue-50/80 dark:hover:bg-blue-950/40 font-semibold border border-blue-200/80 dark:border-blue-900/50 hover:border-blue-300 dark:hover:border-blue-700 shadow-xs"
+                                                                    : isStore
+                                                                        ? "bg-gradient-to-r from-purple-500/10 via-violet-500/5 to-transparent text-slate-800 dark:text-slate-100 hover:from-purple-500/18 hover:to-violet-500/10 hover:bg-purple-50/80 dark:hover:bg-purple-950/40 font-semibold border border-purple-200/80 dark:border-purple-900/50 hover:border-purple-300 dark:hover:border-purple-700 shadow-xs"
                                                                     : isActive 
                                                                         ? "bg-indigo-50/80 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold" 
                                                                         : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-800 dark:hover:text-slate-200"
@@ -550,6 +566,13 @@ export default function Layout({
                                                                         alt="Doubtster"
                                                                         className="w-full h-full object-contain rounded-[4px] shadow-2xs group-hover:scale-110 transition-transform"
                                                                     />
+                                                                </div>
+                                                            ) : isStore ? (
+                                                                <div className={cn(
+                                                                    "w-[22px] h-[22px] rounded-[6px] bg-purple-500/15 dark:bg-purple-500/25 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0",
+                                                                    isSidebarCollapsed ? "" : "mr-2.5"
+                                                                )}>
+                                                                    <ShoppingBag className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
                                                                 </div>
                                                             ) : (item as any).customIcon ? (
                                                                 <img
@@ -580,13 +603,20 @@ export default function Layout({
                                                                                 Official AI Partner
                                                                             </span>
                                                                         )}
+                                                                        {isStore && (
+                                                                            <span className="text-[9px] font-medium text-purple-600 dark:text-purple-400 leading-none mt-0.5">
+                                                                                Guides &amp; Mock Packs
+                                                                            </span>
+                                                                        )}
                                                                     </div>
                                                                     {(item as any).badge && (
                                                                         <span className={cn(
                                                                             "text-[7px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full shrink-0 shadow-2xs ml-1.5",
                                                                             isDoubtster
                                                                                 ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white"
-                                                                                : "bg-indigo-600 text-white"
+                                                                                : isStore
+                                                                                    ? "bg-gradient-to-r from-purple-600 to-violet-600 text-white"
+                                                                                    : "bg-indigo-600 text-white"
                                                                         )}>
                                                                             {(item as any).badge}
                                                                         </span>
@@ -1039,6 +1069,7 @@ export default function Layout({
                             <div className="flex flex-col gap-4">
                                 {allNavItems.map((item) => {
                                     const isDoubtster = item.path === '/Doubtster';
+                                    const isStore = Boolean((item as any).isStore);
                                     return (
                                         <button
                                             key={item.path}
@@ -1048,25 +1079,36 @@ export default function Layout({
                                                     openDoubtsterIntro();
                                                     return;
                                                 }
+                                                if (isStore) {
+                                                    openStoreIntro();
+                                                    return;
+                                                }
                                                 handleNavClick(item.path);
                                             }}
                                             className={cn(
                                                 "p-4 rounded-2xl flex items-center justify-between w-full transition-all",
                                                 isDoubtster
                                                     ? "bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/30 border border-blue-200/80 dark:border-blue-800/60"
-                                                    : "bg-slate-50 dark:bg-slate-900"
+                                                    : isStore
+                                                        ? "bg-gradient-to-r from-purple-50 to-violet-50 dark:from-purple-950/40 dark:to-violet-950/30 border border-purple-200/80 dark:border-purple-800/60"
+                                                        : "bg-slate-50 dark:bg-slate-900"
                                             )}
                                         >
                                             <div className="flex items-center gap-4">
                                                 {(item as any).customIcon ? (
                                                     <img src={(item as any).customIcon} alt={item.label} className="w-5 h-5 rounded-md object-contain shadow-xs shrink-0" />
                                                 ) : (
-                                                    <item.icon className="w-5 h-5 text-indigo-600 shrink-0" />
+                                                    <item.icon className={cn("w-5 h-5 shrink-0", isStore ? "text-purple-600" : "text-indigo-600")} />
                                                 )}
                                                 <span className="font-black text-xs uppercase tracking-widest leading-none">{item.label}</span>
                                                 {isDoubtster && (
                                                     <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[7.5px] font-black px-1.5 py-0.5 rounded-full tracking-widest uppercase">
                                                         COMING SOON
+                                                    </span>
+                                                )}
+                                                {isStore && (
+                                                    <span className="bg-gradient-to-r from-purple-600 to-violet-600 text-white text-[7.5px] font-black px-1.5 py-0.5 rounded-full tracking-widest uppercase">
+                                                        20% OFF
                                                     </span>
                                                 )}
                                             </div>

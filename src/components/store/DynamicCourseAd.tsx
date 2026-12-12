@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { GraduationCap, ChevronRight, Bell, CheckCircle2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { GraduationCap, ChevronLeft, ChevronRight, Bell, CheckCircle2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useAuth } from '@/lib/auth';
@@ -26,6 +26,17 @@ export const DynamicCourseAd = ({
     const { formatPrice } = useCurrency();
     const navigate = useNavigate();
     const { user } = useAuth() as any;
+
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const dragStateRef = useRef<{ isDown: boolean; startX: number; scrollLeft: number; dragged: boolean }>({
+        isDown: false,
+        startX: 0,
+        scrollLeft: 0,
+        dragged: false,
+    });
+    const [canScrollLeft, setCanScrollLeft] = useState(false);
+    const [canScrollRight, setCanScrollRight] = useState(false);
+    const [isDragging, setIsDragging] = useState(false);
 
     // Track which courses the user has already pre-registered for (locally)
     const [preRegistered, setPreRegistered] = useState<Record<string, boolean>>({});
@@ -88,11 +99,69 @@ export const DynamicCourseAd = ({
             });
     }, [user, adCourses]);
 
+    const updateScrollButtons = useCallback(() => {
+        const el = scrollRef.current;
+        if (!el) return;
+        setCanScrollLeft(el.scrollLeft > 4);
+        setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    }, []);
+
     useEffect(() => {
         if (!isLoading && onStatusChange) {
             onStatusChange(!!adCourses && adCourses.length > 0);
         }
     }, [adCourses, isLoading, onStatusChange]);
+
+    useEffect(() => {
+        const el = scrollRef.current;
+        if (!el) return;
+        updateScrollButtons();
+        const ro = new ResizeObserver(updateScrollButtons);
+        ro.observe(el);
+        window.addEventListener('resize', updateScrollButtons);
+        return () => {
+            ro.disconnect();
+            window.removeEventListener('resize', updateScrollButtons);
+        };
+    }, [adCourses, updateScrollButtons]);
+
+    const scrollByStep = (direction: -1 | 1) => {
+        const el = scrollRef.current;
+        if (!el) return;
+        const step = Math.max(320, Math.round(el.clientWidth * 0.72));
+        el.scrollBy({ left: direction * step, behavior: 'smooth' });
+    };
+
+    const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+        if (e.button !== 0 || !scrollRef.current) return;
+        dragStateRef.current = {
+            isDown: true,
+            startX: e.pageX - scrollRef.current.offsetLeft,
+            scrollLeft: scrollRef.current.scrollLeft,
+            dragged: false,
+        };
+        setIsDragging(true);
+    };
+
+    const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+        const st = dragStateRef.current;
+        if (!st.isDown || !scrollRef.current) return;
+        const x = e.pageX - scrollRef.current.offsetLeft;
+        const delta = x - st.startX;
+        if (Math.abs(delta) > 5) {
+            st.dragged = true;
+            e.preventDefault();
+        }
+        scrollRef.current.scrollLeft = st.scrollLeft - delta * 1.15;
+    };
+
+    const stopDragging = () => {
+        dragStateRef.current.isDown = false;
+        setIsDragging(false);
+        setTimeout(() => {
+            dragStateRef.current.dragged = false;
+        }, 50);
+    };
 
     const handlePreRegister = async (e: React.MouseEvent, courseId: string) => {
         e.stopPropagation(); // Don't navigate to the course page
@@ -128,8 +197,10 @@ export const DynamicCourseAd = ({
     if (isLoading) return null;
     if (!adCourses || adCourses.length === 0) return null;
 
+    const hasOverflow = canScrollLeft || canScrollRight;
+
     return (
-        <div className="w-full mt-4 mb-4 animate-in fade-in slide-in-from-bottom-4 duration-1000">
+        <div className="w-full min-w-0 mt-4 mb-4 animate-in fade-in slide-in-from-bottom-4 duration-1000">
             {/* Section Header */}
             <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -138,17 +209,78 @@ export const DynamicCourseAd = ({
                     </span>
                     Recommended Courses
                 </h3>
-                <button
-                    onClick={() => navigate('/courses')}
-                    className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest flex items-center gap-0.5 hover:opacity-70 transition-opacity"
-                >
-                    View All <ChevronRight className="w-3 h-3" />
-                </button>
+                <div className="flex items-center gap-2">
+                    {hasOverflow && (
+                        <div className="hidden sm:flex items-center gap-1">
+                            <button
+                                type="button"
+                                onClick={() => scrollByStep(-1)}
+                                disabled={!canScrollLeft}
+                                aria-label="Scroll courses left"
+                                className="w-7 h-7 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-700/60 flex items-center justify-center text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors shadow-sm"
+                            >
+                                <ChevronLeft className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => scrollByStep(1)}
+                                disabled={!canScrollRight}
+                                aria-label="Scroll courses right"
+                                className="w-7 h-7 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-700/60 flex items-center justify-center text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors shadow-sm"
+                            >
+                                <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                    )}
+                    <button
+                        onClick={() => navigate('/courses')}
+                        className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest flex items-center gap-0.5 hover:opacity-70 transition-opacity"
+                    >
+                        View All <ChevronRight className="w-3 h-3" />
+                    </button>
+                </div>
             </div>
 
             {/* Card Strip */}
-            <div className="bg-emerald-50/50 dark:bg-emerald-950/20 rounded-2xl p-4 md:p-5 border-2 border-emerald-100/60 dark:border-emerald-800/30">
-                <div className="flex overflow-x-auto gap-3 pb-2 snap-x no-scrollbar">
+            <div className="bg-emerald-50/50 dark:bg-emerald-950/20 rounded-2xl p-4 md:p-5 border-2 border-emerald-100/60 dark:border-emerald-800/30 relative">
+                {canScrollLeft && (
+                    <button
+                        type="button"
+                        onClick={() => scrollByStep(-1)}
+                        aria-label="Scroll recommended courses left"
+                        className="hidden md:flex absolute left-2 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/95 dark:bg-slate-800/95 border border-emerald-200 dark:border-emerald-700 shadow-lg items-center justify-center text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white transition-all"
+                    >
+                        <ChevronLeft className="w-5 h-5" />
+                    </button>
+                )}
+                {canScrollRight && (
+                    <button
+                        type="button"
+                        onClick={() => scrollByStep(1)}
+                        aria-label="Scroll recommended courses right"
+                        className="hidden md:flex absolute right-2 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/95 dark:bg-slate-800/95 border border-emerald-200 dark:border-emerald-700 shadow-lg items-center justify-center text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white transition-all"
+                    >
+                        <ChevronRight className="w-5 h-5" />
+                    </button>
+                )}
+
+                <div
+                    ref={scrollRef}
+                    onScroll={updateScrollButtons}
+                    onMouseDown={handleMouseDown}
+                    onMouseMove={handleMouseMove}
+                    onMouseUp={stopDragging}
+                    onMouseLeave={stopDragging}
+                    onClickCapture={(e) => {
+                        if (dragStateRef.current.dragged) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                        }
+                    }}
+                    className={`flex overflow-x-auto gap-3 pb-2 no-scrollbar select-none ${
+                        isDragging ? 'cursor-grabbing snap-none' : hasOverflow ? 'cursor-grab snap-x' : ''
+                    }`}
+                >
                     {adCourses.map((course: any) => {
                         const comingSoon = isComingSoon(course.launch_date);
                         const alreadyPreRegistered = preRegistered[course.id];
@@ -181,6 +313,7 @@ export const DynamicCourseAd = ({
                                         <img
                                             src={course.thumbnail_url}
                                             alt={course.title}
+                                            draggable={false}
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                         />
                                     ) : (

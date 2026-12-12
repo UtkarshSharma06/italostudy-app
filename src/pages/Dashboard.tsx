@@ -79,7 +79,6 @@ import CrossSellBanner from '@/components/CrossSellBanner';
 import ExitIntentPopup from '@/components/ExitIntentPopup';
 import { DashboardShowcase } from '@/components/dashboard/DashboardShowcase';
 import { AskDoubtsterCard } from '@/components/AskDoubtsterCard';
-import { openDoubtsterIntro } from '@/lib/doubtster';
 import { computeGettingStarted, hasReviewedAnalytics } from '@/lib/gettingStarted';
 
 interface SubjectMastery {
@@ -313,14 +312,6 @@ export default function Dashboard() {
         
         setHasStudyPlan(shouldShowPlan);
     }, [user, activeExam?.id]);
-
-    // Doubtster Intro Popup
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            openDoubtsterIntro({ onceKey: 'ds_intro_seen_v2' });
-        }, 500);
-        return () => clearTimeout(timer);
-    }, []);
 
     const [stats, setStats] = useState<{
         totalQuestions: number;
@@ -1204,12 +1195,19 @@ export default function Dashboard() {
                                     analytics: '/analytics',
                                 };
 
+                                const stepIcons: Record<string, any> = {
+                                    account: ShieldCheck,
+                                    practice: Pencil,
+                                    mock: Target,
+                                    analytics: BarChart3,
+                                };
+
                                 const primaryAction =
                                     gettingStarted.nextStep?.id === 'mock'
-                                        ? { label: 'Take a mock →', path: '/mock-exams' }
+                                        ? { label: 'Take a mock', path: '/mock-exams' }
                                         : gettingStarted.nextStep?.id === 'analytics'
-                                            ? { label: 'Review analytics →', path: '/analytics' }
-                                            : { label: gettingStarted.completedCount === 4 ? 'Continue practicing →' : 'Start practice →', path: '/practice' };
+                                            ? { label: 'Review analytics', path: '/analytics' }
+                                            : { label: gettingStarted.completedCount === 4 ? 'Continue practicing' : 'Start practice', path: '/practice' };
 
                                 const secondaryAction =
                                     primaryAction.path === '/mock-exams'
@@ -1220,59 +1218,146 @@ export default function Dashboard() {
                                                 ? { label: 'View analytics', path: '/analytics' }
                                                 : { label: 'Take a mock', path: '/mock-exams' };
 
+                                const isAllDone = gettingStarted.progressPercent === 100;
+
                                 return (
-                                    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-6 shadow-xs">
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div>
-                                                <p className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-1">Getting started</p>
-                                                <h2 className="text-base md:text-lg font-black text-slate-900 dark:text-white leading-tight">Your guided path to mastering ItaloStudy</h2>
+                                    <div className="relative overflow-hidden bg-white dark:bg-slate-900 rounded-[24px] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-[0_8px_30px_-16px_rgba(15,23,42,0.1)]">
+                                        {/* Subtle editorial top gradient wash */}
+                                        <div className="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-gradient-to-br from-indigo-500/[0.07] via-violet-500/[0.05] to-transparent blur-2xl" />
+
+                                        {/* Header */}
+                                        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                                            <div className="flex items-start sm:items-center gap-3.5">
+                                                <div className={cn(
+                                                    "w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-xs border",
+                                                    isAllDone
+                                                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200/70 dark:border-emerald-800/50"
+                                                        : "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border-indigo-200/70 dark:border-indigo-800/50"
+                                                )}>
+                                                    {isAllDone ? <Trophy className="w-5 h-5" /> : <Compass className="w-5 h-5" />}
+                                                </div>
+                                                <div>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.14em]">
+                                                            Preparation Roadmap
+                                                        </span>
+                                                        {!isAllDone && gettingStarted.nextStep && (
+                                                            <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                                                                · Next: <span className="text-slate-800 dark:text-slate-200">{gettingStarted.nextStep.title}</span>
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <h2 className="text-base md:text-lg font-black text-slate-900 dark:text-white tracking-tight leading-snug mt-0.5">
+                                                        Your guided path to mastering ItaloStudy
+                                                    </h2>
+                                                </div>
                                             </div>
-                                            <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/60 shrink-0">
-                                                {gettingStarted.completedCount}/4 done
-                                            </span>
+
+                                            {/* Segmented completion badge */}
+                                            <div className={cn(
+                                                "self-start sm:self-center inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full border shrink-0",
+                                                isAllDone
+                                                    ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60"
+                                                    : "bg-slate-50 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700/70"
+                                            )}>
+                                                <div className="flex items-center gap-1">
+                                                    {gettingStarted.steps.map((s) => (
+                                                        <span
+                                                            key={s.id}
+                                                            className={cn(
+                                                                "h-1.5 rounded-full transition-all",
+                                                                s.completed
+                                                                    ? "w-3.5 bg-emerald-500"
+                                                                    : s.active
+                                                                        ? "w-3.5 bg-indigo-600"
+                                                                        : "w-1.5 bg-slate-300 dark:bg-slate-600"
+                                                            )}
+                                                        />
+                                                    ))}
+                                                </div>
+                                                <span className={cn(
+                                                    "text-[11px] font-black tabular-nums",
+                                                    isAllDone ? "text-emerald-700 dark:text-emerald-300" : "text-slate-700 dark:text-slate-200"
+                                                )}>
+                                                    {gettingStarted.completedCount}/4 done
+                                                </span>
+                                            </div>
                                         </div>
 
-                                        {/* 4 Steps */}
-                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-5">
+                                        {/* 4-Step Connected Cards */}
+                                        <div className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                                             {gettingStarted.steps.map((step) => {
                                                 const targetPath = stepPaths[step.id];
+                                                const StepIcon = stepIcons[step.id] || Target;
                                                 const Tag = targetPath ? 'button' : 'div';
                                                 return (
                                                     <Tag
                                                         key={step.id}
                                                         {...(targetPath ? { type: 'button' as const, onClick: () => navigate(targetPath) } : {})}
-                                                        className={`text-left rounded-xl p-3.5 flex flex-col justify-between transition-all ${
-                                                            targetPath ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-700 active:scale-[0.98]' : ''
-                                                        } ${
+                                                        className={cn(
+                                                            "group relative text-left rounded-2xl p-4 flex flex-col justify-between min-h-[118px] transition-all duration-200 border",
+                                                            targetPath && "cursor-pointer hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99]",
                                                             step.completed
-                                                                ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/50'
+                                                                ? "bg-gradient-to-br from-emerald-50/75 via-white to-white dark:from-emerald-950/25 dark:via-slate-900 dark:to-slate-900 border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-300 dark:hover:border-emerald-700"
                                                                 : step.active
-                                                                    ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/80'
-                                                                    : 'bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800'
-                                                        }`}
-                                                    >
-                                                        {step.completed ? (
-                                                            <div className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs mb-3">
-                                                                ✓
-                                                            </div>
-                                                        ) : step.active ? (
-                                                            <div className="w-5 h-5 rounded-md bg-indigo-600 text-white flex items-center justify-center font-bold text-[10px] mb-3">
-                                                                {step.number}
-                                                            </div>
-                                                        ) : (
-                                                            <div className="w-5 h-5 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center font-bold text-[10px] mb-3">
-                                                                {step.number}
-                                                            </div>
+                                                                    ? "bg-gradient-to-br from-indigo-50/90 via-white to-violet-50/60 dark:from-indigo-950/45 dark:via-slate-900 dark:to-violet-950/25 border-indigo-300 dark:border-indigo-700 ring-2 ring-indigo-500/10 shadow-[0_10px_24px_-14px_rgba(79,70,229,0.45)] hover:border-indigo-400"
+                                                                    : "bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/70 dark:border-slate-800 hover:border-slate-300"
                                                         )}
-                                                        <div>
-                                                            <p className="text-xs font-bold text-slate-900 dark:text-white">{step.title}</p>
-                                                            <p className={`text-[10px] font-medium ${
+                                                    >
+                                                        {/* Top Row: Icon + Status Pill */}
+                                                        <div className="flex items-center justify-between gap-2 mb-3">
+                                                            <div className={cn(
+                                                                "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105",
                                                                 step.completed
-                                                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                                                    ? "bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400"
                                                                     : step.active
-                                                                        ? 'text-slate-600 dark:text-slate-300'
-                                                                        : 'text-slate-400'
-                                                            }`}>
+                                                                        ? "bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/30"
+                                                                        : "bg-slate-200/80 dark:bg-slate-700 text-slate-500 dark:text-slate-300"
+                                                            )}>
+                                                                {step.completed ? (
+                                                                    <CheckCircle2 className="w-4 h-4 stroke-[2.4]" />
+                                                                ) : (
+                                                                    <StepIcon className="w-4 h-4 stroke-[2.2]" />
+                                                                )}
+                                                            </div>
+
+                                                            {step.completed ? (
+                                                                <span className="text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100/90 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
+                                                                    Done
+                                                                </span>
+                                                            ) : step.active ? (
+                                                                <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-600 text-white shadow-2xs">
+                                                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse" />
+                                                                    Next · {step.number}/4
+                                                                </span>
+                                                            ) : (
+                                                                <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-700/70 text-slate-500 dark:text-slate-400">
+                                                                    Step {step.number}
+                                                                </span>
+                                                            )}
+                                                        </div>
+
+                                                        {/* Title + Metric / Action */}
+                                                        <div>
+                                                            <div className="flex items-center justify-between gap-1">
+                                                                <p className="text-[13px] font-extrabold text-slate-900 dark:text-white leading-snug">
+                                                                    {step.title}
+                                                                </p>
+                                                                {targetPath && (
+                                                                    <ChevronRight className={cn(
+                                                                        "w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5",
+                                                                        step.active ? "text-indigo-600 dark:text-indigo-400" : "text-slate-400"
+                                                                    )} />
+                                                                )}
+                                                            </div>
+                                                            <p className={cn(
+                                                                "text-[11px] font-semibold mt-0.5 truncate",
+                                                                step.completed
+                                                                    ? "text-emerald-600 dark:text-emerald-400"
+                                                                    : step.active
+                                                                        ? "text-indigo-600 dark:text-indigo-400"
+                                                                        : "text-slate-400 dark:text-slate-500"
+                                                            )}>
                                                                 {step.subtitle}
                                                             </p>
                                                         </div>
@@ -1281,29 +1366,48 @@ export default function Dashboard() {
                                             })}
                                         </div>
 
-                                        {/* Progress bar */}
-                                        <div className="flex items-center gap-3 my-4">
-                                            <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                                                <motion.div
-                                                    initial={{ width: 0 }}
-                                                    animate={{ width: `${gettingStarted.progressPercent}%` }}
-                                                    transition={{ duration: 0.8, ease: 'easeOut' }}
-                                                    className={`h-full rounded-full ${gettingStarted.progressPercent === 100 ? 'bg-emerald-500' : 'bg-indigo-600'}`}
-                                                />
+                                        {/* Integrated Progress + CTA Footer */}
+                                        <div className="relative mt-5 pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                            <div className="flex items-center gap-3 flex-1 min-w-0">
+                                                <div className="relative flex-1 h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                                    <motion.div
+                                                        initial={{ width: 0 }}
+                                                        animate={{ width: `${gettingStarted.progressPercent}%` }}
+                                                        transition={{ duration: 0.85, ease: 'easeOut' }}
+                                                        className={cn(
+                                                            "h-full rounded-full",
+                                                            isAllDone
+                                                                ? "bg-gradient-to-r from-emerald-500 to-teal-500"
+                                                                : "bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-500"
+                                                        )}
+                                                    />
+                                                </div>
+                                                <span className={cn(
+                                                    "text-xs font-black tabular-nums whitespace-nowrap px-2 py-0.5 rounded-md",
+                                                    isAllDone
+                                                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                                        : "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"
+                                                )}>
+                                                    {gettingStarted.progressPercent}%
+                                                </span>
                                             </div>
-                                            <span className={`text-xs font-black whitespace-nowrap ${gettingStarted.progressPercent === 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}`}>
-                                                {gettingStarted.progressPercent}%
-                                            </span>
-                                        </div>
 
-                                        {/* Quick Action Buttons */}
-                                        <div className="flex flex-wrap gap-2.5">
-                                            <Button onClick={() => navigate(primaryAction.path)} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-9 px-5 rounded-xl shadow-md shadow-indigo-200 dark:shadow-none">
-                                                {primaryAction.label}
-                                            </Button>
-                                            <Button onClick={() => navigate(secondaryAction.path)} variant="outline" className="font-bold text-xs h-9 px-5 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
-                                                {secondaryAction.label}
-                                            </Button>
+                                            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                                                <Button
+                                                    onClick={() => navigate(primaryAction.path)}
+                                                    className="bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-105 text-white font-bold text-xs h-9 px-5 rounded-xl shadow-md shadow-indigo-500/20 flex items-center gap-1.5 transition-all"
+                                                >
+                                                    {primaryAction.label}
+                                                    <ArrowRight className="w-3.5 h-3.5" />
+                                                </Button>
+                                                <Button
+                                                    onClick={() => navigate(secondaryAction.path)}
+                                                    variant="outline"
+                                                    className="font-bold text-xs h-9 px-4 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60"
+                                                >
+                                                    {secondaryAction.label}
+                                                </Button>
+                                            </div>
                                         </div>
                                     </div>
                                 );

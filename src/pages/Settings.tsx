@@ -299,47 +299,6 @@ export default function Settings() {
         navigate('/pricing');
     };
 
-    const handleCancelSubscription = async () => {
-        if (!user) return;
-        if (!confirm(
-            'Are you sure you want to cancel your subscription?\n\n' +
-            '• Your access will end immediately.\n' +
-            '• No future payments will be charged.\n\n' +
-            'This action cannot be undone.'
-        )) return;
-
-        setLoading(true);
-        try {
-            // ⚠️ IMPORTANT: Call the edge function which cancels at Dodo FIRST
-            // then updates our DB. Direct DB update is NOT enough — Dodo would
-            // still charge and reactivate the subscription on next billing date.
-            const { data, error } = await supabase.functions.invoke('cancel-subscription', {});
-
-            if (error) throw new Error(error.message || 'Cancellation failed');
-
-            if (!data?.success) {
-                throw new Error(data?.error || 'Cancellation was not confirmed by the payment provider.');
-            }
-
-            toast({
-                title: "✅ Subscription Cancelled",
-                description: "No future payments will be charged. You are now on the Explorer plan.",
-            });
-            refreshProfile();
-            setIsMembershipDialogOpen(false);
-        } catch (error: any) {
-            toast({
-                title: "Cancellation Failed",
-                description: error.message.includes('support')
-                    ? error.message
-                    : `${error.message} — Contact support@italostudy.com if you need help.`,
-                variant: "destructive"
-            });
-        } finally {
-            setLoading(false);
-        }
-    };
-
     const fetchMFAFactors = async () => {
         const { data, error } = await mfa.listFactors();
         if (error) {
@@ -1217,22 +1176,6 @@ export default function Settings() {
                             </div>
                         </button>
                     </div>
-
-                    {/* Cancel Subscription — only for paid users */}
-                    {profile?.selected_plan && profile.selected_plan !== 'explorer' && (
-                        <div className="pt-2 border-t border-slate-100 dark:border-white/5">
-                            <button
-                                onClick={() => {
-                                    setIsMembershipDialogOpen(false);
-                                    handleCancelSubscription();
-                                }}
-                                disabled={loading}
-                                className="w-full py-3 text-rose-500 text-[10px] font-black uppercase tracking-widest hover:bg-rose-50 dark:hover:bg-rose-900/10 rounded-xl transition-colors"
-                            >
-                                Cancel Subscription
-                            </button>
-                        </div>
-                    )}
 
                     <DialogFooter>
                         <Button

@@ -30,6 +30,8 @@ export default function CoursePaymentCallback() {
     const paymentId = searchParams.get('payment_id') || searchParams.get('dodo_payment_id') || searchParams.get('id');
     const dodoStatus = searchParams.get('payment_status') || searchParams.get('status') || searchParams.get('dodo_status');
     const gateway = searchParams.get('gateway') || 'dodo';
+    const razorpayOrderId = searchParams.get('razorpay_order_id');
+    const razorpaySignature = searchParams.get('razorpay_signature');
 
     const uiStatus: 'loading' | 'success' | 'error' | 'pending' =
         pollStatus === 'completed' ? 'success' :
@@ -85,6 +87,8 @@ export default function CoursePaymentCallback() {
                             payment_id: paymentId,
                             dodo_status: dodoStatus,
                             gateway: gateway,
+                            razorpay_order_id: razorpayOrderId,
+                            razorpay_signature: razorpaySignature,
                         }
                     });
 

@@ -184,7 +184,15 @@ export default function CoursePaymentModal({ course, onClose }: CoursePaymentMod
                 prefill: { email: user?.email || '' },
                 handler: async (response: any) => {
                     onClose();
-                    window.location.href = `/course-payment/callback?order_id=${txnId}&payment_id=${response.razorpay_payment_id}&dodo_status=succeeded&gateway=razorpay`;
+                    const qs = new URLSearchParams({
+                        order_id: txnId,
+                        payment_id: response.razorpay_payment_id || '',
+                        razorpay_order_id: response.razorpay_order_id || rzpData.order_id || '',
+                        razorpay_signature: response.razorpay_signature || '',
+                        dodo_status: 'succeeded',
+                        gateway: 'razorpay',
+                    });
+                    window.location.href = `/course-payment/callback?${qs.toString()}`;
                 },
                 modal: {
                     ondismiss: () => {

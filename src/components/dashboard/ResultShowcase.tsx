@@ -6,6 +6,9 @@ import { Button } from '@/components/ui/button';
 import useEmblaCarousel from 'embla-carousel-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import SecureYouTubePlayer from '@/components/courses/SecureYouTubePlayer';
+import { useAuth } from '@/lib/auth';
+import { usePricing } from '@/context/PricingContext';
+import { getPlanCourseEntitlement } from '@/hooks/useCourseAccess';
 
 interface ShowcaseVideo {
     id: string;
@@ -39,6 +42,8 @@ export const ResultShowcase = memo(({
     subject,
     topic,
 }: Props) => {
+    const { profile } = useAuth() as any;
+    const { config } = usePricing();
     const [videos, setVideos] = useState<ShowcaseVideo[]>([]);
     const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
     const [isLoading, setIsLoading] = useState(true);
@@ -226,8 +231,9 @@ export const ResultShowcase = memo(({
             <div className="overflow-hidden" ref={emblaRef}>
                 <div className="flex gap-3">
                     {videos.map((video) => {
+                        const isPlanCovered = video.course_id ? getPlanCourseEntitlement(profile, config, video.course_id).covered : false;
                         const isAccessible = video.course_id
-                            ? (enrolledCourseIds.has(video.course_id) || video.is_preview)
+                            ? (enrolledCourseIds.has(video.course_id) || isPlanCovered || video.is_preview)
                             : true;
 
                         return (

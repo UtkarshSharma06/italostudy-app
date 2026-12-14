@@ -142,7 +142,7 @@ export default function MobilePricing() {
     }
 
     const basePlans = config.plans.filter(p => p.isVisible !== false);
-    
+
     // Inject the Courses Card
     const coursesPlan = {
         id: 'courses',
@@ -154,10 +154,10 @@ export default function MobilePricing() {
         quarterlyPrice: 0,
         regionalPrices: {}
     };
-    
+
     // Set isPopular for Global and Courses
-    const mappedBase = basePlans.map((p: any) => ({ 
-        ...p, 
+    const mappedBase = basePlans.map((p: any) => ({
+        ...p,
         isPopular: p.id === 'global' || p.name?.toLowerCase().includes('global'),
         ribbonText: (p.id === 'global' || p.name?.toLowerCase().includes('global')) ? 'MOST POPULAR' : undefined
     }));
@@ -295,7 +295,12 @@ export default function MobilePricing() {
                                                         {currentPrice(plan)}
                                                     </span>
                                                     <span className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">
-                                                        / {billingCycle === 'monthly' ? 'month' : 'quarter'}
+                                                        {(() => {
+                                                            const c = getPlanCycle(plan);
+                                                            if (c?.isOneTime || plan.id === 'global_plus') return `/ ${c?.name || '1 year pass'}`;
+                                                            if (c?.durationUnit === 'years') return '/ year';
+                                                            return `/ ${billingCycle === 'monthly' ? 'month' : 'quarter'}`;
+                                                        })()}
                                                     </span>
                                                 </div>
                                             )}
@@ -304,7 +309,11 @@ export default function MobilePricing() {
                                             {plan.name}
                                         </h3>
                                         <p className="text-slate-500 dark:text-slate-400 text-xs leading-relaxed">
-                                            {plan.description}
+                                            {plan.description && plan.description.trim().toLowerCase() !== 'support to enrollment.' && plan.description.trim().toLowerCase() !== 'essential daily items.'
+                                                ? plan.description
+                                                : plan.id === 'explorer'
+                                                    ? 'Start free with daily practice questions, a trial learning module & 1 full mock simulation.'
+                                                    : 'Everything you need to crack the exam — unlimited practice, full mocks & admission support.'}
                                         </p>
                                     </div>
 
@@ -381,6 +390,7 @@ export default function MobilePricing() {
                                             if (isUpdating === plan.id) return <Loader2 className="w-4 h-4 animate-spin" />;
                                             if (profile?.selected_plan === plan.id) return "Current Plan";
                                             if (plan.id === 'courses') return "Browse Courses";
+                                            if ((getPlanCycle(plan)?.isOneTime || plan.id === 'global_plus') && !isDowngrade) return `Get ${plan.name}`;
                                             if (config.mode === 'live' && !isDowngrade) return `Subscribe to ${plan.name}`;
                                             return `${actionText} to ${plan.name}`;
                                         })()}
@@ -408,12 +418,13 @@ export default function MobilePricing() {
                             onClose={() => setShowCheckout(false)}
                             planId={checkoutPlan.id}
                             planName={checkoutPlan.name}
-                            amount={billingCycle === 'monthly' ? checkoutPlan.monthlyPrice : checkoutPlan.quarterlyPrice}
+                            amount={getPlanCycle(checkoutPlan)?.price ?? (billingCycle === 'monthly' ? checkoutPlan.monthlyPrice : checkoutPlan.quarterlyPrice)}
                             currency="EUR"
                             regionalPrices={getPlanCycle(checkoutPlan)?.regionalPrices || checkoutPlan.regionalPrices}
                             billingCycle={billingCycle}
                             durationValue={getPlanCycle(checkoutPlan)?.durationValue}
                             durationUnit={getPlanCycle(checkoutPlan)?.durationUnit}
+                            isOneTime={Boolean(getPlanCycle(checkoutPlan)?.isOneTime || checkoutPlan.id === 'global_plus')}
                         />
                     )
                 }

@@ -20,36 +20,98 @@ export function invalidatePlanCache() {
 
 export function usePlanAccess() {
     const { profile, user } = useAuth();
-    const { openPricingModal } = usePricing();
+    const { config, openPricingModal } = usePricing();
 
     // State for usage tracking
     const [subjectCounts, setSubjectCounts] = useState<Record<string, number>>({});
     const [totalPracticeCount, setTotalPracticeCount] = useState<number>(0);
     const [mockAttempts, setMockAttempts] = useState<number>(0);
+    const [hasPlusTxn, setHasPlusTxn] = useState<boolean>(false);
     const [isLoading, setIsLoading] = useState(true);
-
-    // Server-verified expiry is now handled by the robust profile fetch and real-time updates in AuthProvider
-    // Using the secure auth profile directly eliminates redundant database calls.
 
     // Plan & Role Definitions
     const plan = profile?.selected_plan || 'explorer';
-    const tier = profile?.subscription_tier?.toLowerCase() || '';
+    const normPlan = String(plan).toLowerCase().trim();
+    const tier = profile?.subscription_tier?.toLowerCase()?.trim() || '';
 
     // 'free' and 'initiate' are DB-level values that map to the Explorer/free tier
     const FREE_TIERS = ['free', 'initiate', 'explorer', ''];
-    const isExplorer = plan === 'explorer' || plan === 'free' || FREE_TIERS.includes(tier);
-    const isPro = plan === 'pro'; // Legacy check
+    const isExplorer = (normPlan === 'explorer' || normPlan === 'free' || FREE_TIERS.includes(tier)) && !hasPlusTxn;
+    const isPro = normPlan === 'pro'; // Legacy check
     // Only treat as elite/global if tier is explicitly premium (not free/initiate)
-    const isElite = (plan === 'global' || tier === 'elite' || tier === 'global') && !FREE_TIERS.includes(tier);
-    const isGlobal = tier === 'global' && !FREE_TIERS.includes(tier);
+    const isElite = (normPlan === 'global' || normPlan === 'global_plus' || normPlan.includes('plus') || tier === 'elite' || tier === 'global' || tier.includes('plus')) && !FREE_TIERS.includes(tier);
+    const isGlobal = (tier === 'global' || normPlan === 'global_plus' || normPlan.includes('plus')) && !FREE_TIERS.includes(tier);
     const isAdmin = profile?.role === 'admin';
 
     // Subscription Expiry Check
-    // Rely on the secure auth profile which is synced via realtime updates
     const expiryDate = profile?.subscription_expiry_date;
     const isSubscriptionExpired = expiryDate
         ? new Date(expiryDate) < new Date()
         : false;
+
+    const matchedPlanObj = (config?.plans || []).find(
+        (p) => p.id?.toLowerCase() === normPlan || p.name?.toLowerCase() === normPlan
+    );
+    const isPlusPlanConfig = Boolean(
+        matchedPlanObj &&
+            (matchedPlanObj.id === 'global_plus' ||
+                matchedPlanObj.autoIncludeAllCourses ||
+                (matchedPlanObj.includedProductIds?.length ?? 0) > 0 ||
+                (matchedPlanObj.includedCourseIds?.length ?? 0) > 0 ||
+                (matchedPlanObj.name || '').toLowerCase().includes('plus'))
+    );
+
+    const isProfilePlus =
+        normPlan === 'global_plus' ||
+        normPlan === 'global-plus' ||
+        normPlan.includes('plus') ||
+        tier === 'global_plus' ||
+        tier.includes('plus') ||
+        isPlusPlanConfig;
+
+    const isGlobalPlus = Boolean((isProfilePlus || hasPlusTxn) && !isSubscriptionExpired);
+
+    // Fallback check on completed Plus transactions in case an older checkout wrote 'global' on profile
+    useEffect(() => {
+        let active = true;
+        if (!user?.id || isProfilePlus || isSubscriptionExpired) {
+            setHasPlusTxn(false);
+            return;
+        }
+        (supabase as any)
+            .from('transactions')
+            .select('plan_id, created_at, metadata')
+            .eq('user_id', user.id)
+            .eq('status', 'completed')
+            .order('created_at', { ascending: false })
+            .limit(10)
+            .then(({ data }: any) => {
+                if (!active || !Array.isArray(data)) return;
+                const plusPlanIds = new Set(
+                    (config?.plans || [])
+                        .filter(
+                            (p) =>
+                                p.id === 'global_plus' ||
+                                p.autoIncludeAllCourses ||
+                                (p.includedProductIds?.length ?? 0) > 0 ||
+                                (p.name || '').toLowerCase().includes('plus')
+                        )
+                        .map((p) => p.id.toLowerCase())
+                );
+                plusPlanIds.add('global_plus');
+                const found = data.some((t: any) => {
+                    const pid = String(t?.plan_id || '').toLowerCase();
+                    if (!plusPlanIds.has(pid) && !pid.includes('plus')) return false;
+                    const created = new Date(t.created_at).getTime();
+                    return Date.now() - created < 366 * 24 * 60 * 60 * 1000;
+                });
+                setHasPlusTxn(found);
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, [user?.id, isProfilePlus, isSubscriptionExpired, config?.plans]);
 
     // "Premium" means valid Elite/Global subscription (Admins must use overrides or specific plan to see premium UI)
     // Changing this so Admin status doesn't automatically hide limits in the UI, allowing for testing.

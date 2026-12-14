@@ -315,8 +315,9 @@ export default function CourseCard({ course, index = 0, variant = 'default' }: C
                 </div>
 
                 {isEnrolled && (
-                    <div className="absolute top-3 right-3 bg-emerald-500 text-white text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
-                        <CheckCircle className="w-3 h-3" /> Enrolled
+                    <div className="absolute bottom-2.5 left-2.5 bg-emerald-600/95 backdrop-blur-xs text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full flex items-center gap-1 shadow-md">
+                        <CheckCircle className="w-3 h-3" />
+                        {course.via_plan ? (course.plan_name || 'Global Plus') : 'Purchased'}
                     </div>
                 )}
             </div>
@@ -355,7 +356,11 @@ export default function CourseCard({ course, index = 0, variant = 'default' }: C
                     <div className="flex items-center gap-2">
                         <Calendar className="w-4 h-4 text-[#777] dark:text-slate-500" />
                         {isEnrolled ? (
-                            <span className="text-emerald-600 font-medium">Access until {new Date(course.expires_at || '').toLocaleDateString()}</span>
+                            <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                                {course.expires_at && !isNaN(Date.parse(course.expires_at))
+                                    ? `Access until ${new Date(course.expires_at).toLocaleDateString()}`
+                                    : (course.via_plan ? `Included in ${course.plan_name || 'Global Plus'}` : 'Full access active')}
+                            </span>
                         ) : (
                             <span>Starts {course.launch_date ? course.launch_date : 'instantly'} | {formatExpiry(course.expiry_days)} access</span>
                         )}
@@ -366,9 +371,17 @@ export default function CourseCard({ course, index = 0, variant = 'default' }: C
                 <div className="h-px bg-[#f0f0f0] dark:bg-slate-800 my-3 w-full" />
 
                 {/* Footer: Price + Button */}
-                <div className="flex items-center justify-between mt-auto">
+                <div className="flex items-center justify-between gap-2 mt-auto">
                     {isEnrolled ? (
-                        <div className="text-emerald-600 font-bold text-[15px]">Enrolled</div>
+                        <div className="flex flex-col min-w-0">
+                            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold text-[14px]">
+                                <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+                                Purchased
+                            </span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
+                                {course.via_plan ? `Via ${course.plan_name || 'Global Plus'}` : 'Unlocked'}
+                            </span>
+                        </div>
                     ) : isComingSoon ? (
                         <div className="text-indigo-600 dark:text-indigo-400 font-bold text-[13px] uppercase tracking-wide">Coming Soon</div>
                     ) : course.is_free ? (
@@ -383,13 +396,21 @@ export default function CourseCard({ course, index = 0, variant = 'default' }: C
                         </div>
                     )}
 
-                    <div className="flex items-center">
+                    <div className="flex items-center shrink-0">
                         {isEnrolled ? (
                             <>
-                                <button className="bg-[#2d2d2d] dark:bg-slate-800 hover:bg-[#1a1a1a] dark:hover:bg-slate-700 text-white font-bold text-[13px] px-5 py-2 rounded-l-[8px] transition-colors h-[38px] flex items-center justify-center">
-                                    View Details
+                                <button
+                                    type="button"
+                                    onClick={handleResume}
+                                    className="bg-[#5a4bda] hover:bg-[#4a3bc2] active:bg-[#3f31ad] text-white font-bold text-[13px] px-4 py-2 rounded-l-[8px] transition-colors h-[38px] flex items-center justify-center gap-1.5 whitespace-nowrap"
+                                >
+                                    <Play className="w-3.5 h-3.5 fill-current" />
+                                    Continue Learning
                                 </button>
-                                <div className="bg-[#1a1a1a] dark:bg-slate-700 text-white border-l border-white/20 dark:border-white/10 h-[38px] w-[34px] rounded-r-[8px] flex items-center justify-center">
+                                <div
+                                    onClick={handleResume}
+                                    className="bg-[#4a3bc2] hover:bg-[#3f31ad] text-white border-l border-white/20 h-[38px] w-[32px] rounded-r-[8px] flex items-center justify-center cursor-pointer transition-colors"
+                                >
                                     <ChevronRight className="w-4 h-4" />
                                 </div>
                             </>

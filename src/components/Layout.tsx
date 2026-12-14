@@ -69,7 +69,10 @@ const PremiumSuccessAnimation = lazy(() => import('./PremiumSuccessAnimation').t
 import { useToast } from '@/hooks/use-toast';
 import { getOptimizedImageUrl } from '@/lib/image-optimizer';
 import { openDoubtsterIntro } from '@/lib/doubtster';
-import { openStoreIntro, scheduleAutoStoreIntro } from '@/lib/storeIntro';
+import { scheduleAutoStoreIntro } from '@/lib/storeIntro';
+import { usePurchasedBooks } from '@/hooks/usePurchasedBooks';
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
 import { useLiveEdit } from '@/contexts/LiveEditContext';
 import { usePageVisibility } from '@/hooks/usePageVisibility';
 import { useSystemSettings } from '@/context/SystemSettingsContext';
@@ -108,8 +111,9 @@ export default function Layout({
         return <>{children}</>;
     }
 
-    const { user, signOut, profile } = useAuth() as any;
+    const { user, signOut, profile, loading: authLoading } = useAuth() as any;
     const { isEditMode } = useLiveEdit();
+    const { books: purchasedBooks } = usePurchasedBooks();
     const { activeExam, setActiveExam, allExams } = useExam();
     const isImat = activeExam?.id?.includes('imat');
     const navigate = useNavigate();
@@ -144,7 +148,7 @@ export default function Layout({
             localStorage.setItem('sidebar_collapsed', collapsed ? 'true' : 'false');
         } catch {}
     };
-    const { shouldBlockAccess, isExplorer, plan, isSubscriptionExpired, hasPremiumAccess, isGlobal, isElite } = usePlanAccess();
+    const { shouldBlockAccess, isExplorer, plan, isSubscriptionExpired, hasPremiumAccess, isGlobal, isElite, isGlobalPlus } = usePlanAccess();
     const { openPricingModal } = usePricing();
     const [showPremiumAnimation, setShowPremiumAnimation] = useState(false);
     const { toast } = useToast();
@@ -321,9 +325,9 @@ export default function Layout({
         { label: 'Resources', path: '/resources', icon: FileText },
         {
             label: 'Book Store',
-            path: '/store',
+            path: '/bookstore',
             icon: ShoppingBag,
-            badge: '20% OFF',
+            badge: purchasedBooks.length > 0 ? `${purchasedBooks.length} OWNED` : '20% OFF',
             isStore: true,
         },
         { 
@@ -357,6 +361,15 @@ export default function Layout({
     ];
 
     const displayName = profile?.display_name || profile?.full_name?.split(' ')[0] || user?.user_metadata?.full_name?.split(' ')[0] || 'Student';
+
+    const showDesktopSidebar =
+        !isMobile &&
+        variant === 'dashboard' &&
+        showHeader &&
+        !isAdminPath &&
+        !isEditMode &&
+        !location.pathname.startsWith('/community');
+    const sidebarWidth = isSidebarCollapsed ? 65 : 244;
 
     return (
         <LayoutContext.Provider value={true}>
@@ -392,45 +405,39 @@ export default function Layout({
                 </div>
             ) : (
                 <div className={cn(
-                    "bg-slate-50 dark:bg-slate-950 transition-colors duration-500 flex font-sans selection:bg-indigo-100 selection:text-indigo-900 relative",
+                    "bg-slate-50 dark:bg-slate-950 transition-colors duration-300 flex font-sans selection:bg-indigo-100 selection:text-indigo-900 relative",
                     (location.pathname.startsWith('/community') || isLoading) ? "h-screen overflow-hidden" : "min-h-screen"
                 )}>
 
-                    {/* Disney+ Style Sidebar Redesigned */}
-                    {variant === 'dashboard' && showHeader && !isAdminPath && !isEditMode && !location.pathname.startsWith('/community') && (
-                        <motion.nav
-                            initial={false}
-                            animate={{ width: isSidebarCollapsed ? 72 : 280 }}
-                            style={{ zoom: '0.9' }}
-                            className="fixed left-0 top-0 bottom-0 z-[120] bg-[#fdfdfd] dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 shadow-[8px_0_32px_rgba(0,0,0,0.03)] flex flex-col pt-6 transition-colors duration-500 group"
-                            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                    {/* Smooth Apple-style Synchronized Desktop Sidebar */}
+                    {showDesktopSidebar && (
+                        <aside
+                            style={{
+                                width: sidebarWidth,
+                                transition: 'width 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                willChange: 'width',
+                            }}
+                            className="fixed left-0 top-0 bottom-0 z-[120] bg-[#fdfdfd] dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 shadow-[6px_0_24px_rgba(0,0,0,0.03)] flex flex-col pt-5 group"
                         >
                             {/* Header: Logo and Toggle */}
-                            <div className="flex items-center justify-between px-5 mb-8 shrink-0 relative">
-                                <Link to="/" className="flex items-center h-8">
-                                    <AnimatePresence mode="wait" initial={false}>
-                                        {!isSidebarCollapsed ? (
-                                            <motion.img
-                                                key="full-logo"
-                                                initial={{ opacity: 0 }}
-                                                animate={{ opacity: 1 }}
-                                                exit={{ opacity: 0 }}
-                                                src={theme === 'dark' ? "/logo-dark-full.webp" : "/logo.webp"}
-                                                alt="logo"
-                                                className="h-8 object-contain origin-left"
-                                            />
-                                        ) : (
-                                            <motion.img
-                                                key="collapsed-logo"
-                                                initial={{ opacity: 0 }}
-                                                animate={{ opacity: 1 }}
-                                                exit={{ opacity: 0 }}
-                                                src={theme === 'dark' ? "/logo-dark-compact.webp" : "/sidebar-logo.webp"}
-                                                alt="logo"
-                                                className="h-12 w-12 object-contain absolute left-3"
-                                            />
+                            <div className="flex items-center justify-between px-4 mb-6 shrink-0 relative h-9">
+                                <Link to="/" className="relative flex items-center h-8 w-full overflow-hidden">
+                                    <img
+                                        src={theme === 'dark' ? "/logo-dark-full.webp" : "/logo.webp"}
+                                        alt="logo"
+                                        className={cn(
+                                            "h-7 object-contain origin-left transition-opacity duration-200",
+                                            isSidebarCollapsed ? "opacity-0 pointer-events-none" : "opacity-100"
                                         )}
-                                    </AnimatePresence>
+                                    />
+                                    <img
+                                        src={theme === 'dark' ? "/logo-dark-compact.webp" : "/sidebar-logo.webp"}
+                                        alt="logo"
+                                        className={cn(
+                                            "h-10 w-10 object-contain absolute left-0 transition-opacity duration-200",
+                                            isSidebarCollapsed ? "opacity-100" : "opacity-0 pointer-events-none"
+                                        )}
+                                    />
                                 </Link>
                                 {!isSidebarCollapsed && (
                                     <button 
@@ -444,7 +451,7 @@ export default function Layout({
                                 {isSidebarCollapsed && (
                                     <button 
                                         onClick={() => handleToggleSidebar(false)}
-                                        className="absolute -right-3 top-7 w-6 h-6 rounded-full bg-indigo-600 hover:bg-indigo-700 flex items-center justify-center text-white shadow-md z-[130] hover:scale-110 transition-all cursor-pointer opacity-90 hover:opacity-100"
+                                        className="absolute -right-3 top-1.5 w-6 h-6 rounded-full bg-indigo-600 hover:bg-indigo-700 flex items-center justify-center text-white shadow-md z-[130] hover:scale-110 transition-transform duration-150 cursor-pointer"
                                         title="Open sidebar"
                                     >
                                         <ChevronRight size={14} />
@@ -455,7 +462,10 @@ export default function Layout({
                             {isLoading ? (
                                 <SidebarSkeleton />
                             ) : (
-                                <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide flex flex-col gap-4 px-4 pb-8">
+                                <div className={cn(
+                                    "flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide flex flex-col gap-4 pb-8",
+                                    isSidebarCollapsed ? "px-2.5" : "px-3.5"
+                                )}>
                                     {/* Profile Card */}
                                     {!isSidebarCollapsed ? (
                                         <div className="p-3 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col gap-2.5 shrink-0">
@@ -534,133 +544,131 @@ export default function Layout({
                                                     const isStore = Boolean((item as any).isStore);
                                                     const isActive = location.pathname === item.path || (isDoubtster && location.pathname.toLowerCase().startsWith('/doubtster'));
                                                     return (
-                                                        <button
-                                                            key={item.path}
-                                                            id={isStore ? 'store-sidebar-btn' : isDoubtster ? 'doubtster-sidebar-btn' : undefined}
-                                                            title={isSidebarCollapsed ? (isDoubtster ? 'Doubtster (Coming Soon)' : isStore ? 'Book Store (20% OFF)' : item.label) : undefined}
-                                                            ref={isDoubtster ? doubtsterItemRef : undefined}
-                                                            onClick={() => {
-                                                                if (isDoubtster) {
-                                                                    if (doubtsterItemRef.current) {
-                                                                        doubtsterItemRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                                        <div key={item.path} className="flex flex-col gap-1">
+                                                            <button
+                                                                id={isStore ? 'store-sidebar-btn' : isDoubtster ? 'doubtster-sidebar-btn' : undefined}
+                                                                title={isSidebarCollapsed ? (isDoubtster ? 'Doubtster (Coming Soon)' : isStore ? 'Book Store (20% OFF)' : item.label) : undefined}
+                                                                ref={isDoubtster ? doubtsterItemRef : undefined}
+                                                                onClick={() => {
+                                                                    if (isDoubtster) {
+                                                                        if (doubtsterItemRef.current) {
+                                                                            doubtsterItemRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                                                        }
+                                                                        openDoubtsterIntro();
+                                                                        return;
                                                                     }
-                                                                    openDoubtsterIntro();
-                                                                    return;
-                                                                }
-                                                                if (isStore) {
-                                                                    openStoreIntro({ target: '#store-sidebar-btn' });
-                                                                    return;
-                                                                }
-                                                                handleNavClick(item.path);
-                                                            }}
-                                                            className={cn(
-                                                                "relative flex items-center transition-all duration-300 group cursor-pointer",
-                                                                isSidebarCollapsed 
-                                                                    ? "justify-center w-10 h-10 mx-auto rounded-xl" 
-                                                                    : (isDoubtster || isStore)
-                                                                        ? "w-full h-11 px-3 rounded-[12px]" 
-                                                                        : "w-full h-10 px-3 rounded-[10px]",
-                                                                isDoubtster
-                                                                    ? isActive
-                                                                        ? "bg-gradient-to-r from-blue-500/20 via-indigo-500/15 to-purple-500/10 text-blue-700 dark:text-blue-300 font-bold border border-blue-400 dark:border-blue-600 shadow-[0_0_14px_rgba(59,130,246,0.2)]"
-                                                                        : "bg-gradient-to-r from-blue-500/10 via-indigo-500/5 to-transparent text-slate-800 dark:text-slate-100 hover:from-blue-500/15 hover:to-indigo-500/10 hover:bg-blue-50/80 dark:hover:bg-blue-950/40 font-semibold border border-blue-200/80 dark:border-blue-900/50 hover:border-blue-300 dark:hover:border-blue-700 shadow-xs"
-                                                                    : isStore
-                                                                        ? "bg-gradient-to-r from-purple-500/10 via-violet-500/5 to-transparent text-slate-800 dark:text-slate-100 hover:from-purple-500/18 hover:to-violet-500/10 hover:bg-purple-50/80 dark:hover:bg-purple-950/40 font-semibold border border-purple-200/80 dark:border-purple-900/50 hover:border-purple-300 dark:hover:border-purple-700 shadow-xs"
-                                                                    : isActive 
-                                                                        ? "bg-indigo-50/80 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold" 
-                                                                        : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-800 dark:hover:text-slate-200"
-                                                            )}
-                                                        >
-                                                            {isDoubtster ? (
-                                                                <div className={cn(
-                                                                    "w-[22px] h-[22px] rounded-[6px] bg-blue-500/10 dark:bg-blue-500/20 flex items-center justify-center shrink-0 p-0.5",
-                                                                    isSidebarCollapsed ? "" : "mr-2.5"
-                                                                )}>
+                                                                    handleNavClick(item.path);
+                                                                }}
+                                                                className={cn(
+                                                                    "relative flex items-center transition-colors duration-150 group cursor-pointer",
+                                                                    isSidebarCollapsed 
+                                                                        ? "justify-center w-10 h-10 mx-auto rounded-xl" 
+                                                                        : (isDoubtster || isStore)
+                                                                            ? "w-full h-11 px-3 rounded-[12px]" 
+                                                                            : "w-full h-10 px-3 rounded-[10px]",
+                                                                    isDoubtster
+                                                                        ? isActive
+                                                                            ? "bg-gradient-to-r from-blue-500/20 via-indigo-500/15 to-purple-500/10 text-blue-700 dark:text-blue-300 font-bold border border-blue-400 dark:border-blue-600 shadow-[0_0_14px_rgba(59,130,246,0.2)]"
+                                                                            : "bg-gradient-to-r from-blue-500/10 via-indigo-500/5 to-transparent text-slate-800 dark:text-slate-100 hover:from-blue-500/15 hover:to-indigo-500/10 hover:bg-blue-50/80 dark:hover:bg-blue-950/40 font-semibold border border-blue-200/80 dark:border-blue-900/50 hover:border-blue-300 dark:hover:border-blue-700 shadow-xs"
+                                                                        : isStore
+                                                                            ? isActive
+                                                                                ? "bg-gradient-to-r from-purple-500/20 via-violet-500/15 to-transparent text-purple-700 dark:text-purple-300 font-bold border border-purple-400 dark:border-purple-600 shadow-[0_0_14px_rgba(147,51,234,0.18)]"
+                                                                                : "bg-gradient-to-r from-purple-500/10 via-violet-500/5 to-transparent text-slate-800 dark:text-slate-100 hover:from-purple-500/18 hover:to-violet-500/10 hover:bg-purple-50/80 dark:hover:bg-purple-950/40 font-semibold border border-purple-200/80 dark:border-purple-900/50 hover:border-purple-300 dark:hover:border-purple-700 shadow-xs"
+                                                                        : isActive 
+                                                                            ? "bg-indigo-50/80 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold" 
+                                                                            : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-800 dark:hover:text-slate-200"
+                                                                )}
+                                                            >
+                                                                {isDoubtster ? (
+                                                                    <div className={cn(
+                                                                        "w-[22px] h-[22px] rounded-[6px] bg-blue-500/10 dark:bg-blue-500/20 flex items-center justify-center shrink-0 p-0.5",
+                                                                        isSidebarCollapsed ? "" : "mr-2.5"
+                                                                    )}>
+                                                                        <img
+                                                                            src="/doubtster-icon.svg"
+                                                                            alt="Doubtster"
+                                                                            className="w-full h-full object-contain rounded-[4px] shadow-2xs group-hover:scale-110 transition-transform"
+                                                                        />
+                                                                    </div>
+                                                                ) : isStore ? (
+                                                                    <div className={cn(
+                                                                        "w-[22px] h-[22px] rounded-[6px] bg-purple-500/15 dark:bg-purple-500/25 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0",
+                                                                        isSidebarCollapsed ? "" : "mr-2.5"
+                                                                    )}>
+                                                                        <ShoppingBag className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
+                                                                    </div>
+                                                                ) : (item as any).customIcon ? (
                                                                     <img
-                                                                        src="/doubtster-icon.svg"
-                                                                        alt="Doubtster"
-                                                                        className="w-full h-full object-contain rounded-[4px] shadow-2xs group-hover:scale-110 transition-transform"
+                                                                        src={(item as any).customIcon}
+                                                                        alt={item.label}
+                                                                        className={cn(
+                                                                            "w-[19px] h-[19px] shrink-0 rounded-[5px] object-contain shadow-2xs transition-transform",
+                                                                            isActive ? "scale-105" : "group-hover:scale-110",
+                                                                            isSidebarCollapsed ? "" : "mr-3"
+                                                                        )}
                                                                     />
-                                                                </div>
-                                                            ) : isStore ? (
-                                                                <div className={cn(
-                                                                    "w-[22px] h-[22px] rounded-[6px] bg-purple-500/15 dark:bg-purple-500/25 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0",
-                                                                    isSidebarCollapsed ? "" : "mr-2.5"
-                                                                )}>
-                                                                    <ShoppingBag className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
-                                                                </div>
-                                                            ) : (item as any).customIcon ? (
-                                                                <img
-                                                                    src={(item as any).customIcon}
-                                                                    alt={item.label}
-                                                                    className={cn(
-                                                                        "w-[19px] h-[19px] shrink-0 rounded-[5px] object-contain shadow-2xs transition-transform",
+                                                                ) : (
+                                                                    <item.icon className={cn(
+                                                                        "w-[18px] h-[18px] shrink-0 transition-transform",
                                                                         isActive ? "scale-105" : "group-hover:scale-110",
                                                                         isSidebarCollapsed ? "" : "mr-3"
-                                                                    )}
-                                                                />
-                                                            ) : (
-                                                                <item.icon className={cn(
-                                                                    "w-[18px] h-[18px] shrink-0 transition-transform",
-                                                                    isActive ? "scale-105" : "group-hover:scale-110",
-                                                                    isSidebarCollapsed ? "" : "mr-3"
-                                                                )} strokeWidth={isActive ? 2.5 : 2} />
-                                                            )}
-                                                            
-                                                            {!isSidebarCollapsed && (
-                                                                <div className="flex items-center justify-between w-full min-w-0 pr-0.5">
-                                                                    <div className="flex flex-col min-w-0 text-left">
-                                                                        <span className="text-[13px] whitespace-nowrap overflow-hidden truncate leading-tight">
-                                                                            {item.label}
-                                                                        </span>
-                                                                        {isDoubtster && (
-                                                                            <span className="text-[9px] font-medium text-blue-600 dark:text-blue-400 leading-none mt-0.5">
-                                                                                Official AI Partner
+                                                                    )} strokeWidth={isActive ? 2.5 : 2} />
+                                                                )}
+                                                                
+                                                                {!isSidebarCollapsed && (
+                                                                    <div className="flex items-center justify-between w-full min-w-0 pr-0.5">
+                                                                        <div className="flex flex-col min-w-0 text-left">
+                                                                            <span className="text-[13px] whitespace-nowrap overflow-hidden truncate leading-tight">
+                                                                                {item.label}
                                                                             </span>
-                                                                        )}
-                                                                        {isStore && (
-                                                                            <span className="text-[9px] font-medium text-purple-600 dark:text-purple-400 leading-none mt-0.5">
-                                                                                Guides &amp; Mock Packs
+                                                                            {isDoubtster && (
+                                                                                <span className="text-[9px] font-medium text-blue-600 dark:text-blue-400 leading-none mt-0.5">
+                                                                                    Official AI Partner
+                                                                                </span>
+                                                                            )}
+                                                                            {isStore && (
+                                                                                <span className="text-[9px] font-medium text-purple-600 dark:text-purple-400 leading-none mt-0.5">
+                                                                                    Guides &amp; Mock Packs
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                        {(item as any).badge && (
+                                                                            <span className={cn(
+                                                                                "text-[7px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full shrink-0 shadow-2xs ml-1.5",
+                                                                                isDoubtster
+                                                                                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white"
+                                                                                    : isStore
+                                                                                        ? "bg-gradient-to-r from-purple-600 to-violet-600 text-white"
+                                                                                        : "bg-indigo-600 text-white"
+                                                                            )}>
+                                                                                {(item as any).badge}
                                                                             </span>
                                                                         )}
                                                                     </div>
-                                                                    {(item as any).badge && (
-                                                                        <span className={cn(
-                                                                            "text-[7px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full shrink-0 shadow-2xs ml-1.5",
-                                                                            isDoubtster
-                                                                                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white"
-                                                                                : isStore
-                                                                                    ? "bg-gradient-to-r from-purple-600 to-violet-600 text-white"
-                                                                                    : "bg-indigo-600 text-white"
-                                                                        )}>
-                                                                            {(item as any).badge}
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                            )}
+                                                                )}
 
-                                                            {/* Notification Badge for Community */}
-                                                            {item.label === 'Community' && hasUnreadCommunityMessages && (
-                                                                <motion.div
-                                                                    initial={{ scale: 0 }}
-                                                                    animate={{ scale: 1 }}
-                                                                    className={cn("absolute bg-rose-500 rounded-full border-2 border-white dark:border-slate-900 shadow-[0_0_10px_rgba(244,63,94,0.4)]", isSidebarCollapsed ? "top-1 right-1 w-2.5 h-2.5" : "top-2 right-2 w-2 h-2")}
-                                                                />
-                                                            )}
+                                                                {/* Notification Badge for Community */}
+                                                                {item.label === 'Community' && hasUnreadCommunityMessages && (
+                                                                    <motion.div
+                                                                        initial={{ scale: 0 }}
+                                                                        animate={{ scale: 1 }}
+                                                                        className={cn("absolute bg-rose-500 rounded-full border-2 border-white dark:border-slate-900 shadow-[0_0_10px_rgba(244,63,94,0.4)]", isSidebarCollapsed ? "top-1 right-1 w-2.5 h-2.5" : "top-2 right-2 w-2 h-2")}
+                                                                    />
+                                                                )}
 
-                                                            {/* Active Indicator Left Strip */}
-                                                            {isActive && (
-                                                                <motion.div
-                                                                    layoutId="active-nav-indicator"
-                                                                    className={cn(
-                                                                        "absolute bg-indigo-600 shadow-[0_0_10px_rgba(79,70,229,0.4)]",
-                                                                        isSidebarCollapsed 
-                                                                            ? "left-[-8px] top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full"
-                                                                            : "left-[-12px] top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r-full"
-                                                                    )}
-                                                                />
-                                                            )}
-                                                        </button>
+                                                                {/* Active Indicator Left Strip */}
+                                                                {isActive && (
+                                                                    <span
+                                                                        className={cn(
+                                                                            "absolute bg-indigo-600 shadow-[0_0_8px_rgba(79,70,229,0.35)]",
+                                                                            isSidebarCollapsed 
+                                                                                ? "left-[-10px] top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full"
+                                                                                : "left-[-14px] top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r-full"
+                                                                        )}
+                                                                    />
+                                                                )}
+                                                            </button>
+                                                        </div>
                                                     );
                                                 })}
                                             </div>
@@ -671,41 +679,37 @@ export default function Layout({
 
                             {/* Bottom Actions Container */}
                             <div className="shrink-0 p-2 pb-3 flex flex-col gap-1 mt-auto border-t border-indigo-200/50 dark:border-indigo-800/30 bg-indigo-100/60 dark:bg-indigo-950/40 z-10">
-                                {/* Premium Banner (Pinned) */}
-                                {isExplorer && !isSidebarCollapsed && (
-                                    <div className="relative group cursor-pointer mb-1 w-[92%] mx-auto" onClick={openPricingModal}>
-                                        {/* Massive outer glow */}
-                                        <div className="absolute inset-0 bg-[#6b42f5] blur-[24px] opacity-20 group-hover:opacity-30 transition-opacity duration-500 rounded-full" />
-                                        
-                                        <div className="bg-gradient-to-b from-[#28194a] to-[#160d2b] rounded-[16px] p-2 flex flex-col shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)] relative overflow-hidden border border-[#4a2e85]/70">
-                                            {/* Glossy overlay effect */}
-                                            <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.03] to-transparent pointer-events-none" />
-                                            <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent group-hover:translate-x-[200%] transition-transform duration-1000" />
-                                            
-                                            {/* Top Section */}
-                                            <div className="flex items-center gap-2.5 relative z-10">
-                                                {/* Glossy Icon Box */}
-                                                <div className="w-[34px] h-[34px] rounded-[10px] bg-gradient-to-br from-[#8a5ef8] to-[#5727e3] shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_4px_12px_rgba(91,54,245,0.3)] border border-[#a37efa]/30 flex items-center justify-center shrink-0">
-                                                    <Crown size={18} strokeWidth={2.5} className="text-[#fed754] drop-shadow-sm" />
+                                {/* All-Access Upgrade Card (shown to Explorer & Global only — never to Global Plus users) */}
+                                {!authLoading && Boolean(profile) && !isGlobalPlus && !isSidebarCollapsed && (
+                                    <button
+                                        type="button"
+                                        onClick={openPricingModal}
+                                        className="w-[92%] mx-auto mb-1 rounded-2xl bg-[linear-gradient(155deg,#0E1726_0%,#161C36_65%,#1E1848_100%)] hover:brightness-110 border-[1.5px] border-[#F59E0B]/85 shadow-[0_8px_22px_-12px_rgba(245,158,11,0.5)] px-3 py-2.5 flex items-center justify-between gap-2.5 text-left transition-all group"
+                                    >
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className="w-7 h-7 rounded-lg bg-[#F59E0B]/15 border border-[#F59E0B]/40 flex items-center justify-center shrink-0">
+                                                <Crown size={14} className="text-[#FCD34D]" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <div className="text-[12px] font-bold text-white leading-tight truncate">
+                                                    {isExplorer ? 'Global Plus' : 'Upgrade to Plus'}
                                                 </div>
-                                                
-                                                <div className="flex flex-col flex-1 min-w-0 justify-center">
-                                                    <div className="flex items-center gap-1.5 mb-0.5">
-                                                        <span className="text-white font-bold text-[12px] leading-none tracking-tight truncate">Italo Premium</span>
-                                                        <span className="bg-[#2d2111] text-[#f2b938] text-[7px] font-black px-1.5 py-0.5 rounded-[4px] uppercase tracking-widest border border-[#5c441b] shrink-0">GLOBAL</span>
-                                                    </div>
-                                                    <span className="text-[9px] text-[#b4a4d6] leading-tight truncate">Unlock all premium features</span>
-                                                </div>
-                                                <div className="w-[20px] h-[20px] rounded-full bg-[#3f2673] border border-[#5c3c9c]/50 flex items-center justify-center shrink-0 shadow-sm">
-                                                    <ChevronRight size={12} className="text-[#bba1f2]" />
+                                                <div className="text-[10px] text-[#FDE68A]/85 leading-tight truncate mt-0.5">
+                                                    {isExplorer ? 'Courses, books & mocks' : 'Add all courses & books'}
                                                 </div>
                                             </div>
                                         </div>
-                                    </div>
+                                        <ChevronRight size={14} className="text-[#FCD34D] group-hover:translate-x-0.5 transition-all shrink-0" />
+                                    </button>
                                 )}
-                                {isExplorer && isSidebarCollapsed && (
-                                    <button onClick={openPricingModal} className="w-10 h-10 mx-auto bg-gradient-to-br from-[#1a0b38] to-[#2b1654] rounded-xl flex items-center justify-center shadow-lg group mb-1">
-                                        <Crown size={18} className="text-amber-400 group-hover:scale-110 transition-transform" />
+                                {!authLoading && Boolean(profile) && !isGlobalPlus && isSidebarCollapsed && (
+                                    <button
+                                        type="button"
+                                        onClick={openPricingModal}
+                                        title={isExplorer ? 'Global Plus' : 'Upgrade to Global Plus'}
+                                        className="w-10 h-10 mx-auto bg-[linear-gradient(155deg,#0E1726_0%,#1E1848_100%)] border border-[#F59E0B]/80 hover:brightness-110 rounded-xl flex items-center justify-center transition-all shadow-[0_6px_16px_-8px_rgba(245,158,11,0.5)] group mb-1"
+                                    >
+                                        <Crown size={16} className="text-[#FCD34D] group-hover:scale-105 transition-transform" />
                                     </button>
                                 )}
 
@@ -714,25 +718,21 @@ export default function Layout({
                                     onClick={() => handleNavClick('/community')}
                                     title={isSidebarCollapsed ? "Chats" : undefined}
                                     className={cn(
-                                        "flex items-center h-10 transition-all group relative",
+                                        "flex items-center h-10 transition-colors duration-150 group relative",
                                         isSidebarCollapsed ? "justify-center w-10 mx-auto rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800" : "w-full px-3 justify-between hover:bg-white dark:hover:bg-slate-800/50 rounded-[10px]",
                                         location.pathname.startsWith('/community') && !isSidebarCollapsed ? "bg-white dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold shadow-sm" : "text-slate-500 dark:text-slate-400"
                                     )}
                                 >
                                     <div className="flex items-center gap-3 relative">
                                         <MessageCircle size={18} className={cn(
-                                            "transition-transform",
+                                            "transition-transform duration-150",
                                             location.pathname.startsWith('/community') ? "scale-105" : "group-hover:scale-110",
                                             location.pathname.startsWith('/community') ? "text-indigo-600 dark:text-indigo-400" : "text-slate-400"
                                         )} strokeWidth={location.pathname.startsWith('/community') ? 2.5 : 2} />
                                         
                                         {/* Notification Badge */}
                                         {hasUnreadCommunityMessages && (
-                                            <motion.div
-                                                initial={{ scale: 0 }}
-                                                animate={{ scale: 1 }}
-                                                className={cn("absolute bg-rose-500 rounded-full border-2 border-white dark:border-slate-900 shadow-[0_0_10px_rgba(244,63,94,0.4)]", isSidebarCollapsed ? "top-[-4px] right-[-4px] w-2.5 h-2.5" : "top-[-2px] left-[10px] w-2 h-2")}
-                                            />
+                                            <span className={cn("absolute bg-rose-500 rounded-full border-2 border-white dark:border-slate-900", isSidebarCollapsed ? "top-[-4px] right-[-4px] w-2.5 h-2.5" : "top-[-2px] left-[10px] w-2 h-2")} />
                                         )}
 
                                         {!isSidebarCollapsed && (
@@ -745,10 +745,9 @@ export default function Layout({
                                     
                                     {/* Active Indicator Left Strip */}
                                     {location.pathname.startsWith('/community') && (
-                                        <motion.div
-                                            layoutId="active-nav-indicator"
+                                        <span
                                             className={cn(
-                                                "absolute bg-indigo-600 shadow-[0_0_10px_rgba(79,70,229,0.4)]",
+                                                "absolute bg-indigo-600",
                                                 isSidebarCollapsed 
                                                     ? "left-[-8px] top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full"
                                                     : "left-[-16px] top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r-full"
@@ -762,12 +761,12 @@ export default function Layout({
                                     onClick={() => navigate('/settings')}
                                     title={isSidebarCollapsed ? "Settings" : undefined}
                                     className={cn(
-                                        "flex items-center h-10 transition-all group",
+                                        "flex items-center h-10 transition-colors duration-150 group",
                                         isSidebarCollapsed ? "justify-center w-10 mx-auto rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800" : "w-full px-3 justify-between hover:bg-white dark:hover:bg-slate-800/50 rounded-[10px]"
                                     )}
                                 >
                                     <div className="flex items-center gap-3">
-                                        <Settings size={18} className="text-slate-400 group-hover:rotate-45 transition-transform duration-500" />
+                                        <Settings size={18} className="text-slate-400 group-hover:rotate-45 transition-transform duration-300" />
                                         {!isSidebarCollapsed && <span className="text-[13px] font-medium text-slate-600 dark:text-slate-300">Settings</span>}
                                     </div>
                                     {!isSidebarCollapsed && <ChevronRight size={14} className="text-slate-300" />}
@@ -778,26 +777,34 @@ export default function Layout({
                                     onClick={handleSignOut}
                                     title={isSidebarCollapsed ? "Sign Out" : undefined}
                                     className={cn(
-                                        "flex items-center h-10 transition-all group",
+                                        "flex items-center h-10 transition-colors duration-150 group",
                                         isSidebarCollapsed ? "justify-center w-10 mx-auto rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10" : "w-full px-3 justify-between hover:bg-white dark:hover:bg-red-500/10 rounded-[10px]"
                                     )}
                                 >
                                     <div className="flex items-center gap-3">
-                                        <LogOut size={18} className="text-red-400 group-hover:text-red-500 transition-colors duration-500" />
+                                        <LogOut size={18} className="text-red-400 group-hover:text-red-500 transition-colors duration-150" />
                                         {!isSidebarCollapsed && <span className="text-[13px] font-medium text-red-500">Sign Out</span>}
                                     </div>
                                 </button>
                             </div>
-                        </motion.nav>
+                        </aside>
                     )}
 
-                    <div className={cn(
-                        "flex-1 flex flex-col transition-all duration-300 ease-out min-w-0",
-                        !isMobile && showHeader && !isAdminPath && !isEditMode && !location.pathname.startsWith('/community') 
-                            ? (isSidebarCollapsed ? 'ml-[65px]' : 'ml-[252px]')
-                            : '',
-                        isLoading ? 'overflow-hidden h-full' : ''
-                    )}>
+                    <div
+                        style={
+                            showDesktopSidebar
+                                ? {
+                                      paddingLeft: sidebarWidth,
+                                      transition: 'padding-left 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                      willChange: 'padding-left',
+                                  }
+                                : undefined
+                        }
+                        className={cn(
+                            "flex-1 flex flex-col min-w-0",
+                            isLoading ? 'overflow-hidden h-full' : ''
+                        )}
+                    >
                         {/* Global Announcement System (Banners & Popups) */}
                         {!isAdminPath && (
                             <Suspense fallback={null}>
@@ -807,7 +814,7 @@ export default function Layout({
 
 
                         {variant === 'dashboard' && showHeader && !isAdminPath && !location.pathname.startsWith('/community') && (
-                            <header className="sticky top-0 z-[101] w-full bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl border-b border-slate-200/50 dark:border-slate-800/50 transition-all duration-300 flex flex-col">
+                            <header className="sticky top-0 z-[101] w-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm border-b border-slate-200/60 dark:border-slate-800/60 transition-colors duration-200 flex flex-col">
                                 {isLoading ? (
                                     <HeaderSkeleton />
                                 ) : (
@@ -1086,51 +1093,80 @@ export default function Layout({
                                     const isDoubtster = item.path === '/Doubtster';
                                     const isStore = Boolean((item as any).isStore);
                                     return (
-                                        <button
-                                            key={item.path}
-                                            onClick={() => {
-                                                setIsMobileMenuOpen(false);
-                                                if (isDoubtster) {
-                                                    openDoubtsterIntro();
-                                                    return;
-                                                }
-                                                if (isStore) {
-                                                    openStoreIntro();
-                                                    return;
-                                                }
-                                                handleNavClick(item.path);
-                                            }}
-                                            className={cn(
-                                                "p-4 rounded-2xl flex items-center justify-between w-full transition-all",
-                                                isDoubtster
-                                                    ? "bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/30 border border-blue-200/80 dark:border-blue-800/60"
-                                                    : isStore
-                                                        ? "bg-gradient-to-r from-purple-50 to-violet-50 dark:from-purple-950/40 dark:to-violet-950/30 border border-purple-200/80 dark:border-purple-800/60"
-                                                        : "bg-slate-50 dark:bg-slate-900"
+                                        <div key={item.path} className="space-y-2">
+                                            <button
+                                                onClick={() => {
+                                                    setIsMobileMenuOpen(false);
+                                                    if (isDoubtster) {
+                                                        openDoubtsterIntro();
+                                                        return;
+                                                    }
+                                                    if (isStore) {
+                                                        openStoreIntro();
+                                                        return;
+                                                    }
+                                                    handleNavClick(item.path);
+                                                }}
+                                                className={cn(
+                                                    "p-4 rounded-2xl flex items-center justify-between w-full transition-all",
+                                                    isDoubtster
+                                                        ? "bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/30 border border-blue-200/80 dark:border-blue-800/60"
+                                                        : isStore
+                                                            ? "bg-gradient-to-r from-purple-50 to-violet-50 dark:from-purple-950/40 dark:to-violet-950/30 border border-purple-200/80 dark:border-purple-800/60"
+                                                            : "bg-slate-50 dark:bg-slate-900"
+                                                )}
+                                            >
+                                                <div className="flex items-center gap-4">
+                                                    {(item as any).customIcon ? (
+                                                        <img src={(item as any).customIcon} alt={item.label} className="w-5 h-5 rounded-md object-contain shadow-xs shrink-0" />
+                                                    ) : (
+                                                        <item.icon className={cn("w-5 h-5 shrink-0", isStore ? "text-purple-600" : "text-indigo-600")} />
+                                                    )}
+                                                    <span className="font-black text-xs uppercase tracking-widest leading-none">{item.label}</span>
+                                                    {isDoubtster && (
+                                                        <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[7.5px] font-black px-1.5 py-0.5 rounded-full tracking-widest uppercase">
+                                                            COMING SOON
+                                                        </span>
+                                                    )}
+                                                    {isStore && (
+                                                        <span className="bg-gradient-to-r from-purple-600 to-violet-600 text-white text-[7.5px] font-black px-1.5 py-0.5 rounded-full tracking-widest uppercase">
+                                                            20% OFF
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {(item as any).isSoon && (
+                                                    <span className="bg-indigo-600 text-white text-[7px] font-black px-1.5 py-0.5 rounded-full tracking-widest">SOON</span>
+                                                )}
+                                            </button>
+                                            {isStore && purchasedBooks.length > 0 && (
+                                                <div className="pl-3 space-y-1.5">
+                                                    <p className="text-[10px] font-black uppercase tracking-widest text-purple-600 dark:text-purple-400">
+                                                        My Books ({purchasedBooks.length})
+                                                    </p>
+                                                    {purchasedBooks.map((book) => (
+                                                        <button
+                                                            key={book.id}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setIsMobileMenuOpen(false);
+                                                                openBookInStoreOrders(book.id, book.orderId);
+                                                            }}
+                                                            className="w-full flex items-center gap-3 p-2.5 rounded-xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-100 dark:border-purple-900/50 text-left"
+                                                        >
+                                                            {book.image ? (
+                                                                <img src={book.image} alt={book.title} className="w-7 h-7 rounded-md object-cover shrink-0" />
+                                                            ) : (
+                                                                <Book className="w-5 h-5 text-purple-500 shrink-0" />
+                                                            )}
+                                                            <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate flex-1">
+                                                                {book.title}
+                                                            </span>
+                                                            <ChevronRight className="w-4 h-4 text-purple-400 shrink-0" />
+                                                        </button>
+                                                    ))}
+                                                </div>
                                             )}
-                                        >
-                                            <div className="flex items-center gap-4">
-                                                {(item as any).customIcon ? (
-                                                    <img src={(item as any).customIcon} alt={item.label} className="w-5 h-5 rounded-md object-contain shadow-xs shrink-0" />
-                                                ) : (
-                                                    <item.icon className={cn("w-5 h-5 shrink-0", isStore ? "text-purple-600" : "text-indigo-600")} />
-                                                )}
-                                                <span className="font-black text-xs uppercase tracking-widest leading-none">{item.label}</span>
-                                                {isDoubtster && (
-                                                    <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[7.5px] font-black px-1.5 py-0.5 rounded-full tracking-widest uppercase">
-                                                        COMING SOON
-                                                    </span>
-                                                )}
-                                                {isStore && (
-                                                    <span className="bg-gradient-to-r from-purple-600 to-violet-600 text-white text-[7.5px] font-black px-1.5 py-0.5 rounded-full tracking-widest uppercase">
-                                                        20% OFF
-                                                    </span>
-                                                )}
-                                            </div>
-                                            {(item as any).isSoon && (
-                                                <span className="bg-indigo-600 text-white text-[7px] font-black px-1.5 py-0.5 rounded-full tracking-widest">SOON</span>
-                                            )}
-                                        </button>
+                                        </div>
                                     );
                                 })}
                             </div>

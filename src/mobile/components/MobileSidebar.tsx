@@ -17,12 +17,13 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useTranslation } from 'react-i18next';
 import { usePricing } from '@/context/PricingContext';
 import { useExam } from '@/context/ExamContext';
+import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { getOptimizedImageUrl } from '@/lib/image-optimizer';
 import { cn } from '@/lib/utils';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { openDoubtsterIntro } from '@/lib/doubtster';
-import { openStoreIntro } from '@/lib/storeIntro';
+import { usePurchasedBooks } from '@/hooks/usePurchasedBooks';
 
 interface MobileSidebarProps {
     isOpen: boolean;
@@ -36,6 +37,8 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
     const location = useLocation();
     const { t } = useTranslation();
     const { openPricingModal } = usePricing();
+    const { isGlobalPlus } = usePlanAccess();
+    const { books: purchasedBooks } = usePurchasedBooks();
     const [isExamSwitcherOpen, setIsExamSwitcherOpen] = useState(false);
 
     const handleNav = (path: string) => {
@@ -77,7 +80,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
         { icon: Disc, label: 'Practice', sub: 'Practice Questions', path: '/mobile/practice', color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-100 dark:bg-indigo-500/20' },
         { icon: Target, label: 'Mock Exams', sub: 'Test your preparation', path: '/mobile/mock-exams', color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-100 dark:bg-rose-500/20' },
         { icon: FileText, label: 'Resources', sub: 'Study material', path: '/resources', color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-100 dark:bg-orange-500/20' },
-        { icon: ShoppingBag, label: 'Book Store', sub: '20% OFF · Guides & Mock Packs', path: '/store', color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-100 dark:bg-purple-500/20', isStore: true },
+        { icon: ShoppingBag, label: 'Book Store', sub: purchasedBooks.length > 0 ? `${purchasedBooks.length} owned · Guides & Mock Packs` : '20% OFF · Guides & Mock Packs', path: '/bookstore', color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-100 dark:bg-purple-500/20', isStore: true },
         { icon: GraduationCap, label: 'Courses', sub: 'Video Lectures', path: '/courses', color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-100 dark:bg-blue-500/20' },
         { icon: Brain, customIcon: '/doubtster-icon.svg', label: 'Doubtster', sub: 'Coming Soon · Official AI Partner', path: '/mobile/Doubtster', color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-100 dark:bg-blue-500/20', isPartner: true, isComingSoon: true },
     ];
@@ -99,12 +102,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
                 </SheetHeader>
 
                 {/* --- HEADER SECTION --- */}
-                <div className="relative bg-gradient-to-br from-[#1a0b38] via-[#21114a] to-[#160a35] pt-12 pb-8 px-6 rounded-br-[3rem] shrink-0">
-                    {/* Decorative Stars */}
-                    <div className="absolute top-12 right-24 w-1 h-1 bg-white rounded-full blur-[1px] animate-pulse" />
-                    <div className="absolute top-20 right-10 w-1.5 h-1.5 bg-white rounded-full blur-[1px] animate-pulse delay-700" />
-                    <div className="absolute top-32 right-32 w-1 h-1 bg-white/50 rounded-full blur-[1px]" />
-                    <div className="absolute top-10 right-4 w-32 h-32 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
+                <div className="relative bg-[radial-gradient(circle_at_90%_15%,rgba(99,102,241,0.22),transparent_48%),linear-gradient(135deg,#1a0b38_0%,#21114a_55%,#160a35_100%)] pt-12 pb-8 px-6 rounded-br-[3rem] shrink-0">
 
                     {/* Top row: Logo & Close */}
                     <div className="flex items-center justify-between mb-8 relative z-10">
@@ -142,7 +140,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
                     <div className="relative z-10">
                         <button
                             onClick={() => setIsExamSwitcherOpen(!isExamSwitcherOpen)}
-                            className="w-full bg-white/10 hover:bg-white/20 transition-colors rounded-[14px] py-3.5 px-4 flex items-center justify-between border border-white/10 shadow-sm backdrop-blur-sm"
+                            className="w-full bg-white/10 hover:bg-white/20 transition-colors rounded-[14px] py-3.5 px-4 flex items-center justify-between border border-white/10 shadow-sm"
                         >
                             <div className="flex items-center gap-3">
                                 <Trophy size={16} className="text-white/80" strokeWidth={2} />
@@ -193,14 +191,9 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
                                             setTimeout(() => openDoubtsterIntro(), 300);
                                             return;
                                         }
-                                        if ((item as any).isStore) {
-                                            onOpenChange(false);
-                                            setTimeout(() => openStoreIntro({ onVisit: () => handleNav('/store') }), 300);
-                                            return;
-                                        }
                                         handleNav(item.path);
                                     }}
-                                    className="flex items-center gap-4 px-6 py-3 hover:bg-slate-100/50 dark:hover:bg-slate-900/50 active:scale-[0.98] transition-all duration-200 w-full text-left"
+                                    className="flex items-center gap-4 px-6 py-3 hover:bg-slate-100/50 dark:hover:bg-slate-900/50 active:scale-[0.98] transition-colors duration-150 w-full text-left"
                                 >
                                     <div className={cn("w-10 h-10 rounded-full flex items-center justify-center shrink-0", item.bg, item.color)}>
                                         {(item as any).customIcon ? (
@@ -218,7 +211,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
                                                 </span>
                                             ) : (item as any).isStore ? (
                                                 <span className="bg-gradient-to-r from-purple-600 to-violet-600 text-white text-[7px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider">
-                                                    20% OFF
+                                                    {purchasedBooks.length > 0 ? `${purchasedBooks.length} OWNED` : '20% OFF'}
                                                 </span>
                                             ) : (item as any).isPartner && (
                                                 <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[7px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider">
@@ -242,7 +235,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
                                 <button
                                     key={item.label}
                                     onClick={() => handleNav(item.path)}
-                                    className="flex items-center gap-4 px-3 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] rounded-[18px] transition-all duration-200 w-full text-left"
+                                    className="flex items-center gap-4 px-3 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] rounded-[18px] transition-colors duration-150 w-full text-left"
                                 >
                                     <div className={cn("w-10 h-10 rounded-2xl flex items-center justify-center shrink-0", item.bg, item.color)}>
                                         <item.icon size={20} strokeWidth={2} />
@@ -261,7 +254,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
                 {/* --- FIXED BOTTOM ACTIONS --- */}
                 <div className="shrink-0 pb-4 pt-1 bg-[#f8f9fc] dark:bg-slate-950 relative z-20">
                     {/* PREMIUM BANNER */}
-                    {profile?.selected_plan === 'explorer' && (
+                    {profile?.selected_plan === 'explorer' && !isGlobalPlus && (
                         <button
                             onClick={() => { onOpenChange(false); openPricingModal(); }}
                             className="bg-gradient-to-br from-[#1a0b38] to-[#2b1654] rounded-[20px] p-3 mx-8 shadow-xl shadow-indigo-900/10 flex items-center gap-3 text-left relative overflow-hidden group w-[calc(100%-4rem)]"

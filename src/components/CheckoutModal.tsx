@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ArrowLeft, ArrowRight, Check, Zap } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { initializePaddle, Paddle } from '@paddle/paddle-js';
 import { toast } from 'sonner';
@@ -8,7 +8,8 @@ import { cn } from '@/lib/utils';
 import { usePricing } from '@/context/PricingContext';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useAuth } from '@/lib/auth';
-import { DodoPayments } from 'dodopayments-checkout';
+import { openDodoInlineFrame, closeDodoInline } from '@/lib/dodoInline';
+import { DodoInlineSkeleton } from '@/components/DodoInlineSkeleton';
 import '@/components/pricing/hub-checkout.css';
 
 interface CheckoutModalProps {
@@ -22,6 +23,7 @@ interface CheckoutModalProps {
     durationValue?: number;
     durationUnit?: string;
     regionalPrices?: Record<string, number>;
+    isOneTime?: boolean;
 }
 
 declare global {
@@ -90,15 +92,56 @@ interface VerifyPaymentResponse {
 export default function CheckoutModal({
     isOpen,
     onClose,
-    planId,
-    planName,
-    amount,
+    planId: propPlanId,
+    planName: propPlanName,
+    amount: propAmount,
     currency,
-    billingCycle,
-    durationValue,
-    durationUnit,
-    regionalPrices
+    billingCycle: propBillingCycle,
+    durationValue: propDurationValue,
+    durationUnit: propDurationUnit,
+    regionalPrices: propRegionalPrices,
+    isOneTime: propIsOneTime
 }: CheckoutModalProps) {
+    const { config } = usePricing();
+    const { getPaymentDetails, formatPrice, getRegionalPrice, currency: currentCurrency } = useCurrency();
+    const { user, refreshProfile } = useAuth() as any;
+    const navigate = useNavigate();
+
+    const [switchedToPlus, setSwitchedToPlus] = useState(false);
+
+    const plusPlan = (config?.plans || []).find(
+        (p) =>
+            p.isVisible !== false &&
+            (p.id === 'global_plus' ||
+                p.id.toLowerCase().includes('plus') ||
+                p.autoIncludeAllCourses ||
+                (p.includedProductIds?.length ?? 0) > 0)
+    );
+    const plusCycle =
+        plusPlan?.cycles?.find((c) => c.isOneTime) || plusPlan?.cycles?.[0];
+
+    const isSwitched = Boolean(switchedToPlus && plusPlan);
+    const planId = isSwitched ? plusPlan!.id : propPlanId;
+    const planName = isSwitched ? (plusPlan!.name || 'Global Plus') : propPlanName;
+    const amount = isSwitched ? (plusCycle?.price ?? plusPlan!.monthlyPrice ?? 109) : propAmount;
+    const billingCycle = isSwitched ? (plusCycle?.name || '1 Year Pass') : propBillingCycle;
+    const durationValue = isSwitched ? (plusCycle?.durationValue || 1) : propDurationValue;
+    const durationUnit = isSwitched ? (plusCycle?.durationUnit || 'years') : propDurationUnit;
+    const regionalPrices = isSwitched ? (plusCycle?.regionalPrices || plusPlan!.regionalPrices) : propRegionalPrices;
+    const isOneTime = isSwitched ? Boolean(plusCycle?.isOneTime ?? true) : propIsOneTime;
+
+    const isCurrentPlus = Boolean(
+        isSwitched ||
+        planId === 'global_plus' ||
+        String(planId || '').toLowerCase().includes('plus') ||
+        isOneTime
+    );
+
+    const plusBasePrice = plusCycle?.price ?? plusPlan?.monthlyPrice ?? 109;
+    const plusRegMap = plusCycle?.regionalPrices || plusPlan?.regionalPrices;
+    const plusRegional = plusPlan ? getRegionalPrice(plusBasePrice, plusRegMap) : null;
+    const plusPriceLabel = plusRegional ? formatPrice(plusRegional.amount, plusRegional.currency) : '';
+
     // Determine actual duration values with better defaults
     const actualDurationValue = durationValue || (
         billingCycle?.toLowerCase().includes('quarter') ? 3 :
@@ -123,10 +166,11 @@ export default function CheckoutModal({
     const [isLoadingGateways, setIsLoadingGateways] = useState(true);
     const [isProcessing, setIsProcessing] = useState(false);
     const [selectedGateway, setSelectedGateway] = useState<string | null>(null);
+    const [dodoInlineOpen, setDodoInlineOpen] = useState(false);
+    const [dodoFrameReady, setDodoFrameReady] = useState(false);
+    const [dodoError, setDodoError] = useState<string | null>(null);
+    const dodoMountGenRef = useRef(0);
     const [logoFailed, setLogoFailed] = useState(false);
-    const { getPaymentDetails, formatPrice, getRegionalPrice, currency: currentCurrency } = useCurrency();
-    const { user, refreshProfile } = useAuth() as any;
-    const navigate = useNavigate();
     const [hasLoggedAbandonment, setHasLoggedAbandonment] = useState(false);
 
     useEffect(() => {
@@ -163,14 +207,25 @@ export default function CheckoutModal({
 
     const [paddle, setPaddle] = useState<Paddle>();
 
+    const resetDodoInline = () => {
+        dodoMountGenRef.current += 1;
+        closeDodoInline('app-dodo-checkout-frame');
+        setDodoInlineOpen(false);
+        setDodoFrameReady(false);
+        setDodoError(null);
+    };
+
     useEffect(() => {
         if (isOpen) {
+            setSwitchedToPlus(false);
             fetchGateways();
         } else {
-            // Reset selection when modal closes so it auto-selects again next time
+            resetDodoInline();
+            setSwitchedToPlus(false);
+            setIsProcessing(false);
             setSelectedGateway(null);
         }
-    }, [isOpen]);
+    }, [isOpen, propPlanId]);
 
     // Auto-select recommended gateway
     useEffect(() => {
@@ -316,7 +371,15 @@ export default function CheckoutModal({
         return Math.max(0, final);
     };
 
-    const { config } = usePricing();
+    const handleSwitchToPlus = () => {
+        if (!plusPlan) return;
+        resetDodoInline();
+        const ppContainer = document.getElementById('paypal-button-container');
+        if (ppContainer) ppContainer.innerHTML = '';
+        setIsProcessing(false);
+        setSwitchedToPlus(true);
+        toast.success(`Switched to ${plusPlan.name || 'Global Plus'} (1-Year All-Access Pass)`);
+    };
 
     const handlePaddle = async () => {
         if (!paddle) {
@@ -471,19 +534,28 @@ export default function CheckoutModal({
         try {
             const totalAmount = calculateTotal();
 
-            // 1. Get the Gateway Plan ID for Razorpay Subscriptions
+            // 1. Get the Gateway Plan ID (subscriptions) or one-time flag (e.g. Global Plus)
             const plan = config?.plans.find(p => p.id === planId);
             const matchedCycle = findMatchingCycle(plan);
+            const isOneTimePlan = Boolean(
+                isOneTime ||
+                matchedCycle?.isOneTime ||
+                planId === 'global_plus' ||
+                planId.toLowerCase().includes('plus') ||
+                plan?.autoIncludeAllCourses ||
+                (plan?.includedProductIds?.length ?? 0) > 0
+            );
             const gatewayPlanId = matchedCycle?.razorpayId ?? null;
 
-            if (!gatewayPlanId) {
+            if (!isOneTimePlan && !gatewayPlanId) {
                 throw new Error('Razorpay Subscription Plan ID is not configured for this cycle.');
             }
 
-            console.log('💳 Razorpay Auto-Pay Initiation:', {
+            console.log('💳 Razorpay Initiation:', {
                 amount: totalAmount,
                 currency: targetCurrency,
-                gatewayPlanId
+                gatewayPlanId,
+                isOneTimePlan,
             });
 
             // 2. Create Transaction purely via RPC
@@ -500,27 +572,39 @@ export default function CheckoutModal({
             const data = rawData as RazorpayOrderResponse;
             if (data.error) throw new Error(data.error);
 
-            // 3. Create Subscription on Razorpay Server (with retry)
-            // Pass discountedAmount so the edge function can create a temp plan at the discounted price
+            // 3. Create One-Time Order or Subscription on Razorpay Server (with retry)
             const { data: subData, error: subError } = await invokeWithRetry('create-razorpay-order', {
                 transactionId: data.transaction_id,
                 gatewayPlanId: gatewayPlanId,
                 discountedAmount: discount ? totalAmount : undefined,
                 currency: targetCurrency,
                 couponCode: discount ? couponCode : undefined,
+                isOneTime: isOneTimePlan,
             });
 
             if (subError) throw new Error('Payment server unavailable. Please try again or contact support@italostudy.com');
             if (subData?.error) throw new Error(subData.error);
 
-            // 4. Open Razorpay Checkout for Auto-Pay
-            const options = {
-                key: data.key_id,
-                subscription_id: subData.subscription_id,
+            // 4. Open Razorpay Checkout (One-time order vs Subscription Auto-Pay)
+            const options: Record<string, any> = {
+                key: subData.key_id || data.key_id,
                 name: data.name,
-                description: data.description,
+                description: isOneTimePlan ? `${planName} (Season Pass)` : data.description,
+                ...(subData.is_one_time
+                    ? {
+                        order_id: subData.order_id,
+                        amount: subData.amount,
+                        currency: subData.currency || 'INR',
+                    }
+                    : {
+                        subscription_id: subData.subscription_id,
+                    }),
                 handler: async (response: any) => {
-                    await verifyPayment(data.transaction_id, response.razorpay_payment_id || response.razorpay_subscription_id);
+                    if (response?.razorpay_signature) {
+                        await verifyRazorpayPlan(data.transaction_id, response);
+                    } else {
+                        await verifyPayment(data.transaction_id, response.razorpay_payment_id || response.razorpay_subscription_id);
+                    }
                 },
                 modal: {
                     ondismiss: () => {
@@ -707,6 +791,40 @@ export default function CheckoutModal({
         }
     };
 
+    const verifyRazorpayPlan = async (transactionId: string, rzpResponse: any) => {
+        try {
+            const { data, error } = await invokeWithRetry('verify-razorpay-plan', {
+                transaction_id: transactionId,
+                razorpay_payment_id: rzpResponse?.razorpay_payment_id,
+                razorpay_order_id: rzpResponse?.razorpay_order_id,
+                razorpay_subscription_id: rzpResponse?.razorpay_subscription_id,
+                razorpay_signature: rzpResponse?.razorpay_signature,
+            });
+
+            if (error) throw new Error(error.message || 'Verification service unavailable.');
+            if (!data?.success) {
+                throw new Error(data?.error || 'Payment verification failed.');
+            }
+
+            toast.success(`Payment successful! Upgraded to ${String(data.plan || planId).toUpperCase()}`);
+            window.dispatchEvent(new Event('premium-upgrade-success'));
+            try {
+                sessionStorage.removeItem('italostudy_onboarding_in_progress');
+                localStorage.removeItem('italostudy_auth_profile_v1');
+            } catch { /* ignore */ }
+            try {
+                await refreshProfile();
+            } catch { /* ignore */ }
+            setTimeout(() => {
+                onClose();
+                navigate('/dashboard?upgraded=1', { replace: true });
+            }, 1500);
+        } catch (err: any) {
+            console.error('Razorpay verification error:', err);
+            toast.error(err?.message || 'Payment verification failed. Contact support@italostudy.com');
+        }
+    };
+
     const verifyPayment = async (transactionId: string, providerTransactionId: string, metadata: any = {}) => {
         try {
             console.log('🔐 Verifying Payment:', {
@@ -806,9 +924,17 @@ export default function CheckoutModal({
         try {
             const totalAmount = calculateTotal();
 
-            // 1. Get the Gateway Plan ID for Dodo Subscriptions
+            // 1. Get the Gateway Plan ID (subscriptions) or one-time flag (e.g. Global Plus)
             const plan = config?.plans.find(p => p.id === planId);
             const matchedCycle = findMatchingCycle(plan);
+            const isOneTimePlan = Boolean(
+                isOneTime ||
+                matchedCycle?.isOneTime ||
+                planId === 'global_plus' ||
+                planId.toLowerCase().includes('plus') ||
+                plan?.autoIncludeAllCourses ||
+                (plan?.includedProductIds?.length ?? 0) > 0
+            );
             
             let gatewayPlanId = matchedCycle?.dodoId ?? null;
             if (targetCurrency === 'PKR' && matchedCycle?.dodoPkrId) {
@@ -817,7 +943,7 @@ export default function CheckoutModal({
                 gatewayPlanId = matchedCycle.dodoBdtId;
             }
 
-            if (!gatewayPlanId) {
+            if (!isOneTimePlan && !gatewayPlanId) {
                 throw new Error('Dodo Subscription Plan ID is not configured for this cycle. Please contact support.');
             }
 
@@ -842,7 +968,8 @@ export default function CheckoutModal({
                 gatewayPlanId,
                 amount: totalAmount,
                 currency: targetCurrency,
-                couponCode: discount ? couponCode : undefined
+                couponCode: discount ? couponCode : undefined,
+                isOneTime: isOneTimePlan,
             });
 
             if (edgeError) throw new Error('Payment server unavailable. Please try again or contact support@italostudy.com');
@@ -850,71 +977,46 @@ export default function CheckoutModal({
             if (!edgeData?.checkout_url) throw new Error('Invalid session response from Payment Server');
 
             const { checkout_url } = edgeData;
-            const environment = import.meta.env.VITE_DODO_ENVIRONMENT || 'test';
+            const mountGen = ++dodoMountGenRef.current;
 
-            // 4. Open Dodo Overlay — payment happens inside a modal on this page
-            DodoPayments.Initialize({
-                mode: environment === 'live_mode' ? 'live' : 'test',
-                displayType: 'overlay',
-                onEvent: (event: any) => {
-                    console.log('Dodo overlay event:', event.event_type);
-                    switch (event.event_type) {
-                        case 'checkout.opened':
-                            setIsProcessing(false);
-                            break;
+            setDodoInlineOpen(true);
+            setDodoFrameReady(false);
+            setDodoError(null);
+            setIsProcessing(false);
 
-                        case 'checkout.redirect':
-                            // Payment complete — Dodo will redirect; intercept and show our callback page
-                            try {
-                                sessionStorage.removeItem('italostudy_onboarding_in_progress');
-                                localStorage.removeItem('italostudy_auth_profile_v1');
-                            } catch { /* ignore */ }
-                            DodoPayments.Checkout.close();
-                            onClose();
-                            navigate(`/payment/callback?order_id=${transactionId}`, { replace: true });
-                            break;
+            // Allow host container div to mount on next animation frame
+            await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+            if (mountGen !== dodoMountGenRef.current) return;
 
-                        case 'checkout.closed':
-                            setIsProcessing(false);
-                            toast.info('Payment window closed.');
-                            break;
-
-                        case 'checkout.error':
-                            setIsProcessing(false);
-                            toast.error(event.data?.message || 'Checkout error. Please try again.');
-                            break;
-
-                        case 'checkout.link_expired':
-                            setIsProcessing(false);
-                            toast.error('This checkout session has expired. Please try again.');
-                            break;
-                    }
-                },
-            });
-
-            await DodoPayments.Checkout.open({
+            await openDodoInlineFrame({
                 checkoutUrl: checkout_url,
-                options: {
-                    showTimer: true,
-                    showSecurityBadge: true,
-                    themeConfig: {
-                        light: {
-                            bgPrimary: '#FFFFFF',
-                            bgSecondary: '#F9FAFB',
-                            buttonPrimary: '#4F46E5',
-                            buttonPrimaryHover: '#4338CA',
-                            buttonTextPrimary: '#FFFFFF',
-                            textPrimary: '#1E293B',
-                            textSecondary: '#64748B',
-                        },
-                        radius: '12px',
-                    },
+                elementId: 'app-dodo-checkout-frame',
+                payButtonText: `Pay ${formatPrice(totalAmount, targetCurrency)}`,
+                isActiveMount: () => mountGen === dodoMountGenRef.current,
+                onReady: () => {
+                    setDodoFrameReady(true);
+                    setIsProcessing(false);
+                },
+                onSuccess: () => {
+                    try {
+                        sessionStorage.removeItem('italostudy_onboarding_in_progress');
+                        localStorage.removeItem('italostudy_auth_profile_v1');
+                    } catch { /* ignore */ }
+                    resetDodoInline();
+                    onClose();
+                    navigate(`/payment/callback?order_id=${transactionId}`, { replace: true });
+                },
+                onError: (msg) => {
+                    setDodoError(msg);
+                    setDodoFrameReady(false);
+                    setIsProcessing(false);
                 },
             });
 
         } catch (err: any) {
             console.error('Dodo Payments error:', err);
             toast.error(err?.message || 'Failed to initialize Dodo Payments');
+            resetDodoInline();
             setIsProcessing(false);
         }
     };
@@ -1046,10 +1148,12 @@ export default function CheckoutModal({
                         <div className="hub-cv">
                             {/* Left: Order summary + benefits */}
                             <div className="hub-cv-left">
-                                <div className="hub-order-card">
-                                    <span className="hub-best">BEST VALUE</span>
+                                <div className={`hub-order-card${isCurrentPlus ? ' !border-[#F59E0B]/55' : ''}`}>
+                                    <span className={`hub-best${isCurrentPlus ? ' !bg-[#0E1726] !text-[#FCD34D] !border !border-[#F59E0B]/50' : ''}`}>
+                                        {isCurrentPlus ? 'ALL-ACCESS PASS' : 'BEST VALUE'}
+                                    </span>
                                     <div className="hub-orow">
-                                        <div className="hub-oicon">
+                                        <div className={`hub-oicon${isCurrentPlus ? ' !bg-[#0E1726] !text-[#FCD34D] !border !border-[#F59E0B]/40' : ''}`}>
                                             <svg viewBox="0 0 24 24" aria-hidden="true">
                                                 <circle cx="12" cy="12" r="9" />
                                                 <path d="M12 6v12M6 12h12" />
@@ -1057,8 +1161,21 @@ export default function CheckoutModal({
                                         </div>
                                         <div className="min-w-0">
                                             <div className="hub-oname">{planName}</div>
-                                            <div className="hub-odesc">All premium features. Everywhere.</div>
-                                            <span className="hub-obill">Billed {getDurationLabel()}</span>
+                                            <div className="hub-odesc">
+                                                {isCurrentPlus
+                                                    ? 'All courses, Store books & Global Pro.'
+                                                    : 'All premium features. Everywhere.'}
+                                            </div>
+                                            {isCurrentPlus ? (
+                                                <span className="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-1 rounded-full bg-[#0E1726] border border-[#F59E0B]/75 text-[#FCD34D] text-[11px] font-bold tracking-tight shadow-[0_2px_8px_rgba(245,158,11,0.18)]">
+                                                    <Zap className="w-3 h-3 text-[#F59E0B] fill-[#F59E0B] shrink-0" />
+                                                    <span>One-Time Payment · No Auto-Renewal</span>
+                                                </span>
+                                            ) : (
+                                                <span className="hub-obill">
+                                                    Billed {getDurationLabel()}
+                                                </span>
+                                            )}
                                         </div>
                                         <div className="hub-oprice">
                                             {discount && (
@@ -1138,14 +1255,124 @@ export default function CheckoutModal({
                                             <path d="M20 6L9 17l-5-5" />
                                         </svg>
                                         <span>
-                                            <b>Cancel anytime</b>, no questions asked
+                                            {isCurrentPlus ? (
+                                                <>
+                                                    <b>One-time payment</b> — zero recurring auto-renewal
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <b>Cancel anytime</b>, no questions asked
+                                                </>
+                                            )}
                                         </span>
                                     </li>
+                                    {isCurrentPlus && (
+                                        <>
+                                            <li>
+                                                <svg className="hub-ycheck" viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path d="M20 6L9 17l-5-5" />
+                                                </svg>
+                                                <span>
+                                                    <b>All Video Courses</b> (active + upcoming batches free)
+                                                </span>
+                                            </li>
+                                            <li>
+                                                <svg className="hub-ycheck" viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path d="M20 6L9 17l-5-5" />
+                                                </svg>
+                                                <span>
+                                                    <b>All Store Books &amp; Mock Packs</b> unlocked automatically
+                                                </span>
+                                            </li>
+                                        </>
+                                    )}
                                 </ul>
+
+                                {/* Signature Obsidian + Gold Upsell Card when checking out non-Plus plans */}
+                                {!isCurrentPlus && plusPlan && (
+                                    <div className="mt-5 rounded-2xl bg-[linear-gradient(155deg,#0E1726_0%,#161C36_60%,#1E1848_100%)] text-white border-[1.5px] border-[#F59E0B]/85 shadow-[0_14px_34px_-16px_rgba(245,158,11,0.45)] p-4 space-y-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#FCD34D]">
+                                                All-Access Upgrade
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[#FDE68A] text-[10px] font-bold">
+                                                1-Year One-Time
+                                            </span>
+                                        </div>
+
+                                        <div>
+                                            <div className="text-sm font-bold text-white tracking-tight">
+                                                Switch to {plusPlan.name || 'Global Plus'} instead
+                                            </div>
+                                            <p className="text-[11.5px] text-slate-300 mt-0.5 leading-snug">
+                                                Skip recurring monthly billing and unlock every study resource for your entire exam year:
+                                            </p>
+                                        </div>
+
+                                        <ul className="space-y-1.5 text-[11.5px] text-slate-100">
+                                            <li className="flex items-start gap-2">
+                                                <Check className="w-3.5 h-3.5 text-[#FCD34D] shrink-0 mt-0.5" strokeWidth={2.5} />
+                                                <span><b>All Video Courses</b> + upcoming batches added free</span>
+                                            </li>
+                                            <li className="flex items-start gap-2">
+                                                <Check className="w-3.5 h-3.5 text-[#FCD34D] shrink-0 mt-0.5" strokeWidth={2.5} />
+                                                <span><b>All Store Books &amp; Mock Packs</b> unlocked immediately</span>
+                                            </li>
+                                            <li className="flex items-start gap-2">
+                                                <Check className="w-3.5 h-3.5 text-[#FCD34D] shrink-0 mt-0.5" strokeWidth={2.5} />
+                                                <span><b>1 Full Year of Global Pro</b> — no auto-renewal</span>
+                                            </li>
+                                        </ul>
+
+                                        <button
+                                            type="button"
+                                            onClick={handleSwitchToPlus}
+                                            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#FCD34D] to-[#F59E0B] hover:brightness-105 text-[#111827] text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all shadow-[0_6px_18px_-6px_rgba(245,158,11,0.55)] cursor-pointer"
+                                        >
+                                            <span>Switch to {plusPlan.name || 'Global Plus'} · {plusPriceLabel}</span>
+                                            <ArrowRight className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Right: Coupon & Payment */}
                             <div className="hub-cv-right">
+                                {dodoInlineOpen ? (
+                                    <div className="space-y-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={resetDodoInline}
+                                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6E6E73] hover:text-[#1D1D1F] transition-colors"
+                                            >
+                                                <ArrowLeft className="w-3.5 h-3.5" /> Change payment method
+                                            </button>
+                                            <span className="text-xs font-bold text-[#1D1D1F]">
+                                                {formatPrice(calculateTotal(), targetCurrency)}
+                                            </span>
+                                        </div>
+
+                                        <div className="relative rounded-2xl border border-[#E5E5EA] bg-white p-2 min-h-[340px]">
+                                            {!dodoFrameReady && !dodoError && <DodoInlineSkeleton />}
+                                            {dodoError ? (
+                                                <div className="py-10 px-4 text-center space-y-3">
+                                                    <p className="text-xs font-medium text-rose-600">{dodoError}</p>
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleDodoPayment}
+                                                        className="px-4 py-2 rounded-xl bg-[#5E4BF2] text-white text-xs font-semibold"
+                                                    >
+                                                        Reload Payment Form
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <div id="app-dodo-checkout-frame" className="w-full min-h-[320px]" />
+                                            )}
+                                        </div>
+                                    </div>
+                                ) : (
+                                <>
                                 <h4>Have a coupon?</h4>
                                 <div className="hub-coupon">
                                     <input
@@ -1305,6 +1532,8 @@ export default function CheckoutModal({
                                         Cancel anytime
                                     </span>
                                 </div>
+                                </>
+                                )}
                             </div>
                         </div>
                     </div>

@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { useNavigate } from 'react-router-dom';
 import { usePricing } from '@/context/PricingContext';
+import { getPlanCourseEntitlement } from '@/hooks/useCourseAccess';
 
 const DISMISS_KEY = 'italostudy_crosssell_dismissed';
 
@@ -59,7 +60,7 @@ export default function CrossSellBanner({ variant = 'banner', onUpgradeClick }: 
     const [mode, setMode] = useState<'sub_to_course' | 'course_to_sub' | 'free_to_paid' | null>(null);
     const [explorerSlide, setExplorerSlide] = useState(0);
     const [mounted, setMounted] = useState(false);
-    const { openPricingModal } = usePricing();
+    const { config, openPricingModal } = usePricing();
 
     useEffect(() => {
         if (sessionStorage.getItem(DISMISS_KEY)) { setDismissed(true); return; }
@@ -68,14 +69,15 @@ export default function CrossSellBanner({ variant = 'banner', onUpgradeClick }: 
         const detectMode = async () => {
             const hasSub = isSubscriptionActive(profile);
 
-            // Check if user owns any course
+            // Check if user owns any course OR has a plan covering all courses (e.g. Global Plus)
+            const planIncludesCourses = getPlanCourseEntitlement(profile, config).covered;
             const { data: txns } = await (supabase as any)
                 .from('course_transactions')
                 .select('id')
                 .eq('user_id', user.id)
                 .eq('status', 'completed')
                 .limit(1);
-            const hasCourse = txns && txns.length > 0;
+            const hasCourse = Boolean(planIncludesCourses) || (txns && txns.length > 0);
 
             if (!hasSub && !hasCourse) {
                 setMode('free_to_paid');
@@ -90,7 +92,7 @@ export default function CrossSellBanner({ variant = 'banner', onUpgradeClick }: 
         };
 
         detectMode();
-    }, [user, profile]);
+    }, [user, profile, config]);
 
     const fetchCourses = async (examName?: string) => {
         // Get all active courses

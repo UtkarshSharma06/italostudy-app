@@ -58,7 +58,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
   const location = useLocation();
   const navigate = useNavigate();
   const [showPremiumAnimation, setShowPremiumAnimation] = useState(false);
-  const { shouldBlockAccess, isExplorer, isSubscriptionExpired, isGlobal: isGlobalPlan, isElite } = usePlanAccess();
+  const { shouldBlockAccess, isExplorer, isSubscriptionExpired, isGlobal: isGlobalPlan, isElite, isGlobalPlus } = usePlanAccess();
   const { toast } = useToast();
   const { isPageEnabled, getMaintenanceMessage } = usePageVisibility();
   const [isBypassed, setIsBypassed] = useState(false);
@@ -392,7 +392,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
           lastScrollY.current = currentScrollY;
         }}
       >
-        {isExplorer && !isStorePage && (
+        {isExplorer && !isGlobalPlus && !isStorePage && (
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}

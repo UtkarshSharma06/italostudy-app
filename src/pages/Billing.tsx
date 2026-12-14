@@ -32,6 +32,7 @@ import { useCurrency } from '@/hooks/useCurrency';
 import { usePricing } from '@/context/PricingContext';
 import { generateInvoice } from '@/utils/invoiceGenerator';
 import { Download, GraduationCap } from 'lucide-react';
+import GlobalPlusUpsell from '@/components/pricing/GlobalPlusUpsell';
 
 export default function Billing() {
     const { user, profile } = useAuth() as any;
@@ -64,19 +65,37 @@ export default function Billing() {
 
             setIsLoading(true);
             try {
-                // Subscription transactions
+                // Subscription / Pass transactions (include global_plus and any custom plans; exclude STORE_ORDER)
                 const { data, error } = await supabase
                     .from('transactions')
                     .select('*')
                     .eq('user_id', user.id)
                     .eq('status', 'completed')
-                    .gt('amount', 0)
-                    .in('plan_id', ['global', 'elite', 'pro', 'explorer'])
+                    .neq('plan_id', 'STORE_ORDER')
                     .order('created_at', { ascending: false })
                     .limit(100);
 
                 if (error) throw error;
-                setTransactions(data || []);
+                const txnList: any[] = data || [];
+                const activePlan = profile?.selected_plan;
+                const expiryOk = !profile?.subscription_expiry_date || new Date(profile.subscription_expiry_date).getTime() > Date.now();
+                if (
+                    activePlan &&
+                    !['explorer', 'free', ''].includes(activePlan) &&
+                    expiryOk &&
+                    !txnList.some((t: any) => t.plan_id === activePlan)
+                ) {
+                    txnList.unshift({
+                        id: `PLAN-${user.id}`,
+                        plan_id: activePlan,
+                        amount: 0,
+                        currency: 'EUR',
+                        payment_method: 'GLOBAL PASS',
+                        status: 'completed',
+                        created_at: profile?.updated_at || new Date().toISOString(),
+                    });
+                }
+                setTransactions(txnList);
 
                 // Course transactions
                 const { data: courseData } = await (supabase as any)
@@ -96,7 +115,7 @@ export default function Billing() {
         };
 
         fetchTransactions();
-    }, [user]);
+    }, [user, profile?.selected_plan, profile?.subscription_expiry_date]);
 
     const handleCancelSubscription = async () => {
         if (!confirm("Are you sure you want to cancel your subscription? You will lose access at the end of your current billing cycle.")) {
@@ -124,11 +143,15 @@ export default function Billing() {
     };
 
     const getPlanName = (tier: string) => {
+        const dynamicMatch = config?.plans?.find((p) => p.id === tier);
+        if (dynamicMatch?.name) return dynamicMatch.name;
         const tiers: Record<string, string> = {
-            'explorer': 'Explorer Plan',
-            'pro': 'Exam Prep Plan',
-            'elite': 'Global Admission Plan',
-            'global': 'Global Plan'
+            explorer: 'Explorer Plan',
+            free: 'Explorer Plan',
+            pro: 'Exam Prep Plan',
+            elite: 'Global Admission Plan',
+            global: 'Global Admission Plan',
+            global_plus: 'Global Plus',
         };
         return tiers[tier] || 'Onboarding Plan';
     };
@@ -235,6 +258,12 @@ export default function Billing() {
                             </div>
                         </Card>
 
+                        {/* All-Access Global Plus Upgrade Banner */}
+                        <GlobalPlusUpsell
+                            variant="banner"
+                            subtitle="Switch once to unlock all courses, Store books, and unlimited mocks for 1 year."
+                        />
+
                         {/* 2. Billing History */}
                         <Card className="rounded-[2rem] border border-slate-100 dark:border-white/5 shadow-[0_2px_20px_rgb(0,0,0,0.02)] bg-white dark:bg-slate-950 p-8">
                             <div className="flex justify-between items-start mb-8">
@@ -280,12 +309,12 @@ export default function Billing() {
                                                     {new Date(txn.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
                                                 </td>
                                                 <td className="px-6 py-4 text-[13px] text-slate-600 dark:text-slate-400 font-medium">
-                                                    {txn.plan_id?.toUpperCase()} PLAN - {txn.payment_method?.charAt(0).toUpperCase() + txn.payment_method?.slice(1)}
+                                                    {getPlanName(txn.plan_id)} - {(txn.payment_method || 'Gateway').charAt(0).toUpperCase() + (txn.payment_method || 'Gateway').slice(1)}
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     {txn.status === 'completed' ? (
                                                         <button
-                                                            onClick={() => generateInvoice(txn, profile)}
+                                                            onClick={() => generateInvoice(txn, { ...profile, email: profile?.email || user?.email })}
                                                             className="flex items-center gap-2 text-[12px] font-bold text-indigo-600 hover:text-indigo-700 group"
                                                         >
                                                             <Download size={14} className="group-hover:translate-y-0.5 transition-transform" />
@@ -384,7 +413,7 @@ export default function Billing() {
                                                     </td>
                                                     <td className="px-6 py-4">
                                                         <button
-                                                            onClick={() => generateInvoice(null, profile, 'course', txn)}
+                                                            onClick={() => generateInvoice(null, { ...profile, email: profile?.email || user?.email }, 'course', txn)}
                                                             className="flex items-center gap-2 text-[12px] font-bold text-violet-600 hover:text-violet-700 group"
                                                         >
                                                             <Download size={14} className="group-hover:translate-y-0.5 transition-transform" />

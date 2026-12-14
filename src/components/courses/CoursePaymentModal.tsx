@@ -1,15 +1,18 @@
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
-import { DodoPayments } from 'dodopayments-checkout';
+import { openDodoInlineFrame, closeDodoInline } from '@/lib/dodoInline';
+import { DodoInlineSkeleton } from '@/components/DodoInlineSkeleton';
 import {
     Euro, Lock, GraduationCap, ShieldCheck, Loader2, X,
-    Clock, CheckCircle, AlertCircle, CreditCard, ChevronRight
+    Clock, CheckCircle, AlertCircle, CreditCard, ChevronRight, ArrowLeft
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useCurrency } from '@/hooks/useCurrency';
+import { usePricing } from '@/context/PricingContext';
+import GlobalPlusUpsell from '@/components/pricing/GlobalPlusUpsell';
 
 declare global {
     interface Window { Razorpay: any; paypal: any; }
@@ -31,7 +34,7 @@ interface CoursePaymentModalProps {
     onClose: () => void;
 }
 
-type ModalState = 'select' | 'processing' | 'error';
+type ModalState = 'select' | 'dodo_inline' | 'processing' | 'error';
 
 function formatExpiry(days: number) {
     if (days >= 365) return `${Math.floor(days / 365)} year${Math.floor(days / 365) > 1 ? 's' : ''}`;
@@ -42,15 +45,26 @@ function formatExpiry(days: number) {
 export default function CoursePaymentModal({ course, onClose }: CoursePaymentModalProps) {
     const { user } = useAuth() as any;
     const { formatPrice, getRegionalPrice, currency: currentCurrency } = useCurrency();
+    const { openPricingModal } = usePricing();
     const [state, setState] = useState<ModalState>('select');
     const [errorMsg, setErrorMsg] = useState('');
     const [selectedGateway, setSelectedGateway] = useState<string | null>(null);
     const [gateways, setGateways] = useState<any>({});
     const [isProcessing, setIsProcessing] = useState(false);
+    const [dodoFrameReady, setDodoFrameReady] = useState(false);
+    const [dodoError, setDodoError] = useState<string | null>(null);
+    const dodoMountGenRef = useRef(0);
     // Mirror subscription CheckoutModal: INR currency = India = Razorpay
     const isIndia = currentCurrency.code === 'INR';
     const paypalContainerRef = useRef<HTMLDivElement>(null);
     const paypalRendered = useRef(false);
+
+    useEffect(() => {
+        return () => {
+            dodoMountGenRef.current += 1;
+            closeDodoInline('course-dodo-checkout-frame');
+        };
+    }, []);
 
     // ── Load payment gateways from system_settings ────────────────────────────
     useEffect(() => {
@@ -99,9 +113,18 @@ export default function CoursePaymentModal({ course, onClose }: CoursePaymentMod
         setIsProcessing(false);
     };
 
-    // ── Dodo ──────────────────────────────────────────────────────────────────
+    // ── Dodo (Stripe-style inline embedded checkout) ───────────────────────────
+    const resetCourseDodo = () => {
+        dodoMountGenRef.current += 1;
+        closeDodoInline('course-dodo-checkout-frame');
+        setDodoFrameReady(false);
+        setDodoError(null);
+        setState('select');
+    };
+
     const handleDodo = async () => {
         setIsProcessing(true);
+        setDodoError(null);
         try {
             const res = await supabase.functions.invoke('create-course-order', {
                 body: { course_id: course.id },
@@ -111,43 +134,33 @@ export default function CoursePaymentModal({ course, onClose }: CoursePaymentMod
             if (!data?.checkout_url) throw new Error('No checkout URL returned');
 
             const { checkout_url, transaction_id } = data;
-            const environment = import.meta.env.VITE_DODO_ENVIRONMENT || 'test';
+            const mountGen = ++dodoMountGenRef.current;
 
-            DodoPayments.Initialize({
-                mode: ['live_mode', 'live', 'production'].includes(environment) ? 'live' : 'test',
-                displayType: 'overlay',
-                onEvent: (event: any) => {
-                    switch (event.event_type) {
-                        case 'checkout.opened': setIsProcessing(false); break;
-                        case 'checkout.redirect':
-                            DodoPayments.Checkout.close();
-                            onClose();
-                            window.location.href = `/course-payment/callback?order_id=${transaction_id}`;
-                            break;
-                        case 'checkout.closed':
-                            setIsProcessing(false);
-                            toast.info('Payment window closed.');
-                            break;
-                        case 'checkout.error':
-                            showError(event.data?.message || 'Checkout error. Please try again.');
-                            break;
-                    }
-                },
-            });
+            setState('dodo_inline');
+            setDodoFrameReady(false);
+            setIsProcessing(false);
 
-            await DodoPayments.Checkout.open({
+            await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+            if (mountGen !== dodoMountGenRef.current) return;
+
+            await openDodoInlineFrame({
                 checkoutUrl: checkout_url,
-                options: {
-                    showTimer: true,
-                    showSecurityBadge: true,
-                    themeConfig: {
-                        light: {
-                            bgPrimary: '#FFFFFF', bgSecondary: '#F9FAFB',
-                            buttonPrimary: '#4F46E5', buttonPrimaryHover: '#4338CA',
-                            buttonTextPrimary: '#FFFFFF', textPrimary: '#1E293B', textSecondary: '#64748B',
-                        },
-                        radius: '12px',
-                    },
+                elementId: 'course-dodo-checkout-frame',
+                payButtonText: `Pay ${formatPrice(localCourse.amount, localCourse.currency)}`,
+                isActiveMount: () => mountGen === dodoMountGenRef.current,
+                onReady: () => {
+                    setDodoFrameReady(true);
+                    setIsProcessing(false);
+                },
+                onSuccess: () => {
+                    closeDodoInline('course-dodo-checkout-frame');
+                    onClose();
+                    window.location.href = `/course-payment/callback?order_id=${transaction_id}`;
+                },
+                onError: (msg) => {
+                    setDodoError(msg);
+                    setDodoFrameReady(false);
+                    setIsProcessing(false);
                 },
             });
         } catch (err: any) {
@@ -300,7 +313,7 @@ export default function CoursePaymentModal({ course, onClose }: CoursePaymentMod
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
                 transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-[2rem] overflow-hidden shadow-2xl border border-slate-100 dark:border-slate-800"
+                className="relative w-full max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-[2rem] shadow-2xl border border-slate-100 dark:border-slate-800"
             >
                 {/* Accent bar */}
                 <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
@@ -353,6 +366,16 @@ export default function CoursePaymentModal({ course, onClose }: CoursePaymentMod
                                         </span>
                                     </div>
                                 </div>
+
+                                {/* All-Access upgrade option (Apple-minimal callout) */}
+                                <GlobalPlusUpsell
+                                    variant="inline"
+                                    subtitle="Unlock this course + all upcoming batches, Store books & 1 year of Pro mocks."
+                                    onAction={() => {
+                                        onClose();
+                                        openPricingModal();
+                                    }}
+                                />
 
                                 {/* Payment method selection */}
                                 <div className="space-y-3">
@@ -461,6 +484,42 @@ export default function CoursePaymentModal({ course, onClose }: CoursePaymentMod
                                         <ShieldCheck className="w-3 h-3" />
                                         <span className="text-[9px] font-black uppercase tracking-widest">Secure Checkout</span>
                                     </div>
+                                </div>
+                            </motion.div>
+                        )}
+
+                        {/* ── Inline Dodo Embedded Frame ── */}
+                        {state === 'dodo_inline' && (
+                            <motion.div key="dodo-inline" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                                className="space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <button
+                                        type="button"
+                                        onClick={resetCourseDodo}
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+                                    >
+                                        <ArrowLeft className="w-3.5 h-3.5" /> Change method
+                                    </button>
+                                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                                        {formatPrice(localCourse.amount, localCourse.currency)}
+                                    </span>
+                                </div>
+                                <div className="relative rounded-2xl border border-slate-200 dark:border-slate-700 bg-white p-2 min-h-[340px]">
+                                    {!dodoFrameReady && !dodoError && <DodoInlineSkeleton />}
+                                    {dodoError ? (
+                                        <div className="py-10 px-4 text-center space-y-3">
+                                            <p className="text-xs font-medium text-rose-600">{dodoError}</p>
+                                            <button
+                                                type="button"
+                                                onClick={handleDodo}
+                                                className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
+                                            >
+                                                Reload Payment Form
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div id="course-dodo-checkout-frame" className="w-full min-h-[320px]" />
+                                    )}
                                 </div>
                             </motion.div>
                         )}

@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useAuth } from '@/lib/auth';
+import { usePricing } from '@/context/PricingContext';
+import { getPlanCourseEntitlement } from '@/hooks/useCourseAccess';
 import { toast } from 'sonner';
 
 /** Same logic as CourseDetail.tsx — a course is "coming soon" if
@@ -25,7 +27,9 @@ export const DynamicCourseAd = ({
 }) => {
     const { formatPrice } = useCurrency();
     const navigate = useNavigate();
-    const { user } = useAuth() as any;
+    const { user, profile } = useAuth() as any;
+    const { config } = usePricing();
+    const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
 
     const scrollRef = useRef<HTMLDivElement>(null);
     const dragStateRef = useRef<{ isDown: boolean; startX: number; scrollLeft: number; dragged: boolean }>({
@@ -83,18 +87,32 @@ export const DynamicCourseAd = ({
             .filter((c: any) => isComingSoon(c.launch_date))
             .map((c: any) => c.id);
 
-        if (comingSoonIds.length === 0) return;
+        if (comingSoonIds.length > 0) {
+            (supabase as any)
+                .from('course_pre_registrations')
+                .select('course_id')
+                .eq('user_id', user.id)
+                .in('course_id', comingSoonIds)
+                .then(({ data }: any) => {
+                    if (data) {
+                        const map: Record<string, boolean> = {};
+                        data.forEach((row: any) => { map[row.course_id] = true; });
+                        setPreRegistered(map);
+                    }
+                });
+        }
 
+        const allCourseIds = adCourses.map((c: any) => c.id);
         (supabase as any)
-            .from('course_pre_registrations')
+            .from('course_enrollments')
             .select('course_id')
             .eq('user_id', user.id)
-            .in('course_id', comingSoonIds)
+            .in('course_id', allCourseIds)
+            .eq('status', 'active')
+            .gt('expires_at', new Date().toISOString())
             .then(({ data }: any) => {
                 if (data) {
-                    const map: Record<string, boolean> = {};
-                    data.forEach((row: any) => { map[row.course_id] = true; });
-                    setPreRegistered(map);
+                    setEnrolledCourseIds(new Set(data.map((r: any) => r.course_id)));
                 }
             });
     }, [user, adCourses]);
@@ -283,6 +301,7 @@ export const DynamicCourseAd = ({
                 >
                     {adCourses.map((course: any) => {
                         const comingSoon = isComingSoon(course.launch_date);
+                        const isOwned = enrolledCourseIds.has(course.id) || getPlanCourseEntitlement(profile, config, course.id).covered;
                         const alreadyPreRegistered = preRegistered[course.id];
                         const isRegistering = preRegistering[course.id];
 
@@ -337,9 +356,19 @@ export const DynamicCourseAd = ({
                                     {course.title}
                                 </h4>
 
-                                {/* Bottom area — price OR pre-register button */}
+                                {/* Bottom area — owned badge, price OR pre-register button */}
                                 <div className="mt-auto">
-                                    {comingSoon ? (
+                                    {isOwned ? (
+                                        <div className="flex flex-col gap-1">
+                                            <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+                                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                                Purchased
+                                            </span>
+                                            <span className="w-full inline-flex items-center justify-center gap-1 bg-[#5a4bda] text-white font-bold text-[10px] px-2 py-1.5 rounded-lg">
+                                                Continue Learning
+                                            </span>
+                                        </div>
+                                    ) : comingSoon ? (
                                         /* Pre-Register Button */
                                         alreadyPreRegistered ? (
                                             <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">

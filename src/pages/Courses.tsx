@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils';
 import Layout from '@/components/Layout';
 import ExitIntentPopup from '@/components/ExitIntentPopup';
 import { usePricing } from '@/context/PricingContext';
+import { getPlanCourseEntitlement } from '@/hooks/useCourseAccess';
+import GlobalPlusUpsell from '@/components/pricing/GlobalPlusUpsell';
 
 interface AdBanner {
     image_url: string;
@@ -35,6 +37,8 @@ export interface Course {
     exam_model_name?: string;
     enrolled?: boolean;
     expires_at?: string;
+    via_plan?: boolean;
+    plan_name?: string;
     // New fields
     lectures_count?: string;
     tests_count?: string;
@@ -62,9 +66,11 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
         return sessionStorage.getItem('hideCourseBanner') !== 'true';
     });
     const [sortBy, setSortBy] = useState<'newest' | 'price_low' | 'price_high'>('newest');
-    const { openPricingModal } = usePricing();
+    const { config, openPricingModal } = usePricing();
 
-    useEffect(() => { fetchCourses(); }, [user?.id, activeExam?.id]);
+    useEffect(() => {
+        fetchCourses();
+    }, [user?.id, activeExam?.id, profile?.selected_plan, profile?.subscription_expiry_date, config?.plans]);
 
     const fetchCourses = async () => {
         setIsLoading(true);
@@ -110,13 +116,23 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
                 const wishlistMap: Record<string, boolean> = {};
                 (wishlistData || []).forEach((w: any) => { wishlistMap[w.course_id] = true; });
 
-                // Apply to list
-                courseList.forEach(c => { 
-                    if (enrollMap[c.id]) { c.enrolled = true; c.expires_at = enrollMap[c.id]; }
+                // Apply to list (direct enrollments + active plan entitlements such as Global Plus)
+                courseList.forEach(c => {
+                    const planEnt = getPlanCourseEntitlement(profile, config, c.id);
+                    if (enrollMap[c.id]) {
+                        c.enrolled = true;
+                        c.expires_at = enrollMap[c.id];
+                    } else if (planEnt.covered) {
+                        c.enrolled = true;
+                        c.via_plan = true;
+                        c.plan_name = planEnt.planName || 'Global Plus';
+                        if (profile?.subscription_expiry_date) {
+                            c.expires_at = profile.subscription_expiry_date;
+                        }
+                    }
                     if (progressMap[c.id] !== undefined) { c.progress_percentage = progressMap[c.id]; }
                     if (wishlistMap[c.id]) { c.is_wishlisted = true; }
-                    // Mock progress if enrolled and no real progress found (just for UI demonstration)
-                    if (c.enrolled && !progressMap[c.id]) { c.progress_percentage = 0; } // Changed to 0 by default so "Start Now" works
+                    if (c.enrolled && !progressMap[c.id]) { c.progress_percentage = 0; }
                 });
             }
 
@@ -270,39 +286,16 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
             </div>
 
             <div className="px-4 md:px-8 mt-4 space-y-4">
-                {/* ── Upgrade Banner ── */}
-                {profile?.selected_plan === 'explorer' && isBannerVisible && (
-                    <div className="relative rounded-2xl p-[2px] bg-gradient-to-r from-[#5a4bda] via-[#816bf6] to-[#ec4899] shadow-lg mb-4 overflow-hidden group">
-                        {/* Shimmer effect */}
-                        <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/20 to-white/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-in-out pointer-events-none" />
-                        
-                        <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-[14px] p-6 flex flex-col md:flex-row items-center justify-between gap-6 relative">
-                            <div className="relative z-10 flex items-start sm:items-center gap-5 w-full md:w-auto">
-                                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#5a4bda] to-[#816bf6] flex items-center justify-center flex-shrink-0 shadow-[0_4px_16px_rgba(90,75,218,0.4)]">
-                                    <Zap className="w-6 h-6 text-white fill-white" />
-                                </div>
-                                <div className="flex-1">
-                                    <h3 className="text-[18px] font-extrabold mb-1.5 tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-[#5a4bda] to-[#ec4899]">
-                                        Unlock unlimited practice + mocks
-                                    </h3>
-                                    <p className="text-slate-600 dark:text-slate-300 text-[14px] font-medium leading-snug max-w-2xl">
-                                        Upgrade to Global Plan and access all courses, test series, mocks, videos and more.
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center gap-4 w-full md:w-auto shrink-0">
-                                <button 
-                                    onClick={(e) => { e.preventDefault(); openPricingModal(); }}
-                                    className="w-full sm:w-auto justify-center whitespace-nowrap bg-gradient-to-r from-[#5a4bda] to-[#816bf6] text-white hover:from-[#4b3eb8] hover:to-[#6c59d4] font-bold text-[14px] px-8 py-3.5 rounded-xl transition-all flex items-center gap-2 shadow-[0_4px_14px_rgba(90,75,218,0.3)] hover:shadow-[0_6px_20px_rgba(90,75,218,0.4)] hover:-translate-y-0.5 active:translate-y-0"
-                                >
-                                    Upgrade Now <ArrowRight className="w-4 h-4" />
-                                </button>
-                                <button onClick={() => { setIsBannerVisible(false); sessionStorage.setItem('hideCourseBanner', 'true'); }} className="absolute -top-12 sm:top-auto sm:relative right-0 sm:right-auto text-slate-400 hover:text-slate-600 dark:hover:text-white p-2 transition-colors">
-                                    <X className="w-5 h-5" />
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+                {/* ── Minimal Apple-Style Global Plus Upgrade Banner ── */}
+                {isBannerVisible && (
+                    <GlobalPlusUpsell
+                        variant="banner"
+                        subtitle="Unlock every active and upcoming course, all Store books & 1-year Pro access."
+                        onDismiss={() => {
+                            setIsBannerVisible(false);
+                            sessionStorage.setItem('hideCourseBanner', 'true');
+                        }}
+                    />
                 )}
 
                 {isLoading ? (

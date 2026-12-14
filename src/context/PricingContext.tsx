@@ -15,12 +15,16 @@ export interface Plan {
     features?: string[];
     paddleId?: string; // Plan-level Paddle ID
     regionalPrices?: Record<string, number>; // New: Fixed regional prices (e.g. { "INR": 499, "TRY": 199 })
+    includedCourseIds?: string[];
+    includedProductIds?: string[];
+    autoIncludeAllCourses?: boolean;
     cycles?: {
         id: string;
         name: string;
         price: number;
         durationValue: number;
         durationUnit: 'days' | 'months' | 'years';
+        isOneTime?: boolean;
         paddleId?: string; // Cycle-specific Paddle ID (Price ID)
         razorpayId?: string; // Auto-Pay Plan ID for Razorpay
         paypalId?: string; // Auto-Pay Plan ID for PayPal

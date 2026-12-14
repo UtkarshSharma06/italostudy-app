@@ -60,6 +60,7 @@ const Bookmarks = lazy(() => import("./pages/Bookmarks"));
 const NotesAndPdfs = lazy(() => import("./pages/NotesAndPdfs"));
 const Community = lazy(() => import("./pages/Community"));
 const Courses = lazy(() => import("./pages/Courses"));
+const BookStore = lazy(() => import("./pages/BookStore"));
 
 // Lazy Load Pages
 const Auth = lazy(() => import("./pages/Auth"));
@@ -342,6 +343,7 @@ const WebRouter = ({ user, authLoading }: { user: any, authLoading: boolean }) =
       <Route path="/bookmarks" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Bookmarks /></ProtectedRoute>} />
       <Route path="/notes" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><NotesAndPdfs /></ProtectedRoute>} />
       <Route path="/courses" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Courses /></ProtectedRoute>} />
+      <Route path="/bookstore" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><BookStore /></ProtectedRoute>} />
       <Route path="/Doubtster" element={<Navigate to="/dashboard" replace />} />
       <Route path="/doubtster" element={<Navigate to="/dashboard" replace />} />
     </Route>
@@ -522,7 +524,12 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
         <Route path="/solutions/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><PublicSolutions /></ProtectedRoute>} />
         <Route path="/start-test" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStartTest /></ProtectedRoute>} />
 
-        {/* Courses Cluster — wrapped in MobileLayout for native header + dock */}
+        {/* Courses & Mini Book Store — wrapped in MobileLayout for native header + dock */}
+        <Route path="/bookstore" element={
+          <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
+            <MobileLayout><BookStore isMobileLayout={true} /></MobileLayout>
+          </ProtectedRoute>
+        } />
         <Route path="/courses" element={
           <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
             <MobileLayout><Courses isMobileLayout={true} /></MobileLayout>

@@ -4,10 +4,11 @@ import Layout from '@/components/Layout';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { useExam } from '@/context/ExamContext';
-import { useCourseAccess } from '@/hooks/useCourseAccess';
+import { useCourseAccess, getPlanCourseEntitlement } from '@/hooks/useCourseAccess';
 import { usePricing } from '@/context/PricingContext';
 import { useCurrency } from '@/hooks/useCurrency';
 import CoursePaymentModal from '@/components/courses/CoursePaymentModal';
+import GlobalPlusUpsell from '@/components/pricing/GlobalPlusUpsell';
 import CrossSellBanner from '@/components/CrossSellBanner';
 import SecureYouTubePlayer from '@/components/courses/SecureYouTubePlayer';
 import {
@@ -58,7 +59,7 @@ function extractYouTubeId(url: string) {
 export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: boolean }) {
     const { courseId } = useParams<{ courseId: string }>();
     const navigate = useNavigate();
-    const { user } = useAuth() as any;
+    const { user, profile } = useAuth() as any;
     const { allExams } = useExam();
     const { hasAccess, enrollment, isLoading: accessLoading } = useCourseAccess(courseId);
 
@@ -81,6 +82,10 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
     const BUNDLE_PLAN = config?.plans.find(p => p.id === 'global') || 
                         config?.plans.find(p => p.id === 'elite') || 
                         config?.plans.find(p => p.id === 'pro');
+    const hasActiveBundleOrCoursePlan =
+        getPlanCourseEntitlement(profile, config, courseId).covered ||
+        profile?.selected_plan === 'global_plus' ||
+        profile?.selected_plan === 'global';
 
     useEffect(() => { if (courseId) fetchCourseData(); }, [courseId]);
 
@@ -352,7 +357,7 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
                                 >
                                     <Play className="w-4 h-4 fill-white" /> Continue Learning
                                 </button>
-                                {BUNDLE_PLAN && (
+                                {BUNDLE_PLAN && !hasActiveBundleOrCoursePlan && (
                                     <button
                                         onClick={openPricingModal}
                                         className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-[#5a4bda] text-xs font-bold transition-all border border-slate-200 dark:border-slate-700"
@@ -409,6 +414,13 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
                                     {enrolling ? <Loader2 className="w-4 h-4 animate-spin" /> : (course.is_free ? 'ENROLL FREE' : 'BUY NOW')}
                                 </button>
                             </div>
+                        )}
+                        {!hasAccess && !course.is_free && (
+                            <GlobalPlusUpsell
+                                variant="inline"
+                                className="mt-3"
+                                subtitle="Includes this batch, upcoming courses, Store books & 1 year Pro."
+                            />
                         )}
                     </div>
 
@@ -702,7 +714,7 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
                                                         <Play className="w-4 h-4 fill-white" /> Continue Learning
                                                     </button>
                                                     
-                                                    {BUNDLE_PLAN && (
+                                                    {BUNDLE_PLAN && !hasActiveBundleOrCoursePlan && (
                                                         <button
                                                             onClick={openPricingModal}
                                                             className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all"
@@ -759,6 +771,13 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
                                                         {enrolling ? <Loader2 className="w-5 h-5 animate-spin" /> : (course.is_free ? 'ENROLL FREE' : 'BUY NOW')}
                                                     </button>
                                                 </div>
+                                            )}
+                                            {!hasAccess && !course.is_free && (
+                                                <GlobalPlusUpsell
+                                                    variant="inline"
+                                                    className="mt-4"
+                                                    subtitle="Includes this batch, upcoming courses, Store books & 1 year Pro."
+                                                />
                                             )}
                                         </div>
                                     </div>

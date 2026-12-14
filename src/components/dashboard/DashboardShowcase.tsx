@@ -7,6 +7,9 @@ import useEmblaCarousel from 'embla-carousel-react';
 import { getOptimizedImageUrl } from '@/lib/image-optimizer';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import SecureYouTubePlayer from '@/components/courses/SecureYouTubePlayer';
+import { useAuth } from '@/lib/auth';
+import { usePricing } from '@/context/PricingContext';
+import { getPlanCourseEntitlement } from '@/hooks/useCourseAccess';
 
 interface ShowcaseVideo {
     id: string;
@@ -19,6 +22,8 @@ interface ShowcaseVideo {
 }
 
 export const DashboardShowcase = memo(({ examName, userId }: { examName?: string, userId?: string }) => {
+    const { profile } = useAuth() as any;
+    const { config } = usePricing();
     const [videos, setVideos] = useState<ShowcaseVideo[]>([]);
     const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
     const [isLoading, setIsLoading] = useState(true);
@@ -143,8 +148,9 @@ export const DashboardShowcase = memo(({ examName, userId }: { examName?: string
             <div className="overflow-hidden" ref={emblaRef}>
                 <div className="flex gap-4">
                     {videos.map((video) => {
-                        // A video is accessible if enrolled OR if it is marked as a free preview
-                        const isEnrolled = video.course_id ? (enrolledCourseIds.has(video.course_id) || video.is_preview) : true;
+                        // A video is accessible if enrolled, covered by active plan, or marked as free preview
+                        const isPlanCovered = video.course_id ? getPlanCourseEntitlement(profile, config, video.course_id).covered : false;
+                        const isEnrolled = video.course_id ? (enrolledCourseIds.has(video.course_id) || isPlanCovered || video.is_preview) : true;
                         
                         return (
                             <div key={video.id} className="flex-[0_0_80%] sm:flex-[0_0_46%] lg:flex-[0_0_31%] 2xl:flex-[0_0_24%] min-w-0">

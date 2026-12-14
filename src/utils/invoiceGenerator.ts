@@ -1,317 +1,84 @@
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
+import { supabase } from '@/integrations/supabase/client';
 
-// ── Types ─────────────────────────────────────────────────────────────────────
 export type InvoiceType = 'subscription' | 'course' | 'bundle';
 
-// ── Entry point ───────────────────────────────────────────────────────────────
-/**
- * Generates a professional PDF invoice.
- * - type='subscription'  → uses `transaction`  (from transactions table)
- * - type='course'        → uses `courseTxn`     (from course_transactions table)
- * - type='bundle'        → uses both            (two line items, combined total)
- */
-export const generateInvoice = (
-    transaction: any,
-    profile: any,
-    type: InvoiceType = 'subscription',
-    courseTxn?: any,
-) => {
-    const doc: any = new jsPDF();
-    const pageWidth = doc.internal.pageSize.width;
-    const pageHeight = doc.internal.pageSize.height;
+function escapeHtml(val: unknown): string {
+    return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
-    const colors = {
-        background: '#1a1a1a',
-        card: '#ffffff',
-        textLight: '#ffffff',
-        textDark: '#1a1a1a',
-        greyBox: '#e0e0e0',
-        muted: '#888888',
-    };
-
-    // ── 1. BACKGROUND ─────────────────────────────────────────────────────────
-    doc.setFillColor(colors.background);
-    doc.rect(0, 0, pageWidth, pageHeight, 'F');
-
-    const margins = { left: 20, right: 20, top: 20 };
-
-    // ── 2. HEADER ─────────────────────────────────────────────────────────────
-    doc.setTextColor(colors.textLight);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(40);
-    doc.text('INVOICE', margins.left, 30);
-
-    // Invoice type badge
-    const typeLabel = type === 'bundle' ? 'BUNDLE' : type === 'course' ? 'COURSE' : 'SUBSCRIPTION';
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(180, 180, 180);
-    doc.text(typeLabel, margins.left, 36);
-
-    // Invoice ID
-    const invoiceId = (type === 'course' || type === 'bundle')
-        ? (courseTxn?.id || transaction?.id || 'N/A')
-        : (transaction?.id || 'N/A');
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    doc.setTextColor(colors.muted);
-    doc.text(`Invoice ID: ${String(invoiceId).substring(0, 8).toUpperCase()}`, margins.left, 42);
-    doc.text(`Date: ${format(new Date(), 'dd MMM yyyy')}`, margins.left, 48);
-
-    // Divider
-    doc.setDrawColor(255, 255, 255);
-    doc.setLineWidth(0.5);
-    doc.line(margins.left, 54, margins.left + 15, 54);
-
-    // Brand logo
-    try {
-        doc.addImage('/logo-dark-full.webp', 'WEBP', pageWidth - margins.right - 40, 15, 40, 15);
-    } catch (e) {
-        doc.setTextColor(colors.textLight);
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(14);
-        doc.text('ItaloStudy', pageWidth - margins.right, 30, { align: 'right' });
-    }
-
-    // ── 3. BILLING INFO ───────────────────────────────────────────────────────
-    const infoY = 70;
-
-    doc.setFontSize(9);
-    doc.setTextColor(colors.muted);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Invoice To:', margins.left, infoY);
-
-    doc.setFontSize(11);
-    doc.setTextColor(colors.textLight);
-    doc.setFont('helvetica', 'bold');
-    doc.text(profile?.full_name || profile?.display_name || 'Valued Student', margins.left, infoY + 7);
-
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.text(profile?.email || '', margins.left, infoY + 13);
-
-    // Payment method (right side)
-    const payMethod = transaction?.payment_method || courseTxn?.payment_method || 'ONLINE-PAY';
-    doc.setFontSize(9);
-    doc.setTextColor(colors.muted);
-    doc.text('Payment Method:', pageWidth - margins.right, infoY, { align: 'right' });
-    doc.setFontSize(10);
-    doc.setTextColor(colors.textLight);
-    doc.setFont('helvetica', 'bold');
-    doc.text(payMethod.toUpperCase(), pageWidth - margins.right, infoY + 6, { align: 'right' });
-
-    // ── Compute line items ────────────────────────────────────────────────────
-    const items: Array<[string, string, string, string, string]> = [];
-
-    if (type === 'subscription' && transaction) {
-        const planName = getPlanName(transaction.plan_id || transaction.tier || 'explorer');
-        const amt = `${transaction.currency} ${Number(transaction.amount).toFixed(2)}`;
-        items.push(['1', planName, '1', amt, amt]);
-    } else if (type === 'course' && courseTxn) {
-        const title = courseTxn.metadata?.course_title || courseTxn.course_title || 'Course Access';
-        const expiryLabel = courseTxn.metadata?.expiry_days
-            ? formatExpiry(courseTxn.metadata.expiry_days)
-            : '';
-        const itemName = expiryLabel ? `${title}\n(${expiryLabel} access · One-time)` : title;
-        const amt = `EUR ${Number(courseTxn.amount_eur).toFixed(2)}`;
-        items.push(['1', itemName, '1', amt, amt]);
-    } else if (type === 'bundle') {
-        // Course line
-        if (courseTxn) {
-            const title = courseTxn.metadata?.course_title || courseTxn.course_title || 'Course Access';
-            const amt = `EUR ${Number(courseTxn.amount_eur).toFixed(2)}`;
-            items.push(['1', `${title}\n(Course · One-time)`, '1', amt, amt]);
-        }
-        // Subscription line
-        if (transaction) {
-            const planName = getPlanName(transaction.plan_id || 'pro');
-            const amt = `${transaction.currency} ${Number(transaction.amount).toFixed(2)}`;
-            items.push([String(items.length + 1), `${planName}\n(Subscription · Monthly)`, '1', amt, amt]);
-        }
-    }
-
-    // Compute total in display currency
-    let totalDisplay = '';
-    if (type === 'bundle' && courseTxn && transaction) {
-        const courseAmt = Number(courseTxn.amount_eur);
-        const subAmt = Number(transaction.amount);
-        // Both in EUR for bundles
-        totalDisplay = `EUR ${(courseAmt + subAmt).toFixed(2)}`;
-    } else if (type === 'course' && courseTxn) {
-        totalDisplay = `EUR ${Number(courseTxn.amount_eur).toFixed(2)}`;
-    } else if (transaction) {
-        totalDisplay = `${transaction.currency} ${Number(transaction.amount).toFixed(2)}`;
-    }
-
-    // Big total (top right)
-    doc.setFontSize(22);
-    doc.setTextColor(colors.textLight);
-    doc.setFont('helvetica', 'bold');
-    doc.text(totalDisplay, pageWidth - margins.right, infoY + 18, { align: 'right' });
-    doc.setFontSize(8);
-    doc.setTextColor(colors.muted);
-    doc.text('Total Charged', pageWidth - margins.right, infoY + 24, { align: 'right' });
-
-    // ── 4. DATA TABLE ─────────────────────────────────────────────────────────
-    const cardStartY = 105;
-    const rowHeight = 18;
-    const headerHeight = 15;
-    const padding = 20;
-    const calculatedHeight = headerHeight + (items.length * rowHeight) + padding;
-    const cardHeight = Math.max(calculatedHeight, 55);
-
-    doc.setFillColor(colors.card);
-    doc.roundedRect(margins.left, cardStartY, pageWidth - (margins.left * 2), cardHeight, 3, 3, 'F');
-
-    autoTable(doc, {
-        startY: cardStartY + 8,
-        head: [['No', 'Item Name', 'Qty', 'Unit Price', 'Total']],
-        body: items,
-        theme: 'plain',
-        headStyles: {
-            textColor: [0, 0, 0],
-            fontStyle: 'bold',
-            fontSize: 9,
-            fillColor: [255, 255, 255],
-            cellPadding: 2,
-            valign: 'middle',
-        },
-        bodyStyles: {
-            textColor: [0, 0, 0],
-            fontSize: 9,
-            fillColor: [255, 255, 255],
-            cellPadding: 4,
-            valign: 'middle',
-        },
-        columnStyles: {
-            0: { cellWidth: 12, halign: 'left' },
-            1: { cellWidth: 'auto', halign: 'left' },
-            2: { cellWidth: 18, halign: 'center' },
-            3: { cellWidth: 35, halign: 'right' },
-            4: { cellWidth: 35, halign: 'right', fontStyle: 'bold' },
-        },
-        didDrawPage: () => {
-            const startX = margins.left + 5;
-            const endX = pageWidth - margins.right - 5;
-            doc.setDrawColor(220, 220, 220);
-            doc.setLineWidth(0.1);
-            doc.line(startX, cardStartY + 16, endX, cardStartY + 16);
-        },
-        margin: { left: margins.left + 5, right: margins.right + 5 },
-    });
-
-    // ── 5. TOTALS BOX ─────────────────────────────────────────────────────────
-    const greyBoxWidth = 90;
-    const greyBoxHeight = type === 'bundle' ? 55 : 45;
-    const greyBoxX = pageWidth - margins.right - greyBoxWidth;
-    const greyBoxY = cardStartY + cardHeight;
-
-    doc.setFillColor(colors.greyBox);
-    doc.roundedRect(greyBoxX, greyBoxY, greyBoxWidth, greyBoxHeight, 2, 2, 'F');
-
-    const totalsTextX = pageWidth - margins.right - 8;
-    const totalsLabelX = greyBoxX + 8;
-    doc.setFontSize(9);
-    doc.setTextColor(colors.textDark);
-
-    if (type === 'bundle' && courseTxn && transaction) {
-        // Course subtotal
-        doc.setFont('helvetica', 'normal');
-        const line0Y = greyBoxY + 11;
-        doc.text('Course (one-time)', totalsLabelX, line0Y);
-        doc.text(`EUR ${Number(courseTxn.amount_eur).toFixed(2)}`, totalsTextX, line0Y, { align: 'right' });
-
-        // Subscription subtotal
-        const line1Y = greyBoxY + 21;
-        doc.text('Subscription (monthly)', totalsLabelX, line1Y);
-        doc.text(`${transaction.currency} ${Number(transaction.amount).toFixed(2)}`, totalsTextX, line1Y, { align: 'right' });
-
-        // Tax
-        const line2Y = greyBoxY + 31;
-        doc.text('Tax (0%)', totalsLabelX, line2Y);
-        doc.text('EUR 0.00', totalsTextX, line2Y, { align: 'right' });
-
-        // Total
-        const line3Y = greyBoxY + 45;
-        doc.setFont('helvetica', 'bold');
-        doc.text('Total Today', totalsLabelX, line3Y);
-        doc.text(totalDisplay, totalsTextX, line3Y, { align: 'right' });
-    } else {
-        const subAmt = type === 'course' ? `EUR ${Number(courseTxn?.amount_eur).toFixed(2)}` : `${transaction?.currency} ${Number(transaction?.amount).toFixed(2)}`;
-        doc.setFont('helvetica', 'normal');
-        const line1Y = greyBoxY + 12;
-        doc.text('Sub Total', totalsLabelX, line1Y);
-        doc.text(subAmt, totalsTextX, line1Y, { align: 'right' });
-
-        const line2Y = greyBoxY + 22;
-        doc.text('Tax (0%)', totalsLabelX, line2Y);
-        doc.text(type === 'course' ? 'EUR 0.00' : `${transaction?.currency} 0.00`, totalsTextX, line2Y, { align: 'right' });
-
-        const line3Y = greyBoxY + 34;
-        doc.setFont('helvetica', 'bold');
-        doc.text('Total', totalsLabelX, line3Y);
-        doc.text(subAmt, totalsTextX, line3Y, { align: 'right' });
-    }
-
-    // ── 6. FOOTER ─────────────────────────────────────────────────────────────
-    const footerY = greyBoxY + greyBoxHeight + 12;
-
-    doc.setTextColor(colors.textLight);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.text('Terms and Conditions', margins.left, footerY);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(180, 180, 180);
-    const terms = [
-        'All payments are final and processed securely.',
-        'Check our website for full refund policy.',
-    ];
-    if (type === 'bundle') {
-        terms.push('Bundle: Course charged once. Subscription renews monthly until cancelled.');
-    }
-    doc.text(terms, margins.left, footerY + 6);
-
-    const contactY = footerY + (type === 'bundle' ? 28 : 24);
-    doc.setDrawColor(255, 255, 255);
-    doc.setLineWidth(0.5);
-    doc.line(margins.left, contactY - 6, margins.left + 15, contactY - 6);
-
-    doc.setTextColor(colors.textLight);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.text('Contact Us:', margins.left, contactY);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(200, 200, 200);
-    doc.text('mail:- info@italostudy.com', margins.left, contactY + 6);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(colors.textLight);
-    doc.text('ItaloStudy Team', pageWidth - margins.right, contactY + 6, { align: 'right' });
-
-    // ── Save ──────────────────────────────────────────────────────────────────
-    const prefix = type === 'bundle' ? 'Bundle' : type === 'course' ? 'Course' : 'Subscription';
-    const refId = String(invoiceId).substring(0, 8);
-    doc.save(`ItaloStudy_${prefix}_Invoice_${refId}.pdf`);
+const CURRENCY_SYMBOLS: Record<string, string> = {
+    EUR: '€',
+    INR: '₹',
+    USD: '$',
+    GBP: '£',
+    TRY: '₺',
+    BDT: '৳',
+    PKR: 'PKR ',
+    AED: 'AED ',
+    SAR: 'SAR ',
+    CAD: 'CA$',
+    AUD: 'A$',
 };
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-const getPlanName = (tier: string) => {
+function formatInvoiceMoney(amount: number | string | null | undefined, currency?: string | null): string {
+    const code = (currency || 'EUR').toUpperCase();
+    const num = Number(amount || 0);
+    const symbol = CURRENCY_SYMBOLS[code] ?? `${code} `;
+    const formatted = num.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+    return `${symbol}${formatted}`;
+}
+
+const DEFAULT_PLAN_FEATURES: Record<string, string[]> = {
+    global_plus: [
+        'Unlimited Practice Questions across All Exams',
+        'All Full-Length Official Mock Exams & Analytics',
+        '24/7 CEnT-S Seat Tracker (Telegram + Web)',
+        'AI Doubt Solver & Detailed Explanations',
+        '1-to-1 Admission Concierge & Personalized Study Planner',
+    ],
+    global: [
+        'Unlimited Practice Questions across All Exams',
+        'All Full-Length Official Mock Exams & Analytics',
+        '24/7 CEnT-S Seat Tracker (Telegram + Web)',
+        'AI Doubt Solver & Detailed Explanations',
+        '1-to-1 Admission Concierge & Personalized Study Planner',
+    ],
+    elite: [
+        'Unlimited Practice Questions across All Exams',
+        'All Full-Length Official Mock Exams & Analytics',
+        '24/7 CEnT-S Seat Tracker (Telegram + Web)',
+        'AI Doubt Solver & Detailed Explanations',
+        'Admission Concierge & Study Planner',
+    ],
+    pro: [
+        'Unlimited Practice Questions',
+        'Timed Mock Tests & Performance Analytics',
+        'Step-by-Step Solution Breakdowns',
+    ],
+    explorer: ['Daily Practice Sample Questions', 'Starter Mock Exam Access'],
+};
+
+const getFallbackPlanName = (tier: string) => {
     const key = (tier || '').toLowerCase();
     const tiers: Record<string, string> = {
-        'explorer': 'Explorer Plan',
-        'pro': 'Exam Prep Plan',
-        'elite': 'Global Admission Plan',
-        'initiate': 'Explorer Plan',
-        'global': 'Global Admission Plan',
+        explorer: 'Explorer Plan',
+        free: 'Explorer Plan',
+        initiate: 'Explorer Plan',
+        pro: 'Exam Prep Plan',
+        elite: 'Global Admission Plan',
+        global: 'Global Admission Plan',
+        global_plus: 'Global Plus Pass',
     };
-    if (key === 'education plan') return 'Education Plan';
-    return tiers[key] || 'Education Plan';
+    return tiers[key] || 'ItaloStudy Plan';
 };
 
 const formatExpiry = (days: number) => {
@@ -320,4 +87,496 @@ const formatExpiry = (days: number) => {
     return `${days} days access`;
 };
 
-const config = { mode: 'beta' };
+async function resolvePlanEntitlements(planId: string) {
+    const fallbackKey = (planId || 'explorer').toLowerCase();
+    const result: {
+        planName: string;
+        features: string[];
+        autoIncludeAllCourses: boolean;
+        courses: Array<{ id: string; title: string }>;
+        books: Array<{ id: string; title: string }>;
+    } = {
+        planName: getFallbackPlanName(planId),
+        features: DEFAULT_PLAN_FEATURES[fallbackKey] || [],
+        autoIncludeAllCourses: fallbackKey === 'global_plus',
+        courses: [],
+        books: [],
+    };
+
+    try {
+        const { data: pricingSetting } = await (supabase.from('system_settings') as any)
+            .select('value')
+            .eq('key', 'pricing_plans')
+            .maybeSingle();
+
+        const plans: any[] = Array.isArray(pricingSetting?.value?.plans) ? pricingSetting.value.plans : [];
+        const matched = plans.find((p: any) => p.id === planId);
+
+        if (matched) {
+            result.planName = matched.name || result.planName;
+            if (Array.isArray(matched.features) && matched.features.length > 0) {
+                result.features = matched.features;
+            }
+            result.autoIncludeAllCourses =
+                Boolean(matched.autoIncludeAllCourses) ||
+                (matched.id === 'global_plus' && matched.autoIncludeAllCourses !== false);
+        }
+
+        const courseIds: string[] = Array.isArray(matched?.includedCourseIds) ? matched.includedCourseIds : [];
+        const productIds: string[] = Array.isArray(matched?.includedProductIds) ? matched.includedProductIds : [];
+
+        const [coursesRes, productsRes] = await Promise.all([
+            result.autoIncludeAllCourses
+                ? (supabase.from('courses') as any).select('id, title').eq('is_active', true).order('created_at', { ascending: false })
+                : courseIds.length > 0
+                    ? (supabase.from('courses') as any).select('id, title').in('id', courseIds)
+                    : Promise.resolve({ data: [] }),
+            productIds.length > 0
+                ? (supabase.from('store_products') as any).select('id, title, is_bundle, bundle_items').in('id', productIds)
+                : Promise.resolve({ data: [] }),
+        ]);
+
+        result.courses = (coursesRes?.data || []).map((c: any) => ({ id: c.id, title: c.title }));
+
+        const directProds: any[] = productsRes?.data || [];
+        const childIds: string[] = [];
+        directProds.forEach((p: any) => {
+            if (p.is_bundle && Array.isArray(p.bundle_items)) {
+                p.bundle_items.forEach((cid: string) => childIds.push(cid));
+            }
+        });
+
+        let childProds: any[] = [];
+        if (childIds.length > 0) {
+            const { data: cRows } = await (supabase.from('store_products') as any)
+                .select('id, title')
+                .in('id', childIds);
+            childProds = cRows || [];
+        }
+
+        const bookSeen = new Set<string>();
+        const childMap = new Map<string, any>(childProds.map((c: any) => [c.id, c]));
+        directProds.forEach((p: any) => {
+            if (p.is_bundle && Array.isArray(p.bundle_items)) {
+                p.bundle_items.forEach((cid: string) => {
+                    const child = childMap.get(cid);
+                    if (child && !bookSeen.has(child.id)) {
+                        bookSeen.add(child.id);
+                        result.books.push({ id: child.id, title: child.title });
+                    }
+                });
+            } else if (!bookSeen.has(p.id)) {
+                bookSeen.add(p.id);
+                result.books.push({ id: p.id, title: p.title });
+            }
+        });
+    } catch (err) {
+        console.warn('Could not load plan entitlements for invoice:', err);
+    }
+
+    return result;
+}
+
+function renderIncludedGroupRows(headerLabel: string, titles: string[], subtitle: string, baseCurrency: string): string {
+    if (titles.length === 0) return '';
+    let html = `
+        <tr>
+            <td colspan="4" style="padding:12px 12px 6px 12px;background:#fffbeb;border-bottom:1px solid #fef3c7;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:#b45309">
+                ${escapeHtml(headerLabel)} (${titles.length})
+            </td>
+        </tr>
+    `;
+    titles.forEach((t) => {
+        html += `
+            <tr>
+                <td style="padding:10px 0 10px 16px;border-bottom:1px solid #f1f5f9">
+                    <div style="font-weight:600;color:#1e293b;font-size:13px">• ${escapeHtml(t)}</div>
+                    <div style="font-size:10px;color:#059669;margin-top:2px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em">
+                        ${escapeHtml(subtitle)}
+                    </div>
+                </td>
+                <td style="padding:10px 8px;border-bottom:1px solid #f1f5f9;text-align:center;font-weight:600;color:#64748b">1</td>
+                <td style="padding:10px 8px;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:600;color:#64748b">${formatInvoiceMoney(0, baseCurrency)}</td>
+                <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:800;color:#059669">INCLUDED</td>
+            </tr>
+        `;
+    });
+    return html;
+}
+
+/**
+ * Generates an HTML invoice matching ItaloStudy Store's invoice layout,
+ * branded under ITALOSTUDY PRIVATE LIMITED, showing all Global / Global Plus included items.
+ */
+export const generateInvoice = async (
+    transaction: any,
+    profile: any,
+    type: InvoiceType = 'subscription',
+    courseTxn?: any,
+) => {
+    // Open window synchronously inside click gesture so browsers don't block the popup
+    const popup = typeof window !== 'undefined' ? window.open('', '_blank') : null;
+    if (popup) {
+        popup.document.write('<html><body style="font-family:sans-serif;padding:40px;color:#475569;">Preparing your invoice...</body></html>');
+    }
+
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://app.italostudy.com';
+    const rawId =
+        type === 'course' || type === 'bundle'
+            ? courseTxn?.id || transaction?.id || 'N/A'
+            : transaction?.id || 'N/A';
+    const shortId = String(rawId).split('-')[0].toUpperCase();
+    const createdAt =
+        transaction?.created_at || courseTxn?.created_at || new Date().toISOString();
+    const issuedDate = format(new Date(createdAt), 'MMMM dd, yyyy');
+
+    const baseCurrency = (
+        type === 'course'
+            ? courseTxn?.currency || 'EUR'
+            : transaction?.currency || 'EUR'
+    ).toUpperCase();
+
+    const customerName =
+        profile?.first_name || profile?.last_name
+            ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim()
+            : profile?.full_name || profile?.display_name || 'Valued Student';
+    const customerEmail = profile?.email || '';
+    const customerPhone = profile?.phone_number || '';
+    const payMethod = (
+        transaction?.payment_method ||
+        courseTxn?.payment_method ||
+        'Secure Gateway'
+    ).toUpperCase();
+
+    let itemRowsHtml = '';
+    let totalAmount = 0;
+    let discountAmount = 0;
+    let orderDetailsTitle = 'Digital Access Order';
+    let fulfillmentLabel = 'Instant Activation';
+    let validUntilHtml = '';
+
+    if (type === 'subscription' && transaction) {
+        const planId = transaction.plan_id || transaction.tier || 'explorer';
+        const isGlobalPlan = ['global', 'global_plus', 'elite'].includes(String(planId).toLowerCase());
+        const ent = await resolvePlanEntitlements(planId);
+        const amtNum = Number(transaction.amount || 0);
+        totalAmount = amtNum;
+        discountAmount = Number(transaction.discount_amount || 0);
+
+        const isPass = String(planId).toLowerCase() === 'global_plus';
+        orderDetailsTitle = `${ent.planName} Order`;
+        fulfillmentLabel = isPass ? 'Instant Pass Activation' : 'Instant Plan Activation';
+        if (profile?.subscription_expiry_date && !isNaN(Date.parse(profile.subscription_expiry_date))) {
+            validUntilHtml = `<p>Valid Until: ${escapeHtml(format(new Date(profile.subscription_expiry_date), 'MMMM dd, yyyy'))}</p>`;
+        }
+
+        itemRowsHtml += `
+            <tr>
+                <td style="padding:16px 0;border-bottom:1px solid #f1f5f9">
+                    <div style="font-weight:800;color:#0f172a;font-size:15px">${escapeHtml(ent.planName)}</div>
+                    <div style="font-size:11px;color:${isGlobalPlan ? '#b45309' : '#4f46e5'};margin-top:4px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em">
+                        ${isPass ? 'GLOBAL PLUS PASS · ALL-ACCESS DIGITAL SUBSCRIPTION' : 'SUBSCRIPTION ACCESS · ITALOSTUDY PLATFORM'}
+                    </div>
+                </td>
+                <td style="padding:16px 8px;border-bottom:1px solid #f1f5f9;text-align:center;font-weight:600;color:#64748b">1</td>
+                <td style="padding:16px 8px;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:600;color:#64748b">${formatInvoiceMoney(amtNum, baseCurrency)}</td>
+                <td style="padding:16px 0;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:800;color:#0f172a">${formatInvoiceMoney(amtNum, baseCurrency)}</td>
+            </tr>
+        `;
+
+        // Always list included plan features, video courses, and store books for Global / Global Plus (and any plan with configured entitlements)
+        if (isGlobalPlan || ent.features.length > 0) {
+            itemRowsHtml += renderIncludedGroupRows(
+                `Included in ${ent.planName} — Platform Access & Features`,
+                ent.features,
+                `Included with ${ent.planName}`,
+                baseCurrency
+            );
+        }
+        if (ent.courses.length > 0 || ent.autoIncludeAllCourses) {
+            const courseTitles = [...ent.courses.map((c) => c.title)];
+            if (ent.autoIncludeAllCourses) {
+                courseTitles.push('All Upcoming Video Courses Added Automatically During Active Period');
+            }
+            itemRowsHtml += renderIncludedGroupRows(
+                `Included in ${ent.planName} — Video Courses`,
+                courseTitles,
+                `Included with ${ent.planName} · Course Access`,
+                baseCurrency
+            );
+        }
+        if (ent.books.length > 0) {
+            itemRowsHtml += renderIncludedGroupRows(
+                `Included in ${ent.planName} — Store Books & Mock Packs`,
+                ent.books.map((b) => b.title),
+                `Included with ${ent.planName} · Digital Store Access`,
+                baseCurrency
+            );
+        }
+    } else if (type === 'course' && courseTxn) {
+        const title = courseTxn.metadata?.course_title || courseTxn.course_title || 'Course Access';
+        const expiryLabel = courseTxn.metadata?.expiry_days ? formatExpiry(courseTxn.metadata.expiry_days) : 'Digital Course Access';
+        const amtNum = Number(courseTxn.amount_eur || 0);
+        totalAmount = amtNum;
+        orderDetailsTitle = 'Course Enrollment Order';
+
+        itemRowsHtml += `
+            <tr>
+                <td style="padding:16px 0;border-bottom:1px solid #f1f5f9">
+                    <div style="font-weight:700;color:#0f172a;font-size:14px">${escapeHtml(title)}</div>
+                    <div style="font-size:11px;color:#94a3b8;margin-top:2px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em">
+                        ${escapeHtml(expiryLabel)} · One-Time Purchase
+                    </div>
+                </td>
+                <td style="padding:16px 8px;border-bottom:1px solid #f1f5f9;text-align:center;font-weight:600;color:#64748b">1</td>
+                <td style="padding:16px 8px;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:600;color:#64748b">${formatInvoiceMoney(amtNum, 'EUR')}</td>
+                <td style="padding:16px 0;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:800;color:#0f172a">${formatInvoiceMoney(amtNum, 'EUR')}</td>
+            </tr>
+        `;
+    } else if (type === 'bundle') {
+        orderDetailsTitle = 'Course + Plan Bundle Order';
+        const courseAmt = courseTxn ? Number(courseTxn.amount_eur || 0) : 0;
+        const subAmt = transaction ? Number(transaction.amount || 0) : 0;
+        totalAmount = courseAmt + subAmt;
+
+        if (courseTxn) {
+            const title = courseTxn.metadata?.course_title || courseTxn.course_title || 'Course Access';
+            itemRowsHtml += `
+                <tr>
+                    <td style="padding:16px 0;border-bottom:1px solid #f1f5f9">
+                        <div style="font-weight:700;color:#0f172a;font-size:14px">${escapeHtml(title)}</div>
+                        <div style="font-size:11px;color:#94a3b8;margin-top:2px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em">Course · One-Time</div>
+                    </td>
+                    <td style="padding:16px 8px;border-bottom:1px solid #f1f5f9;text-align:center;font-weight:600;color:#64748b">1</td>
+                    <td style="padding:16px 8px;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:600;color:#64748b">${formatInvoiceMoney(courseAmt, 'EUR')}</td>
+                    <td style="padding:16px 0;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:800;color:#0f172a">${formatInvoiceMoney(courseAmt, 'EUR')}</td>
+                </tr>
+            `;
+        }
+        if (transaction) {
+            const ent = await resolvePlanEntitlements(transaction.plan_id || 'pro');
+            itemRowsHtml += `
+                <tr>
+                    <td style="padding:16px 0;border-bottom:1px solid #f1f5f9">
+                        <div style="font-weight:700;color:#0f172a;font-size:14px">${escapeHtml(ent.planName)}</div>
+                        <div style="font-size:11px;color:#94a3b8;margin-top:2px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em">Plan Access</div>
+                    </td>
+                    <td style="padding:16px 8px;border-bottom:1px solid #f1f5f9;text-align:center;font-weight:600;color:#64748b">1</td>
+                    <td style="padding:16px 8px;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:600;color:#64748b">${formatInvoiceMoney(subAmt, baseCurrency)}</td>
+                    <td style="padding:16px 0;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:800;color:#0f172a">${formatInvoiceMoney(subAmt, baseCurrency)}</td>
+                </tr>
+            `;
+            if (ent.features.length > 0) {
+                itemRowsHtml += renderIncludedGroupRows(
+                    `Included in ${ent.planName}`,
+                    ent.features,
+                    `Included with ${ent.planName}`,
+                    baseCurrency
+                );
+            }
+        }
+    }
+
+    const subtotalVal = totalAmount + discountAmount;
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Invoice #${escapeHtml(shortId)} - ITALOSTUDY PRIVATE LIMITED</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Inter:wght@400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            margin: 0;
+            padding: 0;
+            color: #0f172a;
+            line-height: 1.5;
+            background: #f8fafc;
+        }
+        .print-toolbar {
+            max-width: 800px;
+            margin: 20px auto 0;
+            display: flex;
+            justify-content: flex-end;
+        }
+        .print-btn {
+            background: #0f172a;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 10px 18px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+        .invoice-wrapper {
+            max-width: 800px;
+            margin: 20px auto 40px;
+            background: #fff;
+            padding: 56px;
+            border-radius: 24px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.04);
+            border: 1px solid #f1f5f9;
+            position: relative;
+        }
+        .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 44px; gap: 24px; }
+        .brand { display: flex; flex-direction: column; gap: 8px; }
+        .brand-top { display: flex; align-items: center; gap: 12px; }
+        .brand-logo { height: 42px; width: auto; object-fit: contain; }
+        .brand-divider { width: 2px; height: 24px; background: #e2e8f0; }
+        .brand-text { font-family: 'Outfit', sans-serif; font-weight: 800; text-transform: uppercase; letter-spacing: 0.22em; font-size: 13px; color: #0f172a; }
+        .company-legal { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #0f172a; text-transform: uppercase; }
+        .company-sub { font-size: 11px; color: #64748b; font-weight: 500; }
+        .invoice-meta { text-align: right; }
+        .invoice-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 32px; margin: 0; line-height: 1; color: #0f172a; }
+        .invoice-id { font-family: monospace; color: #475569; font-size: 13px; margin: 10px 0 6px; font-weight: 700; background: #f1f5f9; padding: 4px 12px; border-radius: 8px; display: inline-block; }
+
+        .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-bottom: 42px; padding-top: 28px; border-top: 1px solid #f1f5f9; }
+        .meta-box h4 { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.18em; color: #94a3b8; margin: 0 0 10px 0; }
+        .meta-box p { margin: 2px 0; font-size: 13px; font-weight: 600; color: #334155; }
+        .meta-box strong { color: #0f172a; font-weight: 700; }
+
+        table { width: 100%; border-collapse: collapse; margin-bottom: 34px; }
+        th { text-align: left; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.15em; color: #94a3b8; padding-bottom: 12px; border-bottom: 2px solid #0f172a; }
+
+        .total-section { margin-left: auto; width: 340px; background: #f8fafc; padding: 24px; border-radius: 20px; border: 1px solid #f1f5f9; }
+        .total-row { display: flex; justify-content: space-between; padding: 7px 0; font-size: 13px; font-weight: 600; color: #64748b; }
+        .total-row.grand { padding-top: 14px; border-top: 2px solid #e2e8f0; margin-top: 10px; align-items: center; }
+        .total-row.grand > span:last-child { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 26px; color: #0f172a; }
+        .total-row.discount { color: #10b981; }
+
+        .support-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 18px; margin: 28px 0 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .support-box-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em; color: #64748b; }
+        .support-box-value { font-size: 13px; font-weight: 700; color: #0f172a; }
+
+        .footer { margin-top: 40px; text-align: center; border-top: 1px solid #f1f5f9; padding-top: 24px; }
+        .footer p { font-size: 11px; color: #64748b; font-weight: 500; margin: 4px 0; }
+        .footer .legal-line { font-weight: 800; color: #0f172a; letter-spacing: 0.04em; text-transform: uppercase; margin-top: 8px; }
+
+        @media print {
+            body { background: #fff; }
+            .print-toolbar { display: none !important; }
+            .invoice-wrapper { margin: 0; box-shadow: none; border: none; padding: 12px; }
+            .total-section { background: #fff !important; border: 1px solid #e2e8f0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="print-toolbar">
+        <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+    </div>
+    <div class="invoice-wrapper">
+        <div class="header">
+            <div class="brand">
+                <div class="brand-top">
+                    <img src="${escapeHtml(origin)}/logo.webp" class="brand-logo" alt="ItaloStudy" onerror="this.style.display='none'">
+                    <div class="brand-divider"></div>
+                    <span class="brand-text">Learning App</span>
+                </div>
+                <div class="company-legal">ITALOSTUDY PRIVATE LIMITED</div>
+                <div class="company-sub">Official Exam Prep & Digital Learning Platform · info@italostudy.com</div>
+            </div>
+            <div class="invoice-meta">
+                <h1 class="invoice-title">INVOICE</h1>
+                <p class="invoice-id">#${escapeHtml(shortId)}</p>
+                <p style="font-size:13px; font-weight:700; color:#64748b; margin-top:4px;">
+                    Issued on ${escapeHtml(issuedDate)}
+                </p>
+            </div>
+        </div>
+
+        <div class="meta-grid">
+            <div class="meta-box">
+                <h4>Billed To</h4>
+                <p><strong>${escapeHtml(customerName)}</strong></p>
+                ${customerEmail ? `<p>${escapeHtml(customerEmail)}</p>` : ''}
+                ${customerPhone ? `<p>${escapeHtml(customerPhone)}</p>` : ''}
+            </div>
+            <div class="meta-box">
+                <h4>Order Details</h4>
+                <p><strong>${escapeHtml(orderDetailsTitle)}</strong></p>
+                <p>Fulfillment: ${escapeHtml(fulfillmentLabel)}</p>
+                <p>Payment: ${escapeHtml(payMethod)}</p>
+                ${validUntilHtml}
+            </div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Description</th>
+                    <th style="text-align:center">Qty</th>
+                    <th style="text-align:right">Unit Price</th>
+                    <th style="text-align:right">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${itemRowsHtml}
+            </tbody>
+        </table>
+
+        <div class="total-section">
+            <div class="total-row">
+                <span>Subtotal</span>
+                <span>${formatInvoiceMoney(subtotalVal, baseCurrency)}</span>
+            </div>
+            <div class="total-row">
+                <span>Tax (GST)</span>
+                <span>${formatInvoiceMoney(0, baseCurrency)}</span>
+            </div>
+            ${discountAmount > 0 ? `
+            <div class="total-row discount">
+                <span>Discount</span>
+                <span>- ${formatInvoiceMoney(discountAmount, baseCurrency)}</span>
+            </div>
+            ` : ''}
+            <div class="total-row grand">
+                <div style="display:flex; flex-direction:column">
+                    <span style="font-weight:800; color:#0f172a; text-transform:uppercase; letter-spacing:0.1em; font-size:11px">Total Amount</span>
+                    <span style="font-size:9px; font-weight:700; color:#94a3b8; margin-top:2px; text-transform:uppercase; letter-spacing:0.05em">Paid in Full</span>
+                </div>
+                <span>${formatInvoiceMoney(totalAmount, baseCurrency)}</span>
+            </div>
+        </div>
+
+        <div class="support-box">
+            <div>
+                <div class="support-box-title">Contact Support</div>
+                <div class="support-box-value">Need help with your plan, course, or invoice? Email info@italostudy.com</div>
+            </div>
+            <div style="font-size:12px; font-weight:700; color:#4f46e5;">info@italostudy.com</div>
+        </div>
+
+        <div class="footer">
+            <p class="legal-line">ITALOSTUDY PRIVATE LIMITED</p>
+            <p>Thank you for your purchase from ItaloStudy (operated by ITALOSTUDY PRIVATE LIMITED).</p>
+            <p>This is a computer generated invoice and does not require a physical signature.</p>
+            <p>© ${new Date().getFullYear()} ITALOSTUDY PRIVATE LIMITED · info@italostudy.com</p>
+        </div>
+    </div>
+
+    <script>
+        window.onload = function() {
+            setTimeout(function() {
+                window.print();
+            }, 600);
+        };
+    </script>
+</body>
+</html>`;
+
+    if (popup) {
+        popup.document.open();
+        popup.document.write(html);
+        popup.document.close();
+        setTimeout(() => {
+            try { popup.print(); } catch { /* ignore */ }
+        }, 500);
+    } else {
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+    }
+};

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import CheckoutModal from '@/components/CheckoutModal';
@@ -118,33 +118,51 @@ export default function PricingModal() {
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<string>('global');
   const [selectedCycleId, setSelectedCycleId] = useState<string>('');
+  const [selectedCheckoutCycle, setSelectedCheckoutCycle] = useState<any>(null);
   const [courses, setCourses] = useState<any[]>([]);
   const [isCoursesLoading, setIsCoursesLoading] = useState<boolean>(true);
+  const [storeProducts, setStoreProducts] = useState<any[]>([]);
+  const [isProductsLoading, setIsProductsLoading] = useState<boolean>(true);
+  const [rightTab, setRightTab] = useState<'courses' | 'books'>('courses');
+  const [expandedBundles, setExpandedBundles] = useState<Record<string, boolean>>({});
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [logoFailed, setLogoFailed] = useState(false);
 
   const billRef = useRef<HTMLDivElement | null>(null);
   const knobRef = useRef<HTMLSpanElement | null>(null);
+  const coursesTabRef = useRef<HTMLButtonElement | null>(null);
+  const booksTabRef = useRef<HTMLButtonElement | null>(null);
+  const rightRailRef = useRef<HTMLDivElement | null>(null);
+  const [coursesRevealKey, setCoursesRevealKey] = useState(0);
+  const [booksRevealKey, setBooksRevealKey] = useState(0);
 
-  // Fetch real active courses from Supabase
+  // Fetch real active courses and store products from Supabase
   useEffect(() => {
     let active = true;
-    async function fetchCourses() {
+    async function fetchCatalog() {
       setIsCoursesLoading(true);
+      setIsProductsLoading(true);
       try {
-        const { data } = await supabase
-          .from('courses')
-          .select('*')
-          .eq('is_active', true)
-          .order('created_at', { ascending: false });
-        if (data && active) {
+        const [coursesRes, productsRes] = await Promise.all([
+          supabase
+            .from('courses')
+            .select('*')
+            .eq('is_active', true)
+            .order('created_at', { ascending: false }),
+          (supabase as any)
+            .from('store_products')
+            .select('id, title, slug, price, discount_price, currency, type, images, is_bundle, bundle_items, is_active, metadata')
+            .order('title', { ascending: true }),
+        ]);
+
+        if (coursesRes.data && active) {
           const isComingSoonDate = (launchDate?: string | null) => {
             if (!launchDate) return false;
             if (launchDate.toLowerCase() === 'coming soon') return true;
             const parsed = Date.parse(launchDate);
             return !isNaN(parsed) && new Date(launchDate) > new Date();
           };
-          const sortedData = [...data].sort((a, b) => {
+          const sortedData = [...coursesRes.data].sort((a, b) => {
             const aUpcoming = isComingSoonDate(a.launch_date);
             const bUpcoming = isComingSoonDate(b.launch_date);
             if (!aUpcoming && bUpcoming) return -1;
@@ -153,24 +171,232 @@ export default function PricingModal() {
           });
           setCourses(sortedData);
         }
+        if (productsRes.data && active) {
+          setStoreProducts(productsRes.data);
+        }
       } catch (err) {
-        console.error('Failed to fetch courses for pricing modal', err);
+        console.error('Failed to fetch courses/products for pricing modal', err);
       } finally {
-        if (active) setIsCoursesLoading(false);
+        if (active) {
+          setIsCoursesLoading(false);
+          setIsProductsLoading(false);
+        }
       }
     }
-    fetchCourses();
+    fetchCatalog();
     return () => {
       active = false;
     };
   }, []);
 
+  const detectExamLabel = (title?: string | null, explicit?: string | null): string => {
+    const raw = `${explicit || ''} ${title || ''}`.trim();
+    if (/cent[-\s]?s/i.test(raw)) return 'CEnT-S';
+    if (/\bimat\b/i.test(raw)) return 'IMAT';
+    if (/\btil[-\s]?i\b/i.test(raw)) return 'TIL-I';
+    if (/bocconi/i.test(raw)) return 'Bocconi';
+    if (/\bsat\b/i.test(raw)) return 'SAT';
+    if (/tolc/i.test(raw)) return 'TOLC';
+    if (/ielts/i.test(raw)) return 'IELTS';
+    return 'All Exams';
+  };
+
+  const triggerResourceFlyToHeader = (
+    sourceEl: HTMLElement | null,
+    targetTab: 'courses' | 'books'
+  ) => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const isStackedLayout = typeof window !== 'undefined' && window.innerWidth <= 1060;
+
+    const switchTab = () => {
+      setRightTab(targetTab);
+      if (targetTab === 'books') {
+        setBooksRevealKey((k) => k + 1);
+      } else {
+        setCoursesRevealKey((k) => k + 1);
+      }
+      if (isStackedLayout) {
+        rightRailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+
+    const tgt = targetTab === 'courses' ? coursesTabRef.current : booksTabRef.current;
+    if (prefersReducedMotion || !sourceEl || !tgt) {
+      switchTab();
+      return;
+    }
+
+    const sr = sourceEl.getBoundingClientRect();
+    const initialTr = tgt.getBoundingClientRect();
+    const isTargetOffscreen =
+      initialTr.top < 16 || initialTr.bottom > window.innerHeight - 16;
+
+    if (isStackedLayout && isTargetOffscreen) {
+      rightRailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    const sx = sr.left + sr.width * 0.5;
+    const sy = sr.top + sr.height * 0.5;
+    const ex = Math.max(24, Math.min(window.innerWidth - 24, initialTr.left + initialTr.width * 0.5));
+    const ey = Math.max(36, Math.min(window.innerHeight - 44, initialTr.top + initialTr.height * 0.5));
+    const isNarrow = window.innerWidth <= 700;
+    const startSize = isNarrow ? 38 : 48;
+    const endSize = isNarrow ? 24 : 28;
+
+    // Create flying golden Orb (Video icon for courses, Book icon for books)
+    const orb = document.createElement('div');
+    orb.className = 'hub-fly-orb';
+    orb.innerHTML =
+      targetTab === 'courses'
+        ? '<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="#111827" stroke="none"/></svg>'
+        : '<svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
+    Object.assign(orb.style, {
+      left: `${sx - startSize / 2}px`,
+      top: `${sy - startSize / 2}px`,
+      width: `${startSize}px`,
+      height: `${startSize}px`,
+    });
+    document.body.appendChild(orb);
+
+    orb.animate(
+      [
+        { transform: 'scale(0.35) rotate(-18deg)', opacity: 0.4 },
+        { transform: 'scale(1.12) rotate(6deg)', opacity: 1, offset: 0.65 },
+        { transform: 'scale(1) rotate(0deg)', opacity: 1 },
+      ],
+      { duration: 200, easing: 'cubic-bezier(0.2, 1.5, 0.3, 1)', fill: 'forwards' }
+    );
+
+    const arcLift = isNarrow ? 55 : 110;
+    const mx = sx + (ex - sx) * 0.45;
+    const my = Math.max(24, Math.min(sy, ey) - arcLift);
+    const steps = 32;
+    const frames: Keyframe[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const u = 1 - t;
+      const x = u * u * sx + 2 * u * t * mx + t * t * ex;
+      const y = u * u * sy + 2 * u * t * my + t * t * ey;
+      const sz = startSize + (endSize - startSize) * Math.pow(t, 1.25);
+      frames.push({
+        left: `${x - sz / 2}px`,
+        top: `${y - sz / 2}px`,
+        width: `${sz}px`,
+        height: `${sz}px`,
+        borderRadius: `${Math.round(14 * (sz / startSize))}px`,
+        transform: `rotate(${Math.round(t * 360)}deg)`,
+      });
+    }
+
+    const flightDuration = isNarrow ? 520 : 620;
+    const flight = orb.animate(frames, {
+      delay: 120,
+      duration: flightDuration,
+      easing: 'cubic-bezier(0.55, 0, 0.25, 1)',
+      fill: 'forwards',
+    });
+
+    const startTime = performance.now();
+    const trail = window.setInterval(() => {
+      if (!document.body.contains(orb)) {
+        window.clearInterval(trail);
+        return;
+      }
+      const b = orb.getBoundingClientRect();
+      const s = document.createElement('div');
+      s.className = 'hub-fly-spark';
+      const z = (isNarrow ? 6 : 8) + Math.random() * 12;
+      Object.assign(s.style, {
+        left: `${b.left + b.width / 2 - z / 2 + (Math.random() - 0.5) * 10}px`,
+        top: `${b.top + b.height / 2 - z / 2 + (Math.random() - 0.5) * 10}px`,
+        width: `${z}px`,
+        height: `${z}px`,
+      });
+      document.body.appendChild(s);
+      s.animate(
+        [
+          { opacity: 0.92, transform: 'scale(1)' },
+          { opacity: 0, transform: 'scale(0.18) translateY(8px)' },
+        ],
+        { duration: 500, easing: 'ease-out', fill: 'forwards' }
+      ).finished.then(() => s.remove());
+
+      if (performance.now() - startTime > flightDuration + 100) {
+        window.clearInterval(trail);
+      }
+    }, 26);
+
+    flight.finished.then(() => {
+      window.clearInterval(trail);
+      orb.remove();
+      setRightTab(targetTab);
+      if (targetTab === 'books') {
+        setBooksRevealKey((k) => k + 1);
+      } else {
+        setCoursesRevealKey((k) => k + 1);
+      }
+
+      // Measure live coordinates after any smooth scroll on mobile
+      const landedTr = tgt.getBoundingClientRect();
+      const lx = landedTr.left + landedTr.width * 0.5;
+      const ly = landedTr.top + landedTr.height * 0.5;
+
+      // Target tab bounce + shine + ripple rings + burst (matching Doubtster close)
+      tgt.classList.remove('hub-tab-landed');
+      void tgt.offsetWidth;
+      tgt.classList.add('hub-tab-landed');
+      window.setTimeout(() => tgt.classList.remove('hub-tab-landed'), 950);
+
+      for (let k = 0; k < 2; k++) {
+        window.setTimeout(() => {
+          const ring = document.createElement('div');
+          ring.className = 'hub-fly-ring';
+          Object.assign(ring.style, {
+            left: `${landedTr.left}px`,
+            top: `${landedTr.top}px`,
+            width: `${landedTr.width}px`,
+            height: `${landedTr.height}px`,
+            borderRadius: getComputedStyle(tgt).borderRadius || '8px',
+          });
+          document.body.appendChild(ring);
+          window.setTimeout(() => ring.remove(), 1000);
+        }, k * 190);
+      }
+
+      const burstRadius = isNarrow ? 28 : 40;
+      for (let k = 0; k < 10; k++) {
+        const sp = document.createElement('div');
+        sp.className = 'hub-fly-spark';
+        const z = 7 + Math.random() * 7;
+        const a = (k / 10) * Math.PI * 2;
+        Object.assign(sp.style, {
+          left: `${lx - z / 2}px`,
+          top: `${ly - z / 2}px`,
+          width: `${z}px`,
+          height: `${z}px`,
+        });
+        document.body.appendChild(sp);
+        sp.animate(
+          [
+            { transform: 'translate(0,0)', opacity: 1 },
+            { transform: `translate(${Math.cos(a) * burstRadius}px, ${Math.sin(a) * burstRadius}px) scale(0.25)`, opacity: 0 },
+          ],
+          { duration: 540, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'forwards' }
+        ).finished.then(() => sp.remove());
+      }
+    });
+  };
+
   // Derive visible plans & cycles
   const plans = useMemo(() => config?.plans?.filter((p) => p.isVisible !== false) || [], [config?.plans]);
   const explorerPlan = useMemo(() => plans.find((p) => p.id === 'explorer'), [plans]);
+  const paidPlans = useMemo(() => plans.filter((p) => p.id !== 'explorer'), [plans]);
   const globalPlan = useMemo(
-    () => plans.find((p) => p.id === 'global') || plans.find((p) => p.id !== 'explorer'),
-    [plans]
+    () => paidPlans.find((p) => p.id === 'global') || paidPlans[0],
+    [paidPlans]
   );
 
   // Sort cycles cleanly so Monthly comes before Quarterly
@@ -303,7 +529,35 @@ export default function PricingModal() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isPricingModalOpen, closePricingModal]);
 
-  const handlePlanSelect = async (planId: string) => {
+  const resolvePlanCycle = (plan: any) => {
+    const rawCycles = plan?.cycles || [];
+    if (rawCycles.length === 0) {
+      return {
+        id: isQuarterlySelected ? 'quarterly' : 'monthly',
+        name: isQuarterlySelected ? 'Quarterly' : 'Monthly',
+        price: isQuarterlySelected
+          ? plan?.quarterlyPrice ?? plan?.monthlyPrice ?? 0
+          : plan?.monthlyPrice ?? plan?.quarterlyPrice ?? 0,
+        durationValue: isQuarterlySelected ? 3 : 1,
+        durationUnit: 'months' as const,
+        isOneTime: false,
+        regionalPrices: plan?.regionalPrices,
+      };
+    }
+    if (rawCycles.length === 1) {
+      return rawCycles[0];
+    }
+    const matching = rawCycles.find(
+      (c: any) =>
+        (currentCycle?.name && c.name?.toLowerCase() === currentCycle.name.toLowerCase()) ||
+        (currentCycle &&
+          c.durationValue === currentCycle.durationValue &&
+          c.durationUnit === currentCycle.durationUnit)
+    );
+    return matching || rawCycles[0];
+  };
+
+  const handlePlanSelect = async (planId: string, cycleOverride?: any) => {
     if (!user) {
       closePricingModal();
       navigate('/auth');
@@ -312,6 +566,7 @@ export default function PricingModal() {
 
     if (planId !== 'explorer') {
       setSelectedPlan(planId);
+      if (cycleOverride) setSelectedCheckoutCycle(cycleOverride);
       closePricingModal();
       openCheckout();
       return;
@@ -349,13 +604,20 @@ export default function PricingModal() {
 
   const isCurrentExplorer = profile?.selected_plan === 'explorer';
   const isPaidPlan = Boolean(profile?.selected_plan && profile.selected_plan !== 'explorer');
-  const isCurrentGlobal = profile?.selected_plan === 'global';
 
   const checkoutPlanMeta = plans.find((p) => p.id === selectedPlan) || globalPlan;
+  const activeCheckoutCycle = selectedCheckoutCycle || resolvePlanCycle(checkoutPlanMeta) || currentCycle;
   const currencyLabel =
     currency.country && currency.country !== 'XX' && currency.country !== 'MANUAL'
       ? `${currency.country} · ${currency.code}`
       : currency.code;
+  const totalCardCount = 1 + (paidPlans.length > 0 ? paidPlans.length : 1);
+  const pcardsGridClass =
+    totalCardCount === 3
+      ? 'hub-pcards cols-3'
+      : totalCardCount > 3
+        ? 'hub-pcards cols-multi'
+        : 'hub-pcards';
 
   return (
     <>
@@ -367,7 +629,7 @@ export default function PricingModal() {
           aria-label="Upgrade Hub"
           onClick={closePricingModal}
         >
-          <div className="hub-modal" onClick={(e) => e.stopPropagation()}>
+          <div className={`hub-modal${totalCardCount >= 3 ? ' wide' : ''}`} onClick={(e) => e.stopPropagation()}>
             {/* Header */}
             <div className="hub-mhd">
               <div className="hub-mhd-l">
@@ -386,6 +648,11 @@ export default function PricingModal() {
                 <div className="hub-mhd-sep" />
                 <span className="hub-mhd-title">Choose your plan</span>
               </div>
+              {!isLoading && (
+                <div className="hub-mhd-exams">
+                  One plan covers <b>every</b> exam: IMAT, CEnT-S, TIL-I, Bocconi, IELTS, SAT and TOLC.
+                </div>
+              )}
               <button type="button" className="hub-close" aria-label="Close" onClick={closePricingModal}>
                 <svg viewBox="0 0 16 16">
                   <path d="M4 4l8 8M12 4l-8 8" />
@@ -529,6 +796,7 @@ export default function PricingModal() {
                             onClick={() => {
                               setSelectedPlan(globalPlan?.id || 'global');
                               setSelectedCycleId(cycle.id);
+                              setSelectedCheckoutCycle(null);
                             }}
                           >
                             <span>{label}</span>
@@ -540,12 +808,14 @@ export default function PricingModal() {
                       })}
                     </div>
 
-                    <div className="hub-pcards">
+                    <div className={pcardsGridClass}>
                       {/* Explorer Card */}
                       <div className="hub-pcard">
                         <h3>{explorerPlan?.name || 'Explorer'}</h3>
                         <p className="hub-desc">
-                          {explorerPlan?.description || 'Try ItaloStudy and build a daily habit.'}
+                          {explorerPlan?.description && explorerPlan.description.trim().toLowerCase() !== 'essential daily items.'
+                            ? explorerPlan.description
+                            : 'Start free with daily practice questions, a trial learning module & 1 full mock simulation.'}
                         </p>
                         <div className="hub-pr">
                           <b>Free</b>
@@ -611,141 +881,378 @@ export default function PricingModal() {
                           </li>
                           <li className="x">
                             <CrossIcon />
+                            <span>Full mock simulations</span>
+                          </li>
+                          <li className="x">
+                            <CrossIcon />
                             <span>Detailed explanations</span>
                           </li>
                           <li className="x">
                             <CrossIcon />
-                            <span>Performance insights</span>
+                            <span>Full exam analytics</span>
                           </li>
-                        </ul>
-                      </div>
-
-                      {/* Global Card */}
-                      <div className="hub-pcard feat">
-                        <span className="hub-tag">{globalPlan?.badge || 'POPULAR'}</span>
-                        <h3>{globalPlan?.name || 'Global'}</h3>
-                        <p className="hub-desc">
-                          {globalPlan?.description || 'Full preparation, plus admission support.'}
-                        </p>
-
-                        <div className="hub-pr">
-                          <b>
-                            {config?.mode === 'beta'
-                              ? 'Free'
-                              : formatPrice(activeRegional.amount, activeRegional.currency)}
-                          </b>
-                          {config?.mode === 'beta' && activeRegional.amount > 0 && (
-                            <span className="hub-was">
-                              {formatPrice(activeRegional.amount, activeRegional.currency)}
-                            </span>
-                          )}
-                          {config?.mode !== 'beta' && isQuarterlySelected && monthlyRegional && monthlyRegional.amount * 3 > activeRegional.amount && (
-                            <span className="hub-was">
-                              {formatPrice(monthlyRegional.amount * 3, monthlyRegional.currency)}
-                            </span>
-                          )}
-                          {config?.mode !== 'beta' && (
-                            <span className="hub-per">
-                              {isQuarterlySelected
-                                ? '/ 3 months'
-                                : currentCycle?.durationUnit === 'years'
-                                  ? '/ year'
-                                  : '/ month'}
-                            </span>
-                          )}
-                        </div>
-                        <p className="hub-psub">
-                          {config?.mode === 'beta'
-                            ? 'Beta access enabled'
-                            : isQuarterlySelected
-                              ? `${formatPrice(activeRegional.amount / 3, activeRegional.currency)} a month, billed quarterly`
-                              : currentCycle?.durationUnit === 'years'
-                                ? `${formatPrice(activeRegional.amount / 12, activeRegional.currency)} a month, billed yearly`
-                                : 'Billed monthly'}
-                        </p>
-
-                        <button
-                          type="button"
-                          className="hub-cta solid"
-                          disabled={Boolean(user && (isCurrentGlobal || isUpdating !== null))}
-                          onClick={() => handlePlanSelect(globalPlan?.id || 'global')}
-                        >
-                          {!user ? (
-                            <>
-                              Log in to upgrade
-                              <svg className="hub-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M4 10h12M11 5l5 5-5 5" />
-                              </svg>
-                            </>
-                          ) : isCurrentGlobal ? (
-                            'Current Plan'
-                          ) : (
-                            <>
-                              Upgrade now
-                              <svg className="hub-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M4 10h12M11 5l5 5-5 5" />
-                              </svg>
-                            </>
-                          )}
-                        </button>
-
-                        <div className="hub-ai-row on">
-                          <div className="hub-dlw">
-                            <DoubtsterLogo uid="glb" />
-                          </div>
-                          <div>
-                            <div className="hub-t">
-                              Doubtster AI <em>SOON</em>
-                            </div>
-                            <div className="hub-t2">
-                              <b>Included at launch.</b> Unlimited chat + 10 videos
-                            </div>
-                          </div>
-                        </div>
-
-                        <ul className="hub-fts">
-                          <li>
-                            <CheckIcon />
-                            <span>
-                              <b>Everything</b> in Explorer
-                            </span>
+                          <li className="x">
+                            <CrossIcon />
+                            <span>24/7 CEnT-S seat tracker</span>
                           </li>
-                          <li>
-                            <CheckIcon />
-                            <span>
-                              <b>All</b> modules and questions
-                            </span>
-                          </li>
-                          <li>
-                            <CheckIcon />
-                            <span>
-                              Full <b>mock simulations</b>
-                            </span>
-                          </li>
-                          <li>
-                            <CheckIcon />
-                            <span>Detailed explanations</span>
-                          </li>
-                          <li>
-                            <CheckIcon />
-                            <span>Full analytics</span>
-                          </li>
-                          <li>
-                            <CheckIcon />
-                            <span>
-                              <b>24/7 CEnT-S seat tracker</b> <TelegramBadgeIcon />
-                            </span>
-                          </li>
-                          <li>
-                            <CheckIcon />
+                          <li className="x">
+                            <CrossIcon />
                             <span>University selection support</span>
                           </li>
-                          <li>
-                            <CheckIcon />
+                          <li className="x">
+                            <CrossIcon />
                             <span>Priority support</span>
                           </li>
                         </ul>
                       </div>
+
+                      {/* Paid Plans from Admin (Global, Global Plus, and any custom plans) */}
+                      {(paidPlans.length > 0
+                        ? paidPlans
+                        : [
+                          {
+                            id: 'global',
+                            name: 'Global',
+                            description: 'Full preparation, plus admission support.',
+                            isPopular: true,
+                            badge: 'POPULAR',
+                          },
+                        ]
+                      ).map((plan: any, idx: number) => {
+                        const planCycle = resolvePlanCycle(plan);
+                        const planRegional = getRegionalPrice(
+                          planCycle.price,
+                          planCycle.regionalPrices || plan.regionalPrices
+                        );
+                        const isOneTimePlan = Boolean(planCycle.isOneTime || plan.id === 'global_plus');
+                        const isCurrentThisPlan = Boolean(user && profile?.selected_plan === plan.id);
+                        const planMonthlyRef =
+                          plan.cycles?.find((c: any) => {
+                            const n = (c.name || '').toLowerCase();
+                            return (
+                              (n.includes('month') && !n.includes('quarter')) ||
+                              (c.durationValue === 1 && c.durationUnit === 'months')
+                            );
+                          }) || null;
+                        const planMonthlyRegional = planMonthlyRef
+                          ? getRegionalPrice(planMonthlyRef.price, planMonthlyRef.regionalPrices || plan.regionalPrices)
+                          : null;
+                        const isPlanQuarter =
+                          (planCycle.name || '').toLowerCase().includes('quarter') ||
+                          (planCycle.durationValue === 3 && planCycle.durationUnit === 'months');
+                        const isFeatured = Boolean(
+                          plan.isPopular || plan.badge || (idx === 0 && paidPlans.length === 1)
+                        );
+                        const isPlusCard = Boolean(
+                          plan.id === 'global_plus' ||
+                          isOneTimePlan ||
+                          plan.autoIncludeAllCourses ||
+                          (plan.includedProductIds?.length ?? 0) > 0 ||
+                          (plan.includedCourseIds?.length ?? 0) > 0
+                        );
+                        const durVal = planCycle.durationValue || 1;
+                        const durUnit = planCycle.durationUnit || 'months';
+                        const perLabel =
+                          durUnit === 'months' && durVal === 1
+                            ? '/ month'
+                            : durUnit === 'months' && durVal === 3
+                              ? '/ 3 months'
+                              : durUnit === 'years' && durVal === 1
+                                ? '/ year'
+                                : `/ ${durVal} ${durVal === 1 ? durUnit.replace(/s$/, '') : durUnit}`;
+
+                        const subLabel =
+                          config?.mode === 'beta'
+                            ? 'Beta access enabled'
+                            : isOneTimePlan
+                              ? 'One-time payment · No auto-renewal'
+                              : isPlanQuarter
+                                ? `${formatPrice(planRegional.amount / 3, planRegional.currency)} a month, billed quarterly`
+                                : durUnit === 'years'
+                                  ? `${formatPrice(planRegional.amount / (12 * durVal), planRegional.currency)} a month, billed yearly`
+                                  : 'Billed monthly';
+
+                        const comparisonFeatures = (config?.comparison || [])
+                          .map((row: any) => {
+                            const val = row[plan.id];
+                            if (!val) return null;
+                            if (val === true || String(val).toLowerCase() === 'true' || String(val).toLowerCase() === 'unlimited') {
+                              return row.name;
+                            }
+                            return `${row.name}: ${val}`;
+                          })
+                          .filter(Boolean) as string[];
+
+                        const explicitFeatures =
+                          Array.isArray(plan.features) && plan.features.length > 0
+                            ? plan.features
+                            : comparisonFeatures;
+
+                        const showDefaultGlobalBullets =
+                          plan.id === 'global' && explicitFeatures.length === 0;
+
+                        return (
+                          <div
+                            key={plan.id}
+                            className={`hub-pcard${isPlusCard ? ' plus' : isFeatured ? ' feat' : ''}`}
+                          >
+                            {(plan.badge || plan.isPopular || isPlusCard) && (
+                              <span className="hub-tag">
+                                {plan.badge || (isPlusCard ? 'ALL-ACCESS PASS' : 'POPULAR')}
+                              </span>
+                            )}
+                            <h3>{plan.name}</h3>
+                            <p className="hub-desc">
+                              {plan.description && plan.description.trim().toLowerCase() !== 'support to enrollment.'
+                                ? plan.description
+                                : 'Everything you need to crack the exam — unlimited practice, full mocks & admission support.'}
+                            </p>
+
+                            <div className="hub-pr">
+                              <b>
+                                {config?.mode === 'beta'
+                                  ? 'Free'
+                                  : formatPrice(planRegional.amount, planRegional.currency)}
+                              </b>
+                              {config?.mode === 'beta' && planRegional.amount > 0 && (
+                                <span className="hub-was">
+                                  {formatPrice(planRegional.amount, planRegional.currency)}
+                                </span>
+                              )}
+                              {config?.mode !== 'beta' &&
+                                isPlanQuarter &&
+                                planMonthlyRegional &&
+                                planMonthlyRegional.amount * 3 > planRegional.amount && (
+                                  <span className="hub-was">
+                                    {formatPrice(planMonthlyRegional.amount * 3, planMonthlyRegional.currency)}
+                                  </span>
+                                )}
+                              {config?.mode !== 'beta' && (
+                                <span className="hub-per">{perLabel}</span>
+                              )}
+                            </div>
+                            {isOneTimePlan && config?.mode !== 'beta' ? (
+                              <div className="hub-onetime-row">
+                                <span className="hub-onetime-tag">One-time payment</span>
+                                <span className="hub-onetime-note">No auto-renewal</span>
+                              </div>
+                            ) : (
+                              <p className="hub-psub">{subLabel}</p>
+                            )}
+
+                            <button
+                              type="button"
+                              className={`hub-cta ${isPlusCard ? 'plus-cta' : 'solid'}`}
+                              disabled={Boolean(user && (isCurrentThisPlan || isUpdating !== null))}
+                              onClick={() => handlePlanSelect(plan.id, planCycle)}
+                            >
+                              {!user ? (
+                                <>
+                                  Log in to upgrade
+                                  <svg className="hub-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M4 10h12M11 5l5 5-5 5" />
+                                  </svg>
+                                </>
+                              ) : isCurrentThisPlan ? (
+                                'Current Plan'
+                              ) : (
+                                <>
+                                  {isPlusCard ? 'Get All-Access Pass' : 'Upgrade now'}
+                                  <svg className="hub-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M4 10h12M11 5l5 5-5 5" />
+                                  </svg>
+                                </>
+                              )}
+                            </button>
+
+                            <div className="hub-ai-row on">
+                              <div className="hub-dlw">
+                                <DoubtsterLogo uid={`plan_${plan.id}`} />
+                              </div>
+                              <div>
+                                <div className="hub-t">
+                                  Doubtster AI <em>SOON</em>
+                                </div>
+                                <div className="hub-t2">
+                                  <b>Included at launch.</b> Unlimited chat + 10 videos
+                                </div>
+                              </div>
+                            </div>
+
+                            <ul className="hub-fts">
+                              {isPlusCard && (() => {
+                                const planProdIds = Array.isArray(plan.includedProductIds) ? plan.includedProductIds : [];
+
+                                return (
+                                  <>
+                                    {(plan.autoIncludeAllCourses || (plan.includedCourseIds?.length ?? 0) > 0) && (
+                                      <li className="hub-perk-btn-li">
+                                        <button
+                                          type="button"
+                                          className="hub-perk-dropdown-btn"
+                                          onClick={(e) => triggerResourceFlyToHeader(e.currentTarget, 'courses')}
+                                        >
+                                          <span className="hub-perk-dropdown-l">
+                                            <CheckIcon />
+                                            <span>
+                                              {plan.autoIncludeAllCourses ? (
+                                                <>
+                                                  <b>All Video Courses</b> + Upcoming
+                                                </>
+                                              ) : (
+                                                <>
+                                                  <b>{plan.includedCourseIds.length}</b> Video Course(s)
+                                                </>
+                                              )}
+                                            </span>
+                                          </span>
+                                          <svg
+                                            className="hub-perk-chev"
+                                            style={{ transform: 'rotate(-90deg)' }}
+                                            viewBox="0 0 20 20"
+                                            aria-hidden="true"
+                                          >
+                                            <path d="M5 7.5l5 5 5-5" />
+                                          </svg>
+                                        </button>
+                                      </li>
+                                    )}
+                                    {planProdIds.length > 0 && (
+                                      <li className="hub-perk-btn-li">
+                                        <button
+                                          type="button"
+                                          className="hub-perk-dropdown-btn"
+                                          onClick={(e) => triggerResourceFlyToHeader(e.currentTarget, 'books')}
+                                        >
+                                          <span className="hub-perk-dropdown-l">
+                                            <CheckIcon />
+                                            <span>
+                                              <b>{planProdIds.length}</b> Store Book{planProdIds.length === 1 ? '' : 's'} &amp; Mock Pack{planProdIds.length === 1 ? '' : 's'}
+                                            </span>
+                                          </span>
+                                          <svg
+                                            className="hub-perk-chev"
+                                            style={{ transform: 'rotate(-90deg)' }}
+                                            viewBox="0 0 20 20"
+                                            aria-hidden="true"
+                                          >
+                                            <path d="M5 7.5l5 5 5-5" />
+                                          </svg>
+                                        </button>
+                                      </li>
+                                    )}
+                                  </>
+                                );
+                              })()}
+                              {showDefaultGlobalBullets ? (
+                                <>
+                                  <li>
+                                    <CheckIcon />
+                                    <span>
+                                      <b>Everything</b> in Explorer
+                                    </span>
+                                  </li>
+                                  <li>
+                                    <CheckIcon />
+                                    <span>
+                                      <b>All</b> modules and questions
+                                    </span>
+                                  </li>
+                                  <li>
+                                    <CheckIcon />
+                                    <span>
+                                      Full <b>mock simulations</b>
+                                    </span>
+                                  </li>
+                                  <li>
+                                    <CheckIcon />
+                                    <span>Detailed explanations</span>
+                                  </li>
+                                  <li>
+                                    <CheckIcon />
+                                    <span>Full analytics</span>
+                                  </li>
+                                  <li>
+                                    <CheckIcon />
+                                    <span>
+                                      <TelegramBadgeIcon />
+                                      <b>24/7 CEnT-S seat tracker</b>
+                                    </span>
+                                  </li>
+                                  <li>
+                                    <CheckIcon />
+                                    <span>University selection support</span>
+                                  </li>
+                                  <li>
+                                    <CheckIcon />
+                                    <span>Priority support</span>
+                                  </li>
+                                </>
+                              ) : explicitFeatures.length > 0 ? (
+                                explicitFeatures.map((feat: string, fIdx: number) => (
+                                  <li key={fIdx}>
+                                    <CheckIcon />
+                                    <span>
+                                      {/telegram|seat\s*tracker/i.test(feat) && <TelegramBadgeIcon />}
+                                      {feat}
+                                    </span>
+                                  </li>
+                                ))
+                              ) : (
+                                <>
+                                  <li>
+                                    <CheckIcon />
+                                    <span>
+                                      <b>Everything</b> in Global
+                                    </span>
+                                  </li>
+                                  {(plan.autoIncludeAllCourses || (plan.includedCourseIds?.length ?? 0) > 0) && (
+                                    <li>
+                                      <CheckIcon />
+                                      <span>
+                                        {plan.autoIncludeAllCourses
+                                          ? 'All video courses + upcoming'
+                                          : `${plan.includedCourseIds.length} included video course(s)`}
+                                      </span>
+                                    </li>
+                                  )}
+                                  {(plan.includedProductIds?.length ?? 0) > 0 && (
+                                    <li>
+                                      <CheckIcon />
+                                      <span>
+                                        {plan.includedProductIds.length} Store book(s) &amp; mock pack(s)
+                                      </span>
+                                    </li>
+                                  )}
+                                  <li>
+                                    <CheckIcon />
+                                    <span>
+                                      <TelegramBadgeIcon />
+                                      <b>24/7 CEnT-S seat tracker</b>
+                                    </span>
+                                  </li>
+                                  <li>
+                                    <CheckIcon />
+                                    <span>Priority support</span>
+                                  </li>
+                                </>
+                              )}
+                              {!isPlusCard && paidPlans.some((p) => p.id === 'global_plus' || p.autoIncludeAllCourses || (p.includedCourseIds?.length ?? 0) > 0) && (
+                                <li className="x">
+                                  <CrossIcon />
+                                  <span>Video courses (+ upcoming batches)</span>
+                                </li>
+                              )}
+                              {!isPlusCard && paidPlans.some((p) => p.id === 'global_plus' || (p.includedProductIds?.length ?? 0) > 0) && (
+                                <li className="x">
+                                  <CrossIcon />
+                                  <span>Store books &amp; exam mock packs</span>
+                                </li>
+                              )}
+                            </ul>
+                          </div>
+                        );
+                      })}
                     </div>
 
                     <div className="hub-oneplan">
@@ -753,151 +1260,395 @@ export default function PricingModal() {
                     </div>
                   </div>
 
-                  {/* Right: Available courses (real Supabase courses, real images, location pricing) */}
-                  <div className="hub-pv-right">
-                    <div className="hub-pv-right-head">
-                      <h4>Available courses</h4>
-                      <span className="hub-loc-badge" title="Prices shown for your location">
-                        {currencyLabel}
-                      </span>
-                    </div>
-                    <div className="hub-clist-wrap">
-                      <div className="hub-clist">
-                        {isCoursesLoading ? (
-                          <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-slate-400">
-                            <Loader2 className="w-5 h-5 animate-spin text-[#7664FF]" />
-                            <span>Loading courses…</span>
+                  {/* Right: Available courses & included books grouped by exam */}
+                  <div className="hub-pv-right" ref={rightRailRef}>
+                    {(() => {
+                      const plusPlans = paidPlans.filter(
+                        (p) =>
+                          p.id === 'global_plus' ||
+                          p.autoIncludeAllCourses ||
+                          (p.includedProductIds?.length ?? 0) > 0 ||
+                          (p.includedCourseIds?.length ?? 0) > 0
+                      );
+                      const plusProductIds = new Set<string>(
+                        plusPlans.flatMap((p) => (Array.isArray(p.includedProductIds) ? p.includedProductIds : []))
+                      );
+                      const productMap = new Map<string, any>(storeProducts.map((p) => [p.id, p]));
+                      const includedBooksList = storeProducts.filter((p) => plusProductIds.has(p.id));
+                      const activeFallbackBooks = storeProducts.filter((p) => p.is_active !== false);
+                      const displayBooks = includedBooksList.length > 0 ? includedBooksList : activeFallbackBooks;
+                      const booksGroupedByExam = Array.from(
+                        displayBooks.reduce((acc, prod) => {
+                          const ex = detectExamLabel(prod.title, prod.metadata?.exam);
+                          if (!acc.has(ex)) acc.set(ex, []);
+                          acc.get(ex)!.push(prod);
+                          return acc;
+                        }, new Map<string, any[]>())
+                      );
+                      const primaryPlusName = plusPlans[0]?.name || 'Global Plus';
+
+                      return (
+                        <>
+                          <div className="hub-pv-right-head">
+                            <h4>{rightTab === 'courses' ? 'Available courses' : 'Books by exam'}</h4>
+                            <span className="hub-loc-badge" title="Prices shown for your location">
+                              {currencyLabel}
+                            </span>
                           </div>
-                        ) : courses.length === 0 ? (
-                          <div className="py-12 text-center text-xs text-slate-400">
-                            No active courses right now.
+
+                          <div className="hub-rtabs" role="tablist" aria-label="Included resources">
+                            <button
+                              ref={coursesTabRef}
+                              type="button"
+                              role="tab"
+                              aria-selected={rightTab === 'courses'}
+                              className={rightTab === 'courses' ? 'on' : ''}
+                              onClick={() => {
+                                setRightTab('courses');
+                                setCoursesRevealKey((k) => k + 1);
+                              }}
+                            >
+                              Courses ({courses.length})
+                            </button>
+                            <button
+                              ref={booksTabRef}
+                              type="button"
+                              role="tab"
+                              aria-selected={rightTab === 'books'}
+                              className={rightTab === 'books' ? 'on' : ''}
+                              onClick={() => {
+                                setRightTab('books');
+                                setBooksRevealKey((k) => k + 1);
+                              }}
+                            >
+                              Books ({displayBooks.length})
+                            </button>
                           </div>
-                        ) : (
-                          courses.map((c) => {
-                            const isComingSoon = Boolean(
-                              c.launch_date &&
-                              (c.launch_date.toLowerCase() === 'coming soon' ||
-                                (!isNaN(Date.parse(c.launch_date)) && new Date(c.launch_date) > new Date()))
-                            );
-                            const imgSrc = !failedImages[c.id] ? c.thumbnail_url || c.banner_url : '';
-                            const examMeta =
-                              (c.exam_model_id && allExams[c.exam_model_id]?.name) ||
-                              c.exam_model_name ||
-                              'Preparation Course';
 
-                            // Location-aware pricing matching CourseCard & CourseCheckout
-                            const origLocal = getRegionalPrice(c.price_eur || 0, c.regional_prices);
-                            const discountKey = `${currency.code}_discount`;
-                            const hasRegionalDiscount = Boolean(
-                              c.regional_prices &&
-                              typeof c.regional_prices[discountKey] === 'number' &&
-                              c.regional_prices[discountKey] > 0
-                            );
-                            const hasDiscount =
-                              (typeof c.discount_price_eur === 'number' &&
-                                c.discount_price_eur > 0 &&
-                                c.discount_price_eur < (c.price_eur || Infinity)) ||
-                              hasRegionalDiscount;
+                          <div className="hub-clist-wrap">
+                            <div className="hub-clist">
+                              {rightTab === 'courses' ? (
+                                isCoursesLoading ? (
+                                  <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-slate-400">
+                                    <Loader2 className="w-5 h-5 animate-spin text-[#7664FF]" />
+                                    <span>Loading courses…</span>
+                                  </div>
+                                ) : courses.length === 0 ? (
+                                  <div className="py-12 text-center text-xs text-slate-400">
+                                    No active courses right now.
+                                  </div>
+                                ) : (
+                                  courses.map((c) => {
+                                    const isComingSoon = Boolean(
+                                      c.launch_date &&
+                                      (c.launch_date.toLowerCase() === 'coming soon' ||
+                                        (!isNaN(Date.parse(c.launch_date)) && new Date(c.launch_date) > new Date()))
+                                    );
+                                    const imgSrc = !failedImages[c.id] ? c.thumbnail_url || c.banner_url : '';
+                                    const examMeta =
+                                      (c.exam_model_id && allExams[c.exam_model_id]?.name) ||
+                                      c.exam_model_name ||
+                                      'Preparation Course';
+                                    const isInPlus = plusPlans.some(
+                                      (p) =>
+                                        p.autoIncludeAllCourses ||
+                                        (Array.isArray(p.includedCourseIds) && p.includedCourseIds.includes(c.id))
+                                    );
 
-                            const finalLocal = hasDiscount
-                              ? getRegionalPrice(
-                                c.discount_price_eur || c.price_eur || 0,
-                                hasRegionalDiscount
-                                  ? { [currency.code]: c.regional_prices[discountKey] }
-                                  : undefined
-                              )
-                              : origLocal;
+                                    const origLocal = getRegionalPrice(c.price_eur || 0, c.regional_prices);
+                                    const discountKey = `${currency.code}_discount`;
+                                    const hasRegionalDiscount = Boolean(
+                                      c.regional_prices &&
+                                      typeof c.regional_prices[discountKey] === 'number' &&
+                                      c.regional_prices[discountKey] > 0
+                                    );
+                                    const hasDiscount =
+                                      (typeof c.discount_price_eur === 'number' &&
+                                        c.discount_price_eur > 0 &&
+                                        c.discount_price_eur < (c.price_eur || Infinity)) ||
+                                      hasRegionalDiscount;
 
-                            const formattedFinal =
-                              c.is_free || finalLocal.amount === 0
-                                ? 'FREE'
-                                : formatPrice(finalLocal.amount, finalLocal.currency);
-                            const showOrigStrike =
-                              hasDiscount &&
-                              !c.is_free &&
-                              origLocal.amount > finalLocal.amount;
+                                    const finalLocal = hasDiscount
+                                      ? getRegionalPrice(
+                                        c.discount_price_eur || c.price_eur || 0,
+                                        hasRegionalDiscount
+                                          ? { [currency.code]: c.regional_prices[discountKey] }
+                                          : undefined
+                                      )
+                                      : origLocal;
 
-                            return (
+                                    const formattedFinal =
+                                      c.is_free || finalLocal.amount === 0
+                                        ? 'FREE'
+                                        : formatPrice(finalLocal.amount, finalLocal.currency);
+                                    const showOrigStrike =
+                                      hasDiscount &&
+                                      !c.is_free &&
+                                      origLocal.amount > finalLocal.amount;
+
+                                    return (
+                                      <button
+                                        key={`${c.id}_${coursesRevealKey}`}
+                                        type="button"
+                                        className="hub-ccard hub-books-reveal"
+                                        onClick={() => {
+                                          closePricingModal();
+                                          navigate(`/courses/${c.id}`);
+                                        }}
+                                      >
+                                        <div className="hub-cthumb-wrap">
+                                          {imgSrc ? (
+                                            <img
+                                              src={imgSrc}
+                                              alt={c.title}
+                                              className="hub-cthumb-img"
+                                              onError={() =>
+                                                setFailedImages((prev) => ({ ...prev, [c.id]: true }))
+                                              }
+                                            />
+                                          ) : (
+                                            <div
+                                              className="hub-cthumb"
+                                              style={{ background: getCourseGradient(c.id, c.theme_color) }}
+                                            >
+                                              {(c.title || 'C').charAt(0).toUpperCase()}
+                                            </div>
+                                          )}
+                                        </div>
+                                        <div className="hub-cinfo">
+                                          <div className="hub-cname">{c.title}</div>
+                                          <div className="hub-cmeta">{examMeta}</div>
+                                          <div className="hub-cprice-row">
+                                            {isInPlus && (
+                                              <span className="hub-cbtn plus-tag">IN {primaryPlusName.toUpperCase()}</span>
+                                            )}
+                                            {isComingSoon ? (
+                                              <>
+                                                <span className="hub-cbtn open">REGISTRATION OPEN</span>
+                                                {!c.is_free && finalLocal.amount > 0 && (
+                                                  <span className="hub-cmeta" style={{ marginTop: 0 }}>
+                                                    {formattedFinal}
+                                                  </span>
+                                                )}
+                                              </>
+                                            ) : hasDiscount && showOrigStrike ? (
+                                              <>
+                                                <span className="hub-cbtn sale">{formattedFinal} SALE</span>
+                                                <span className="hub-cwas">
+                                                  {formatPrice(origLocal.amount, origLocal.currency)}
+                                                </span>
+                                              </>
+                                            ) : c.is_free || finalLocal.amount === 0 ? (
+                                              <span className="hub-cbtn open">FREE</span>
+                                            ) : (
+                                              <span className="hub-cbtn price">{formattedFinal}</span>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </button>
+                                    );
+                                  })
+                                )
+                              ) : isProductsLoading ? (
+                                <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-slate-400">
+                                  <Loader2 className="w-5 h-5 animate-spin text-[#7664FF]" />
+                                  <span>Loading books…</span>
+                                </div>
+                              ) : displayBooks.length === 0 ? (
+                                <div className="py-12 text-center text-xs text-slate-400">
+                                  No books linked yet.
+                                </div>
+                              ) : (
+                                booksGroupedByExam.map(([examName, examBooks]) => (
+                                  <Fragment key={`${examName}_${booksRevealKey}`}>
+                                    <div className="hub-rgroup-hdr hub-books-reveal">
+                                      <strong>{examName}</strong>
+                                      <span>{examBooks.length}</span>
+                                    </div>
+                                    {examBooks.map((prod) => {
+                                      const imgSrc = !failedImages[`book_${prod.id}`] ? prod.images?.[0] : '';
+                                      const isIncludedInPlus = plusProductIds.has(prod.id);
+                                      const storePrice = Number(prod.discount_price || prod.price || 0);
+                                      const localStorePrice = getRegionalPrice(storePrice);
+                                      const bundleChildren =
+                                        prod.is_bundle && Array.isArray(prod.bundle_items)
+                                          ? prod.bundle_items.map((cid: string) => productMap.get(cid)).filter(Boolean)
+                                          : [];
+                                      const bundleCount = bundleChildren.length || (Array.isArray(prod.bundle_items) ? prod.bundle_items.length : 0);
+                                      const isBundleOpen = Boolean(expandedBundles[prod.id]);
+
+                                      return (
+                                        <div key={prod.id} className="hub-bwrap hub-books-reveal">
+                                          <a
+                                            href={`https://store.italostudy.com/${encodeURIComponent((prod.slug || prod.id || '').trim())}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="hub-ccard"
+                                          >
+                                            <div className="hub-cthumb-wrap">
+                                              {imgSrc ? (
+                                                <img
+                                                  src={imgSrc}
+                                                  alt={prod.title}
+                                                  loading="lazy"
+                                                  className="hub-cthumb-img"
+                                                  onError={() =>
+                                                    setFailedImages((prev) => ({
+                                                      ...prev,
+                                                      [`book_${prod.id}`]: true,
+                                                    }))
+                                                  }
+                                                />
+                                              ) : (
+                                                <div
+                                                  className="hub-cthumb"
+                                                  style={{ background: getCourseGradient(prod.id) }}
+                                                >
+                                                  {(prod.title || 'B').charAt(0).toUpperCase()}
+                                                </div>
+                                              )}
+                                            </div>
+                                            <div className="hub-cinfo">
+                                              <div className="hub-cname">{prod.title}</div>
+                                              <div className="hub-cmeta">
+                                                {examName} · {prod.is_bundle ? `Bundle${bundleCount > 0 ? ` (${bundleCount} items)` : ''}` : 'Digital Book / Pack'}
+                                              </div>
+                                              <div className="hub-cprice-row">
+                                                {isIncludedInPlus ? (
+                                                  <>
+                                                    <span className="hub-cbtn plus-tag">
+                                                      FREE IN {primaryPlusName.toUpperCase()}
+                                                    </span>
+                                                    {storePrice > 0 && (
+                                                      <span className="hub-cwas">
+                                                        {formatPrice(localStorePrice.amount, localStorePrice.currency)}
+                                                      </span>
+                                                    )}
+                                                  </>
+                                                ) : (
+                                                  <span className="hub-cbtn price">
+                                                    {storePrice > 0
+                                                      ? formatPrice(localStorePrice.amount, localStorePrice.currency)
+                                                      : 'Store'}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            </div>
+                                          </a>
+
+                                          {bundleChildren.length > 0 && (
+                                            <>
+                                              <button
+                                                type="button"
+                                                className="hub-bundle-toggle"
+                                                aria-expanded={isBundleOpen}
+                                                onClick={() =>
+                                                  setExpandedBundles((prev) => ({
+                                                    ...prev,
+                                                    [prod.id]: !prev[prod.id],
+                                                  }))
+                                                }
+                                              >
+                                                <span>
+                                                  {isBundleOpen ? 'Hide' : 'Show'} {bundleChildren.length} included book{bundleChildren.length === 1 ? '' : 's'}
+                                                </span>
+                                                <svg className={isBundleOpen ? 'open' : ''} viewBox="0 0 20 20" aria-hidden="true">
+                                                  <path d="M5 7.5l5 5 5-5" />
+                                                </svg>
+                                              </button>
+
+                                              {isBundleOpen && (
+                                                <div className="hub-bundle-list">
+                                                  {bundleChildren.map((child: any) => {
+                                                    const cImg = !failedImages[`book_${child.id}`] ? child.images?.[0] : '';
+                                                    return (
+                                                      <a
+                                                        key={child.id}
+                                                        href={`https://store.italostudy.com/${encodeURIComponent((child.slug || child.id || '').trim())}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="hub-bundle-item"
+                                                      >
+                                                        {cImg ? (
+                                                          <img
+                                                            src={cImg}
+                                                            alt={child.title}
+                                                            loading="lazy"
+                                                            onError={() =>
+                                                              setFailedImages((prev) => ({
+                                                                ...prev,
+                                                                [`book_${child.id}`]: true,
+                                                              }))
+                                                            }
+                                                          />
+                                                        ) : (
+                                                          <div
+                                                            className="hub-bundle-item-fb"
+                                                            style={{ background: getCourseGradient(child.id) }}
+                                                          >
+                                                            {(child.title || 'B').charAt(0).toUpperCase()}
+                                                          </div>
+                                                        )}
+                                                        <span className="hub-bundle-item-title">{child.title}</span>
+                                                        <span className="hub-bundle-item-go">↗</span>
+                                                      </a>
+                                                    );
+                                                  })}
+                                                </div>
+                                              )}
+                                            </>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </Fragment>
+                                ))
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="hub-right-foot">
+                            {rightTab === 'courses' ? (
                               <button
-                                key={c.id}
                                 type="button"
-                                className="hub-ccard"
+                                className="hub-right-cta"
                                 onClick={() => {
                                   closePricingModal();
-                                  navigate(`/courses/${c.id}`);
+                                  navigate('/courses');
                                 }}
                               >
-                                <div className="hub-cthumb-wrap">
-                                  {imgSrc ? (
-                                    <img
-                                      src={imgSrc}
-                                      alt={c.title}
-                                      className="hub-cthumb-img"
-                                      onError={() =>
-                                        setFailedImages((prev) => ({ ...prev, [c.id]: true }))
-                                      }
-                                    />
-                                  ) : (
-                                    <div
-                                      className="hub-cthumb"
-                                      style={{ background: getCourseGradient(c.id, c.theme_color) }}
-                                    >
-                                      {(c.title || 'C').charAt(0).toUpperCase()}
-                                    </div>
-                                  )}
+                                <div>
+                                  <span>Browse all {courses.length > 0 ? `${courses.length} ` : ''}courses</span>
+                                  <small>Dedicated exam batches, lectures & PDFs</small>
                                 </div>
-                                <div className="hub-cinfo">
-                                  <div className="hub-cname">{c.title}</div>
-                                  <div className="hub-cmeta">{examMeta}</div>
-                                  <div className="hub-cprice-row">
-                                    {isComingSoon ? (
-                                      <>
-                                        <span className="hub-cbtn open">REGISTRATION OPEN</span>
-                                        {!c.is_free && finalLocal.amount > 0 && (
-                                          <span className="hub-cmeta" style={{ marginTop: 0 }}>
-                                            {formattedFinal}
-                                          </span>
-                                        )}
-                                      </>
-                                    ) : hasDiscount && showOrigStrike ? (
-                                      <>
-                                        <span className="hub-cbtn sale">{formattedFinal} SALE</span>
-                                        <span className="hub-cwas">
-                                          {formatPrice(origLocal.amount, origLocal.currency)}
-                                        </span>
-                                      </>
-                                    ) : c.is_free || finalLocal.amount === 0 ? (
-                                      <span className="hub-cbtn open">FREE</span>
-                                    ) : (
-                                      <span className="hub-cbtn price">{formattedFinal}</span>
-                                    )}
-                                  </div>
-                                </div>
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                  <path d="M9 6l6 6-6 6" />
+                                </svg>
                               </button>
-                            );
-                          })
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="hub-right-foot">
-                      <button
-                        type="button"
-                        className="hub-right-cta"
-                        onClick={() => {
-                          closePricingModal();
-                          navigate('/courses');
-                        }}
-                      >
-                        <div>
-                          <span>Browse all {courses.length > 0 ? `${courses.length} ` : ''}courses</span>
-                          <small>Dedicated exam batches, lectures & PDFs</small>
-                        </div>
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M9 6l6 6-6 6" />
-                        </svg>
-                      </button>
-                    </div>
+                            ) : (
+                              <a
+                                href="https://store.italostudy.com"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="hub-right-cta"
+                              >
+                                <div>
+                                  <span>Visit ItaloStudy Store</span>
+                                  <small>
+                                    {includedBooksList.length > 0
+                                      ? `${includedBooksList.length} item(s) included free with ${primaryPlusName}`
+                                      : 'Books, theory manuals & mock bundles'}
+                                  </small>
+                                </div>
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                  <path d="M9 6l6 6-6 6" />
+                                </svg>
+                              </a>
+                            )}
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -968,12 +1719,13 @@ export default function PricingModal() {
         onClose={closeCheckout}
         planId={selectedPlan}
         planName={checkoutPlanMeta?.name || selectedPlan}
-        amount={currentCycle?.price || 0}
+        amount={activeCheckoutCycle?.price || 0}
         currency="EUR"
-        regionalPrices={currentCycle?.regionalPrices || checkoutPlanMeta?.regionalPrices}
-        billingCycle={currentCycle?.name || 'Monthly'}
-        durationValue={currentCycle?.durationValue || (currentCycle as any)?.duration_value}
-        durationUnit={currentCycle?.durationUnit || (currentCycle as any)?.duration_unit}
+        regionalPrices={activeCheckoutCycle?.regionalPrices || checkoutPlanMeta?.regionalPrices}
+        billingCycle={activeCheckoutCycle?.name || 'Monthly'}
+        durationValue={activeCheckoutCycle?.durationValue || (activeCheckoutCycle as any)?.duration_value}
+        durationUnit={activeCheckoutCycle?.durationUnit || (activeCheckoutCycle as any)?.duration_unit}
+        isOneTime={Boolean((activeCheckoutCycle as any)?.isOneTime || selectedPlan === 'global_plus')}
       />
     </>
   );

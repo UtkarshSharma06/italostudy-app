@@ -55,13 +55,31 @@ export default function MobileBilling() {
                     .select('*')
                     .eq('user_id', user.id)
                     .eq('status', 'completed')
-                    .gt('amount', 0)
-                    .in('plan_id', ['global', 'elite', 'pro', 'explorer'])
+                    .neq('plan_id', 'STORE_ORDER')
                     .order('created_at', { ascending: false })
                     .limit(100);
 
                 if (error) throw error;
-                setTransactions(data || []);
+                const txnList: any[] = data || [];
+                const activePlan = profile?.selected_plan;
+                const expiryOk = !profile?.subscription_expiry_date || new Date(profile.subscription_expiry_date).getTime() > Date.now();
+                if (
+                    activePlan &&
+                    !['explorer', 'free', ''].includes(activePlan) &&
+                    expiryOk &&
+                    !txnList.some((t: any) => t.plan_id === activePlan)
+                ) {
+                    txnList.unshift({
+                        id: `PLAN-${user.id}`,
+                        plan_id: activePlan,
+                        amount: 0,
+                        currency: 'EUR',
+                        payment_method: 'GLOBAL PASS',
+                        status: 'completed',
+                        created_at: profile?.updated_at || new Date().toISOString(),
+                    });
+                }
+                setTransactions(txnList);
             } catch (err) {
                 console.error('Failed to fetch transactions:', err);
             } finally {
@@ -70,13 +88,16 @@ export default function MobileBilling() {
         };
 
         if (user) fetchTransactions();
-    }, [user]);
+    }, [user, profile?.selected_plan, profile?.subscription_expiry_date]);
 
     const getPlanName = (tier: string) => {
         const tiers: Record<string, string> = {
-            'explorer': 'Explorer Plan',
-            'pro': 'Exam Prep Plan',
-            'elite': 'Global Admission Plan'
+            explorer: 'Explorer Plan',
+            free: 'Explorer Plan',
+            pro: 'Exam Prep Plan',
+            elite: 'Global Admission Plan',
+            global: 'Global Admission Plan',
+            global_plus: 'Global Plus',
         };
         return tiers[tier] || 'Onboarding Plan';
     };
@@ -203,7 +224,7 @@ export default function MobileBilling() {
                                     <div className="flex items-start justify-between">
                                         <div className="flex flex-col gap-1">
                                             <span className="text-[13px] font-black tracking-tight text-slate-900 dark:text-white uppercase">
-                                                {bill.plan_id?.toUpperCase()} PLAN
+                                                {getPlanName(bill.plan_id)}
                                             </span>
                                             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                                                 {new Date(bill.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
@@ -223,7 +244,7 @@ export default function MobileBilling() {
                                         </span>
                                         {bill.status === 'completed' && (
                                             <button
-                                                onClick={() => generateInvoice(bill, profile)}
+                                                onClick={() => generateInvoice(bill, { ...profile, email: profile?.email || user?.email })}
                                                 className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 hover:text-indigo-700"
                                             >
                                                 <Download size={14} />

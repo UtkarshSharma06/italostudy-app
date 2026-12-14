@@ -163,6 +163,13 @@ const ExpandablePassage = ({ content }: { content: string }) => {
     );
 };
 
+const clampIndex = (idx: unknown, length: number): number => {
+  if (length <= 0) return 0;
+  const parsed = Number(idx);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.max(0, Math.min(Math.trunc(parsed), length - 1));
+};
+
 export default function TestPage() {
   const { testId } = useParams<{ testId: string }>();
   const { user, loading } = useAuth();
@@ -238,18 +245,23 @@ export default function TestPage() {
       }
 
       let currentStart = 0;
-      return configSections.map((officialSec: any) => {
-        const sec: Section = {
+      const mappedSections: Section[] = [];
+      for (const officialSec of configSections) {
+        if (currentStart >= questions.length) break;
+        const remaining = questions.length - currentStart;
+        const count = Math.min(officialSec.questionCount, remaining);
+        if (count <= 0) continue;
+        mappedSections.push({
           name: officialSec.name,
           icon: officialSec.icon || '📝',
           startIndex: currentStart,
-          endIndex: currentStart + officialSec.questionCount - 1,
-          questionCount: officialSec.questionCount,
+          endIndex: currentStart + count - 1,
+          questionCount: count,
           durationMinutes: officialSec.durationMinutes || 0
-        };
-        currentStart += officialSec.questionCount;
-        return sec;
-      });
+        });
+        currentStart += count;
+      }
+      return mappedSections;
     }
 
     if (isMockExam) {
@@ -340,7 +352,20 @@ export default function TestPage() {
     return sectionByPosition || defaultSec;
   }, [sections, currentSectionIndex, currentIndex, isMockExam]);
 
-  const currentQuestion = questions[currentIndex];
+  const safeCurrentIndex = clampIndex(currentIndex, questions.length);
+  const currentQuestion = questions[safeCurrentIndex];
+
+  useEffect(() => {
+    if (questions.length > 0) {
+      const clamped = clampIndex(currentIndex, questions.length);
+      if (clamped !== currentIndex) {
+        setCurrentIndex(clamped);
+      }
+    }
+    if (sections.length > 0 && (currentSectionIndex < 0 || currentSectionIndex >= sections.length)) {
+      setCurrentSectionIndex(Math.max(0, Math.min(currentSectionIndex, sections.length - 1)));
+    }
+  }, [questions.length, currentIndex, sections.length, currentSectionIndex]);
 
   // Strict check: only show left pane if actual renderable content exists
   const hasSource = useMemo(() => {
@@ -570,12 +595,11 @@ export default function TestPage() {
       
       // The logic for updating mount_cache_${testId} is now in the useEffect, not here.
 
-      if (restoredSection !== null) {
-        setCurrentSectionIndex(restoredSection);
-      }
-
-      if (restoredIndex !== null && restoredIndex !== undefined) {
-        setCurrentIndex(restoredIndex);
+      if (restoredSection !== null && restoredSection !== undefined) {
+        const parsedSec = Number(restoredSection);
+        if (Number.isFinite(parsedSec)) {
+          setCurrentSectionIndex(Math.max(0, Math.trunc(parsedSec)));
+        }
       }
 
       if (testData.test_type === 'mock' || (testData.is_mock && (testData.exam_type?.includes('cent-s') || testData.exam_type?.includes('imat') || testData.exam_type?.includes('til-i')))) {
@@ -674,6 +698,7 @@ export default function TestPage() {
           media: q.media as unknown as MediaContent | null,
           section_name: q.section_name
         })));
+        setCurrentIndex(clampIndex(restoredIndex, finalQuestions.length));
 
         // RUNTIME FALLBACK: Fetch missing passages or media from master tables
         // (Removing the duplicate chunky logic for brevity in this fix, 
@@ -698,6 +723,7 @@ export default function TestPage() {
                     media: q.media as unknown as MediaContent | null,
                     section_name: q.section_name
                  })));
+                 setCurrentIndex(clampIndex(restoredIndex, retryData.length));
              }
         }, 2000);
       }
@@ -724,7 +750,7 @@ export default function TestPage() {
       await supabase
         .from('tests')
         .update({
-          current_question_index: currentIndex,
+          current_question_index: safeCurrentIndex,
           time_remaining_seconds: timeRemaining,
           section_time_remaining_seconds: sectionTimeRemaining,
           current_section_index: currentSectionIndex,
@@ -737,7 +763,7 @@ export default function TestPage() {
     } catch (error) {
       console.error('Failed to save progress:', error);
     }
-  }, [testId, test, currentIndex, currentSectionIndex]);
+  }, [testId, test, safeCurrentIndex, currentSectionIndex]);
 
   // Auto-save progress periodically (Cross-device sync)
   // Standard mode: 30s interval — sufficient for resume, avoids per-question DB writes
@@ -993,36 +1019,39 @@ export default function TestPage() {
   };
 
   const handleNavigate = async (newIndex: number) => {
+    const safeNewIndex = clampIndex(newIndex, questions.length);
     // For mock exams, only allow navigation within current section or to completed sections
     const isImat = test?.exam_type === 'imat-prep';
     if (isMockExam && sections.length > 0 && !isImat) {
       const targetSectionIdx = sections.findIndex(
-        s => newIndex >= s.startIndex && newIndex <= s.endIndex
+        s => safeNewIndex >= s.startIndex && safeNewIndex <= s.endIndex
       );
 
-      // Don't allow going back to previous sections once completed
-      if (targetSectionIdx < currentSectionIndex && completedSections.includes(targetSectionIdx)) {
-        toast({
-          title: 'Section Locked',
-          description: 'You cannot return to a completed section.',
-          variant: 'destructive',
-        });
-        return;
-      }
+      if (targetSectionIdx !== -1) {
+        // Don't allow going back to previous sections once completed
+        if (targetSectionIdx < currentSectionIndex && completedSections.includes(targetSectionIdx)) {
+          toast({
+            title: 'Section Locked',
+            description: 'You cannot return to a completed section.',
+            variant: 'destructive',
+          });
+          return;
+        }
 
-      // Don't allow skipping ahead to future sections
-      if (targetSectionIdx > currentSectionIndex) {
-        toast({
-          title: 'Complete Current Section',
-          description: 'Please complete or skip the current section first.',
-          variant: 'destructive',
-        });
-        return;
+        // Don't allow skipping ahead to future sections
+        if (targetSectionIdx > currentSectionIndex) {
+          toast({
+            title: 'Complete Current Section',
+            description: 'Please complete or skip the current section first.',
+            variant: 'destructive',
+          });
+          return;
+        }
       }
     }
 
     await trackQuestionTime();
-    setCurrentIndex(newIndex);
+    setCurrentIndex(safeNewIndex);
     questionStartTime.current = Date.now();
   };
 
@@ -1037,12 +1066,13 @@ export default function TestPage() {
     setShowSectionComplete(false);
 
     // Move to next section
-    if (currentSectionIndex < sections.length - 1) {
+    if (currentSectionIndex < sections.length - 1 && sections[currentSectionIndex + 1].startIndex < questions.length) {
       const nextSection = sections[currentSectionIndex + 1];
-      const nextStage = currentSectionIndex + 2; 
+      const nextStage = currentSectionIndex + 2;
+      const nextStartIndex = clampIndex(nextSection.startIndex, questions.length);
 
       setCurrentSectionIndex(currentSectionIndex + 1);
-      setCurrentIndex(nextSection.startIndex);
+      setCurrentIndex(nextStartIndex);
       targetSectionTimeRef.current = Date.now() + (nextSection.durationMinutes * 60 * 1000);
       questionStartTime.current = Date.now();
 
@@ -1051,7 +1081,7 @@ export default function TestPage() {
         current_stage: nextStage,
         current_section: nextStage,
         current_section_index: nextStage - 1,
-        current_question_index: nextSection.startIndex,
+        current_question_index: nextStartIndex,
         active_session_id: sessionId,
         last_heartbeat_at: new Date().toISOString()
       }).eq('id', testId);
@@ -1078,10 +1108,11 @@ export default function TestPage() {
     setShowSectionComplete(false);
 
     // Move to next section
-    if (currentSectionIndex < sections.length - 1) {
+    if (currentSectionIndex < sections.length - 1 && sections[currentSectionIndex + 1].startIndex < questions.length) {
       const nextSection = sections[currentSectionIndex + 1];
+      const nextStartIndex = clampIndex(nextSection.startIndex, questions.length);
       setCurrentSectionIndex(currentSectionIndex + 1);
-      setCurrentIndex(nextSection.startIndex);
+      setCurrentIndex(nextStartIndex);
       targetSectionTimeRef.current = Date.now() + (nextSection.durationMinutes * 60 * 1000);
       questionStartTime.current = Date.now();
 
@@ -1359,7 +1390,7 @@ export default function TestPage() {
     );
   }
 
-  if (!test || (questions.length === 0 && !isLoading)) {
+  if (!test || questions.length === 0 || !currentQuestion) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4 text-center">
         <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center mb-4">
@@ -1722,7 +1753,7 @@ export default function TestPage() {
                    </div>
 
                    <div className="flex gap-2">
-                      {currentQuestion.is_reported_by_user ? (
+                      {currentQuestion?.is_reported_by_user ? (
                           <div className="flex items-center gap-1.5 px-3 py-1 bg-rose-50 border border-rose-100 rounded-xl text-rose-600 h-9">
                               <AlertTriangle size={14} />
                               <span className="text-[9px] font-black uppercase tracking-widest">Reported</span>

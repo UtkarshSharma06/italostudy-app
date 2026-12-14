@@ -105,16 +105,20 @@ export default function MobileSectionedTest() {
     const sectionQuestions = (() => {
         if (sections.length === 0 || allQuestions.length === 0) return [];
 
+        const safeSec = Math.max(1, Math.min(currentSection, sections.length));
         // Calculate the slice for the current section
         let startIndex = 0;
-        for (let i = 0; i < currentSection - 1; i++) {
-            startIndex += sections[i].questionCount;
+        for (let i = 0; i < safeSec - 1 && i < sections.length; i++) {
+            startIndex += sections[i]?.questionCount || 0;
         }
-        const currentCount = sections[currentSection - 1]?.questionCount || 0;
+        const currentCount = sections[safeSec - 1]?.questionCount || 0;
         return allQuestions.slice(startIndex, startIndex + currentCount);
     })();
 
-    const currentQuestion = sectionQuestions[currentQuestionIndex];
+    const safeQuestionIdx = sectionQuestions.length > 0
+        ? Math.max(0, Math.min(Number.isFinite(currentQuestionIndex) ? Math.trunc(currentQuestionIndex) : 0, sectionQuestions.length - 1))
+        : 0;
+    const currentQuestion = sectionQuestions[safeQuestionIdx];
     const currentSectionInfo = sections.find(s => s.number === currentSection);
 
     useEffect(() => {
@@ -529,13 +533,32 @@ export default function MobileSectionedTest() {
                         });
 
                         const totalCounted = actualCounts.reduce((a: number, b: number) => a + b, 0);
-                        if (totalCounted === finalQuestions.length && totalCounted > 0) {
-                            // All questions mapped — use real counts
-                            dynamicSections = dynamicSections.map((s, i) => ({
-                                ...s,
-                                questionCount: actualCounts[i] > 0 ? actualCounts[i] : s.questionCount
-                            }));
+                        if (totalCounted > 0) {
+                            dynamicSections = dynamicSections
+                                .map((s, i) => ({ ...s, questionCount: actualCounts[i] }))
+                                .filter((s) => s.questionCount > 0);
                         }
+                    }
+
+                    // Guarantee section counts never overrun finalQuestions.length
+                    let remainingQuestions = finalQuestions.length;
+                    dynamicSections = dynamicSections
+                        .map((s) => {
+                            const capped = Math.max(0, Math.min(s.questionCount, remainingQuestions));
+                            remainingQuestions -= capped;
+                            return { ...s, questionCount: capped };
+                        })
+                        .filter((s) => s.questionCount > 0)
+                        .map((s, idx) => ({ ...s, number: idx + 1 }));
+
+                    if (dynamicSections.length === 0 && finalQuestions.length > 0) {
+                        dynamicSections = [{
+                            number: 1,
+                            name: examConfig?.sections?.[0]?.name || 'General',
+                            questionCount: finalQuestions.length,
+                            durationMinutes: examConfig?.sections?.[0]?.durationMinutes || testData.time_limit_minutes || 60,
+                            icon: '📝'
+                        }];
                     }
                 } else {
                     let currentSectionName = '';
@@ -558,13 +581,18 @@ export default function MobileSectionedTest() {
                     });
                 }
                 setSections(dynamicSections);
+                const safeRestoredSection = dynamicSections.length > 0
+                    ? Math.max(1, Math.min(Number(restoredSection) || 1, dynamicSections.length))
+                    : 1;
+                // Always restore via section number fallback if dynamicSections was filtered
+                setCurrentSection(safeRestoredSection);
 
                 // Restore relative index
                 if (restoredQuestionIdx !== null && restoredQuestionIdx !== undefined) {
                     let offset = 0;
-                    for (let i = 0; i < restoredSection - 1; i++) offset += dynamicSections[i]?.questionCount || 0;
-                    const relativeIndex = Math.max(0, restoredQuestionIdx - offset);
-                    const currentSecCount = dynamicSections[restoredSection - 1]?.questionCount || 0;
+                    for (let i = 0; i < safeRestoredSection - 1; i++) offset += dynamicSections[i]?.questionCount || 0;
+                    const relativeIndex = Math.max(0, (Number(restoredQuestionIdx) || 0) - offset);
+                    const currentSecCount = dynamicSections[safeRestoredSection - 1]?.questionCount || 0;
                     setCurrentQuestionIndex(Math.min(relativeIndex, Math.max(0, currentSecCount - 1)));
                 }
 
@@ -573,7 +601,7 @@ export default function MobileSectionedTest() {
                 if (restoredSectionTime !== null && restoredSectionTime !== undefined) {
                     targetSectionTimeRef.current = Date.now() + (restoredSectionTime * 1000);
                 } else {
-                    const currentSecConfig = dynamicSections.find(s => s.number === restoredSection);
+                    const currentSecConfig = dynamicSections.find(s => s.number === safeRestoredSection);
                     if (currentSecConfig && currentSecConfig.durationMinutes) {
                         targetSectionTimeRef.current = Date.now() + (currentSecConfig.durationMinutes * 60 * 1000);
                     }
@@ -761,6 +789,12 @@ export default function MobileSectionedTest() {
     const completeSection = async () => {
         setIsSubmitting(true);
         try {
+            // Check if this was the last section BEFORE advancing pointers past the last section
+            if (currentSection >= sections.length) {
+                await finishTest();
+                return;
+            }
+
             // Mark section as completed (ONLY if not IMAT)
             const isImat = test.exam_type === 'imat-prep';
             const newCompletedSections = isImat ? completedSections : [...completedSections, currentSection];
@@ -770,6 +804,7 @@ export default function MobileSectionedTest() {
             for (let i = 0; i < currentSection; i++) {
                 nextSectionStartIndex += (sections[i]?.questionCount || 0);
             }
+            nextSectionStartIndex = Math.max(0, Math.min(nextSectionStartIndex, Math.max(0, allQuestions.length - 1)));
 
             // Update test record
             await (supabase as any)
@@ -782,26 +817,21 @@ export default function MobileSectionedTest() {
                 })
                 .eq('id', id);
 
-            // Check if this was the last section
-            if (currentSection >= sections.length) {
-                await finishTest();
-            } else {
-                // Move to next section
-                setCompletedSections(newCompletedSections);
-                setCurrentSection(currentSection + 1);
-                setCurrentQuestionIndex(0);
-                setShowConfirmModal(false);
-                
-                // Set new target section time for the upcoming section
-                const nextSec = sections[currentSection];
-                if (nextSec && nextSec.durationMinutes) {
-                    targetSectionTimeRef.current = Date.now() + (nextSec.durationMinutes * 60 * 1000);
-                }
-                
-                setTimeout(() => {
-                    saveProgress();
-                }, 100);
+            // Move to next section
+            setCompletedSections(newCompletedSections);
+            setCurrentSection(currentSection + 1);
+            setCurrentQuestionIndex(0);
+            setShowConfirmModal(false);
+
+            // Set new target section time for the upcoming section
+            const nextSec = sections[currentSection];
+            if (nextSec && nextSec.durationMinutes) {
+                targetSectionTimeRef.current = Date.now() + (nextSec.durationMinutes * 60 * 1000);
             }
+
+            setTimeout(() => {
+                saveProgress();
+            }, 100);
         } catch (e: any) {
             toast({ title: "Error", description: e.message, variant: "destructive" });
         } finally {

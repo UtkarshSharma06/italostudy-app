@@ -133,12 +133,10 @@ export default function MobileTest() {
                 targetTotalTimeRef.current = Date.now() + Math.max(0, endTime - Date.now());
             }
 
-            if (testData.current_question_index !== null && testData.current_question_index !== undefined) {
-                setCurrentIndex(testData.current_question_index);
-            }
-
-            if (testData.current_section_index !== null && testData.current_section_index !== undefined) {
-                setCurrentSectionIndex(testData.current_section_index);
+            const rawIdx = Number(testData.current_question_index);
+            const rawSecIdx = Number(testData.current_section_index);
+            if (Number.isFinite(rawSecIdx)) {
+                setCurrentSectionIndex(Math.max(0, Math.trunc(rawSecIdx)));
             }
 
             const qData = questionsRes.data || [];
@@ -190,6 +188,11 @@ export default function MobileTest() {
                 }));
 
                 setQuestions(processedQuestions);
+                setCurrentIndex(
+                    Number.isFinite(rawIdx) && processedQuestions.length > 0
+                        ? Math.max(0, Math.min(Math.trunc(rawIdx), processedQuestions.length - 1))
+                        : 0
+                );
                 setIsLoading(false); // INTERACTIVE ASAP
 
                 // 3. BACKGROUND FALLBACKS (Passages/Media)
@@ -583,7 +586,12 @@ export default function MobileTest() {
         );
     }
 
-    if (!test || questions.length === 0) {
+    const safeCurrentIndex = questions.length > 0
+        ? Math.max(0, Math.min(Number.isFinite(currentIndex) ? Math.trunc(currentIndex) : 0, questions.length - 1))
+        : 0;
+    const currentQuestion = questions[safeCurrentIndex];
+
+    if (!test || questions.length === 0 || !currentQuestion) {
         return (
             <div className="h-screen flex flex-col items-center justify-center bg-background p-8 text-center text-slate-900 dark:text-slate-100">
                 <div className="w-20 h-20 bg-slate-100 dark:bg-slate-800 rounded-[2.5rem] flex items-center justify-center mb-6">
@@ -602,8 +610,7 @@ export default function MobileTest() {
         );
     }
 
-    const currentQuestion = questions[currentIndex];
-    const progress = ((currentIndex + 1) / questions.length) * 100;
+    const progress = ((safeCurrentIndex + 1) / questions.length) * 100;
 
     return (
         <div className="flex flex-col h-screen bg-background text-foreground overflow-hidden">
@@ -708,7 +715,7 @@ export default function MobileTest() {
                                 Question {currentIndex + 1}
                             </span>
                             <span className="px-3 py-1 bg-slate-50 dark:bg-muted text-slate-400 text-[8px] font-black uppercase tracking-widest rounded-lg border border-slate-100 dark:border-border">
-                                {currentQuestion.difficulty || 'Standard'}
+                                {currentQuestion?.difficulty || 'Standard'}
                             </span>
                         </div>
                         <div className="flex gap-2">

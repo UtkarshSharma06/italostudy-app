@@ -192,11 +192,11 @@ export default function BookStore({ isMobileLayout }: { isMobileLayout?: boolean
 
         if (sortBy === 'price_low') {
             list = [...list].sort(
-                (a, b) => Number(a.discount_price || a.price || 0) - Number(b.discount_price || b.price || 0)
+                (a, b) => Number(a.price || 0) - Number(b.price || 0)
             );
         } else if (sortBy === 'price_high') {
             list = [...list].sort(
-                (a, b) => Number(b.discount_price || b.price || 0) - Number(a.discount_price || a.price || 0)
+                (a, b) => Number(b.price || 0) - Number(a.price || 0)
             );
         }
         return list;
@@ -266,8 +266,8 @@ export default function BookStore({ isMobileLayout }: { isMobileLayout?: boolean
         const catName = (prod.category_id && categoryMap.get(prod.category_id)?.name) || 'Study Material';
         const isIncludedInPlus = plusIncludedIds.has(prod.id);
 
-        const basePrice = Number(prod.price || 0);
-        const salePrice = Number(prod.discount_price || prod.price || 0);
+        const salePrice = Number(prod.price || 0);
+        const basePrice = Number(prod.discount_price || 0);
         const regionalFinal = getRegionalPrice(salePrice);
         const regionalOrig = getRegionalPrice(basePrice);
         const hasDiscount = basePrice > 0 && salePrice > 0 && salePrice < basePrice;

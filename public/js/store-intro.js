@@ -2,139 +2,177 @@
   const STORE_ICON =
     'data:image/svg+xml;utf8,' +
     encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B5CF6"/><stop offset="1" stop-color="#4C1D95"/></linearGradient></defs><rect width="512" height="512" rx="124" fill="url(#sg)"/><ellipse cx="256" cy="-30" rx="340" ry="170" fill="#fff" opacity=".16"/><path d="M126 172c0-20 14-34 34-34 40 0 74 16 96 42 22-26 56-42 96-42 20 0 34 14 34 34v186c0 16-14 28-30 26-34-4-68 10-100 34-32-24-66-38-100-34-16 2-30-10-30-26V172z" fill="none" stroke="#fff" stroke-width="34" stroke-linejoin="round"/><path d="M256 180v202" stroke="#FFD24D" stroke-width="26" stroke-linecap="round"/><circle cx="364" cy="148" r="34" fill="#FFD24D"/></svg>'
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1D1D1F"/><stop offset="1" stop-color="#3A3A3C"/></linearGradient></defs><rect width="512" height="512" rx="124" fill="url(#sg)"/><path d="M126 172c0-20 14-34 34-34 40 0 74 16 96 42 22-26 56-42 96-42 20 0 34 14 34 34v186c0 16-14 28-30 26-34-4-68 10-100 34-32-24-66-38-100-34-16 2-30-10-30-26V172z" fill="none" stroke="#fff" stroke-width="32" stroke-linejoin="round"/><path d="M256 180v202" stroke="#fff" stroke-width="24" stroke-linecap="round" opacity=".55"/></svg>'
     );
 
-  const CSS = `
-  .sti-bd{position:fixed;inset:0;z-index:9998;background:radial-gradient(1100px 760px at 50% 42%,rgba(42,20,88,.44),rgba(11,8,26,.68));backdrop-filter:blur(10px) saturate(1.15);-webkit-backdrop-filter:blur(10px) saturate(1.15);opacity:0;transition:opacity .42s ease}
-  .sti-bd.on{opacity:1}
-  .sti-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;pointer-events:none;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-  .sti{position:relative;width:min(1080px,100%);border-radius:30px;background:#fff;color:#0F172A;pointer-events:auto;overflow:hidden;
-    box-shadow:0 60px 140px -40px rgba(38,16,96,.62),0 0 0 1px rgba(109,40,217,.1);transform:translateY(28px) scale(.95);opacity:0;
-    transition:transform .68s cubic-bezier(.16,1.25,.3,1),opacity .35s ease;will-change:transform,clip-path}
-  .sti.on{transform:none;opacity:1}
-  .sti-in{transition:transform .25s ease,filter .25s ease,opacity .25s}
-  .sti-grid{display:grid;grid-template-columns:420px 1fr;min-height:610px}
-  .sti-l{padding:34px 32px 30px;display:flex;flex-direction:column;background:#fff}
-  .sti-badge{align-self:flex-start;display:inline-flex;align-items:center;gap:9px;padding:5px 14px 5px 5px;border-radius:999px;background:linear-gradient(90deg,#F5F3FF,#FFFBEB);border:1px solid #DDD6FE;font-size:11px;font-weight:800;letter-spacing:.08em;color:#5B21B6}
-  .sti-badge img{width:24px;height:24px;border-radius:7px}
-  .sti-badge b{background:linear-gradient(90deg,#6D28D9,#DB2777);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .sti-h{margin:16px 0 0;font-size:35px;line-height:1.05;font-weight:800;letter-spacing:-.04em;color:#0F172A}
-  .sti-h em{font-style:normal;background:linear-gradient(92deg,#6D28D9 10%,#9333EA 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .sti-p{margin:12px 0 0;font-size:14.2px;line-height:1.55;color:#475569}
-  .sti-tabs{margin:20px 0 0;display:flex;flex-direction:column;gap:6px}
-  .sti-tab{position:relative;display:flex;gap:12px;align-items:flex-start;padding:11px 12px;border-radius:16px;cursor:pointer;transition:background .28s}
-  .sti-tab:hover{background:#FAF8FF}
-  .sti-tab.on{background:#F4F0FF}
-  .sti-tab i{flex:none;width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:16px;background:#F1F5F9;transition:all .3s}
-  .sti-tab.on i{background:linear-gradient(160deg,#8B5CF6,#6D28D9);box-shadow:0 8px 18px -8px rgba(109,40,217,.85)}
-  .sti-tab b{display:block;font-size:14px;font-weight:750;letter-spacing:-.01em;margin-top:1px;color:#0F172A}
-  .sti-tab span{display:block;font-size:12.6px;line-height:1.42;color:#64748B;max-height:0;overflow:hidden;opacity:0;transition:max-height .45s ease,opacity .35s ease,margin .35s}
-  .sti-tab.on span{max-height:64px;opacity:1;margin-top:3px}
-  .sti-tab .bar{position:absolute;left:60px;right:14px;bottom:5px;height:3px;border-radius:2px;background:#E9E2FE;overflow:hidden;opacity:0;transition:opacity .3s}
-  .sti-tab.on .bar{opacity:1}
-  .sti-tab .bar u{display:block;height:100%;width:0;background:linear-gradient(90deg,#7C3AED,#EC4899)}
-  .sti-cta{margin-top:auto;padding-top:20px;display:flex;gap:10px}
-  .sti-btn{border:0;cursor:pointer;font:inherit;font-weight:800;font-size:14px;border-radius:14px;padding:14px 18px;transition:transform .15s ease,box-shadow .25s ease,background .2s}
-  .sti-btn:active{transform:scale(.97)}
-  .sti-go{flex:1;background:linear-gradient(135deg,#8B5CF6,#6D28D9);color:#fff;box-shadow:0 14px 28px -12px rgba(109,40,217,.85),inset 0 1px 0 rgba(255,255,255,.28)}
-  .sti-go:hover{box-shadow:0 18px 36px -12px rgba(109,40,217,.95),inset 0 1px 0 rgba(255,255,255,.32);transform:translateY(-1px)}
-  .sti-later{background:#F3F4F6;color:#334155}.sti-later:hover{background:#E5E7EB}
-  .sti-x{position:absolute;right:16px;top:16px;z-index:8;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.9);backdrop-filter:blur(8px);cursor:pointer;display:flex;align-items:center;justify-content:center;color:#475569;box-shadow:0 4px 14px -6px rgba(0,0,0,.22),0 0 0 1px rgba(15,23,42,.08);transition:transform .2s,background .2s}
-  .sti-x:hover{transform:rotate(90deg);background:#fff}
+  const CENTS_BOOKS = [
+    { title: 'Biology', pages: '169 pages', img: '/images/store-books/cents-biology.webp' },
+    { title: 'Chemistry', pages: '137 pages', img: '/images/store-books/cents-chemistry.webp' },
+    { title: 'Mathematics', pages: '115 pages', img: '/images/store-books/cents-mathematics.webp' },
+    { title: 'Physics', pages: '114 pages', img: '/images/store-books/cents-physics.webp' },
+    { title: 'Reasoning & Data', pages: '76 pages', img: '/images/store-books/cents-reasoning.webp' },
+    { title: 'Reading Comp.', pages: '96 pages', img: '/images/store-books/cents-reading.webp' },
+  ];
 
-  .sti-r{position:relative;background:radial-gradient(680px 480px at 88% 0%,#EDE9FE 0%,transparent 62%),radial-gradient(560px 460px at 0% 100%,#FEF3C7 0%,transparent 58%),#F8F7FC;padding:28px;display:flex;align-items:center;justify-content:center}
-  .sti-win{position:relative;width:100%;height:536px;border-radius:22px;background:#fff;box-shadow:0 36px 80px -38px rgba(46,16,101,.42),0 0 0 1px rgba(109,40,217,.1);overflow:hidden}
-  .sti-chrome{height:44px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid #F1EEF9;background:#FDFCFF}
-  .sti-chrome i{width:10.5px;height:10.5px;border-radius:50%}
-  .sti-url{margin:0 auto;transform:translateX(-18px);display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:#4C1D95;background:#F5F3FF;border:1px solid #EDE9FE;padding:5px 14px;border-radius:999px}
-  .sti-url img{width:16px;height:16px;border-radius:4px}
-  .sti-stage{position:absolute;left:0;right:0;top:44px;bottom:0}
-  .sti-pane{position:absolute;inset:0;padding:22px;opacity:0;transform:translateY(14px) scale(.985);transition:opacity .48s ease,transform .58s cubic-bezier(.2,1,.3,1);pointer-events:none;display:flex;flex-direction:column}
+  const IMAT_BOOKS = [
+    { title: 'Reading & GK', meta: 'Book 1 · 102p', img: '/images/store-books/imat-reading.webp' },
+    { title: 'Logical Reasoning', meta: 'Book 2 · 86p', img: '/images/store-books/imat-reasoning.webp' },
+    { title: 'Biology', meta: 'Book 3 · 141p', img: '/images/store-books/imat-biology.webp' },
+    { title: 'Chemistry', meta: 'Book 4 · 114p', img: '/images/store-books/imat-chemistry.webp' },
+    { title: 'Physics & Math', meta: 'Book 5 · 100p', img: '/images/store-books/imat-physics-math.webp' },
+  ];
+
+  const ICON_BOOK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>';
+  const ICON_LAYERS = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>';
+  const ICON_TARGET = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>';
+  const ICON_TAG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>';
+
+  const CSS = `
+  .sti-bd{position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.52);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);opacity:0;transition:opacity .38s ease}
+  .sti-bd.on{opacity:1}
+  .sti-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;pointer-events:none;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  .sti{position:relative;width:min(1060px,100%);border-radius:28px;background:#fff;color:#1D1D1F;pointer-events:auto;overflow:hidden;
+    box-shadow:0 48px 120px -24px rgba(0,0,0,.38),0 0 0 1px rgba(0,0,0,.07);transform:translateY(22px) scale(.96);opacity:0;
+    transition:transform .56s cubic-bezier(.16,1,.3,1),opacity .32s ease;will-change:transform,clip-path}
+  .sti.on{transform:none;opacity:1}
+  .sti-in{transition:transform .25s ease,opacity .25s}
+  .sti-grid{display:grid;grid-template-columns:388px 1fr;min-height:600px}
+
+  /* Left Editorial Column */
+  .sti-l{padding:36px 32px 30px;display:flex;flex-direction:column;background:#fff;border-right:1px solid rgba(0,0,0,.06)}
+  .sti-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6E6E73}
+  .sti-eyebrow-dot{width:6px;height:6px;border-radius:50%;background:#1D1D1F}
+  .sti-h{margin:14px 0 0;font-size:32px;line-height:1.08;font-weight:700;letter-spacing:-.035em;color:#1D1D1F}
+  .sti-h span{display:block;color:#6E6E73;font-weight:600}
+  .sti-p{margin:12px 0 0;font-size:13.5px;line-height:1.55;color:#6E6E73}
+
+  .sti-tabs{margin:22px 0 0;display:flex;flex-direction:column;gap:4px}
+  .sti-tab{position:relative;display:flex;gap:12px;align-items:flex-start;padding:11px 12px;border-radius:14px;cursor:pointer;transition:background .22s ease}
+  .sti-tab:hover{background:#F5F5F7}
+  .sti-tab.on{background:#F5F5F7}
+  .sti-tab i{flex:none;width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-style:normal;background:#fff;color:#6E6E73;border:1px solid rgba(0,0,0,.08);transition:all .24s ease}
+  .sti-tab.on i{background:#1D1D1F;color:#fff;border-color:#1D1D1F}
+  .sti-tab b{display:block;font-size:13.5px;font-weight:650;letter-spacing:-.01em;margin-top:1px;color:#1D1D1F}
+  .sti-tab span{display:block;font-size:12px;line-height:1.45;color:#6E6E73;max-height:0;overflow:hidden;opacity:0;transition:max-height .36s ease,opacity .28s ease,margin .28s}
+  .sti-tab.on span{max-height:60px;opacity:1;margin-top:3px}
+  .sti-tab .bar{position:absolute;left:56px;right:12px;bottom:4px;height:2px;border-radius:2px;background:rgba(0,0,0,.07);overflow:hidden;opacity:0;transition:opacity .25s}
+  .sti-tab.on .bar{opacity:1}
+  .sti-tab .bar u{display:block;height:100%;width:0;background:#1D1D1F}
+
+  /* Mobile preview strip (only visible < 760px) */
+  .sti-mstrip{display:none;gap:10px;overflow-x:auto;padding:4px 0 6px;margin-top:16px;-webkit-overflow-scrolling:touch}
+  .sti-mstrip::-webkit-scrollbar{display:none}
+  .sti-mcard{flex:none;width:96px;border-radius:12px;overflow:hidden;background:#F5F5F7;border:1px solid rgba(0,0,0,.07)}
+  .sti-mcard img{width:96px;height:96px;object-fit:cover;display:block}
+  .sti-mcard div{padding:6px 7px;font-size:10.5px;font-weight:600;color:#1D1D1F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .sti-cta{margin-top:auto;padding-top:20px;display:flex;gap:10px}
+  .sti-btn{border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13.5px;letter-spacing:-.01em;border-radius:999px;padding:13px 20px;transition:transform .16s ease,background .2s ease,opacity .2s}
+  .sti-btn:active{transform:scale(.97)}
+  .sti-go{flex:1;background:#1D1D1F;color:#fff;box-shadow:0 8px 20px -8px rgba(0,0,0,.45)}
+  .sti-go:hover{background:#000}
+  .sti-later{background:#F5F5F7;color:#1D1D1F}.sti-later:hover{background:#E8E8ED}
+
+  .sti-x{position:absolute;right:16px;top:16px;z-index:8;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.06);cursor:pointer;display:flex;align-items:center;justify-content:center;color:#1D1D1F;transition:background .18s,transform .18s}
+  .sti-x:hover{background:rgba(0,0,0,.12);transform:scale(1.04)}
+
+  /* Right Stage Showcase */
+  .sti-r{position:relative;background:#F5F5F7;padding:24px;display:flex;align-items:center;justify-content:center}
+  .sti-win{position:relative;width:100%;height:552px;border-radius:20px;background:#fff;box-shadow:0 24px 60px -24px rgba(0,0,0,.16),0 0 0 1px rgba(0,0,0,.06);overflow:hidden;display:flex;flex-direction:column}
+  .sti-chrome{height:40px;flex:none;display:flex;align-items:center;gap:7px;padding:0 16px;border-bottom:1px solid rgba(0,0,0,.06);background:rgba(250,250,252,.92)}
+  .sti-chrome i{width:9px;height:9px;border-radius:50%;background:#E5E5EA}
+  .sti-url{margin:0 auto;transform:translateX(-14px);font-size:11.5px;font-weight:600;color:#6E6E73;background:#F5F5F7;padding:4px 14px;border-radius:999px;letter-spacing:-.01em}
+  .sti-stage{position:relative;flex:1;overflow:hidden}
+  .sti-pane{position:absolute;inset:0;padding:20px 22px;opacity:0;transform:translateY(10px);transition:opacity .38s ease,transform .44s cubic-bezier(.2,1,.3,1);pointer-events:none;display:flex;flex-direction:column}
   .sti-pane.on{opacity:1;transform:none;pointer-events:auto}
 
-  /* Pane 1: European Bookshelf + Page Flip */
-  .sti-shelf-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
-  .sti-shelf-hdr b{font-size:13.5px;font-weight:800;color:#0F172A}
-  .sti-pill-g{font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;background:#ECFDF5;color:#047857;border:1px solid #A7F3D0}
-  .sti-books{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin-top:4px}
-  .sti-bk{position:relative;border-radius:12px 14px 14px 12px;padding:12px 10px;color:#fff;min-height:164px;display:flex;flex-direction:column;justify-content:space-between;
-    box-shadow:-4px 0 0 rgba(0,0,0,.18) inset,0 16px 26px -14px rgba(15,23,42,.45);transform:translateY(26px) rotate(-2deg);opacity:0;transition:all .55s cubic-bezier(.2,1.25,.3,1)}
-  .sti-bk.on{transform:translateY(0) rotate(0);opacity:1}
-  .sti-bk:hover{transform:translateY(-6px) rotate(-1deg)!important}
-  .sti-bk small{font-size:9px;font-weight:800;letter-spacing:.1em;opacity:.85;text-transform:uppercase}
-  .sti-bk strong{font-size:13.5px;line-height:1.18;font-weight:900;display:block;margin-top:4px}
-  .sti-bk span{font-size:10px;font-weight:700;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.22);align-self:flex-start}
-  .sti-peek{margin-top:16px;flex:1;border-radius:16px;background:linear-gradient(135deg,#FAF8FF,#FFFFFF);border:1px solid #E9E2FE;padding:16px;display:flex;gap:14px;align-items:center;
-    opacity:0;transform:translateY(12px);transition:all .5s ease}
-  .sti-peek.on{opacity:1;transform:none}
-  .sti-page{width:84px;height:108px;flex:none;border-radius:8px;background:#FFFDF7;border:1px solid #E2E8F0;box-shadow:0 10px 22px -12px rgba(15,23,42,.3);padding:9px;display:flex;flex-direction:column;gap:6px}
-  .sti-page i{display:block;height:5px;border-radius:3px;background:#DDD6FE}
-  .sti-page i.w{background:#E2E8F0}
-  .sti-peek-copy b{display:block;font-size:13.5px;font-weight:800;color:#0F172A;margin-bottom:4px}
-  .sti-peek-copy p{margin:0;font-size:12px;line-height:1.45;color:#475569}
-  .sti-peek-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-  .sti-peek-tags span{font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:999px;background:#F3EEFF;color:#5B21B6}
+  .sti-shdr{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+  .sti-shdr b{font-size:15px;font-weight:700;letter-spacing:-.02em;color:#1D1D1F}
+  .sti-shdr span{font-size:11.5px;font-weight:600;color:#6E6E73}
 
-  /* Pane 2: Mock Simulator */
-  .sti-qcard{background:#FAF8FF;border:1px solid #E9E2FE;border-radius:16px;padding:16px}
-  .sti-qmeta{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;color:#6D28D9;margin-bottom:8px}
-  .sti-qt{font-size:13.5px;font-weight:700;color:#0F172A;line-height:1.45}
-  .sti-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-  .sti-opt{padding:10px 12px;border-radius:11px;background:#fff;border:1.5px solid #E2E8F0;font-size:12.5px;font-weight:700;color:#334155;transition:all .35s}
-  .sti-opt.hit{border-color:#18B26B;background:#ECFDF5;color:#065F46;transform:scale(1.02);box-shadow:0 8px 18px -10px rgba(24,178,107,.55)}
-  .sti-sol{margin-top:12px;border-radius:14px;background:#0F172A;color:#fff;padding:14px 16px;opacity:0;transform:translateY(10px);transition:all .45s ease}
-  .sti-sol.on{opacity:1;transform:none}
-  .sti-sol small{display:block;font-size:10px;font-weight:800;letter-spacing:.08em;color:#FFD24D;margin-bottom:4px}
-  .sti-sol p{margin:0;font-size:12.5px;line-height:1.5;color:#E2E8F0}
-  .sti-statbar{margin-top:auto;display:flex;gap:8px}
-  .sti-statbar div{flex:1;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:10px;text-align:center}
-  .sti-statbar b{display:block;font-size:16px;font-weight:900;color:#6D28D9}
-  .sti-statbar span{font-size:10.5px;font-weight:700;color:#64748B}
+  /* Pane 0: 6 Real CEnT-S Book Covers (3x2 grid) */
+  .sti-cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;flex:1;align-content:start}
+  .sti-bitem{display:flex;flex-direction:column;cursor:pointer;opacity:0;transform:translateY(14px);transition:opacity .4s ease,transform .45s cubic-bezier(.2,1.15,.3,1)}
+  .sti-bitem.on{opacity:1;transform:none}
+  .sti-bthumb{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#F5F5F7;box-shadow:0 8px 20px -10px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.06);transition:transform .28s cubic-bezier(.2,1,.3,1),box-shadow .28s ease}
+  .sti-bitem:hover .sti-bthumb{transform:translateY(-3px) scale(1.02);box-shadow:0 16px 30px -12px rgba(0,0,0,.28),0 0 0 1px rgba(0,0,0,.08)}
+  .sti-bthumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .sti-bmeta{display:flex;justify-content:space-between;align-items:center;padding:7px 2px 0;gap:6px}
+  .sti-bmeta strong{font-size:12px;font-weight:650;color:#1D1D1F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sti-bmeta small{font-size:11px;font-weight:500;color:#6E6E73;flex:none}
 
-  /* Pane 3: Instant Digital Unlock */
-  .sti-flow{display:flex;flex-direction:column;gap:14px;height:100%;justify-content:center}
-  .sti-stepcard{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:#fff;border:1.5px solid #E2E8F0;
-    box-shadow:0 14px 30px -22px rgba(15,23,42,.35);opacity:0;transform:translateX(-14px);transition:all .48s cubic-bezier(.2,1.2,.3,1)}
-  .sti-stepcard.on{opacity:1;transform:none;border-color:#DDD6FE}
-  .sti-stepico{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none;background:#F5F3FF}
-  .sti-stepcard b{display:block;font-size:13.5px;font-weight:800;color:#0F172A}
-  .sti-stepcard span{display:block;font-size:12px;color:#64748B;margin-top:2px}
-  .sti-stepcard em{margin-left:auto;font-style:normal;font-size:10.5px;font-weight:800;padding:4px 9px;border-radius:999px;background:#ECFDF5;color:#047857;flex:none}
+  /* Pane 1: 5 Real IMAT Book Covers */
+  .sti-igrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:6px;align-items:start}
+  .sti-icard{display:flex;flex-direction:column;cursor:pointer;opacity:0;transform:translateY(18px);transition:opacity .42s ease,transform .48s cubic-bezier(.2,1.15,.3,1)}
+  .sti-icard.on{opacity:1;transform:none}
+  .sti-icover{aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#F5F5F7;box-shadow:0 12px 24px -10px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.08);transition:transform .28s ease,box-shadow .28s ease}
+  .sti-icard:hover .sti-icover{transform:translateY(-5px);box-shadow:0 18px 34px -12px rgba(0,0,0,.32)}
+  .sti-icover img{width:100%;height:100%;object-fit:cover;display:block}
+  .sti-icard strong{font-size:11.5px;font-weight:650;color:#1D1D1F;margin-top:8px;line-height:1.25}
+  .sti-icard small{font-size:10.5px;color:#6E6E73;margin-top:2px}
+  .sti-inote{margin-top:auto;border-radius:14px;background:#F5F5F7;border:1px solid rgba(0,0,0,.06);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:14px}
+  .sti-inote b{display:block;font-size:13px;font-weight:650;color:#1D1D1F}
+  .sti-inote p{margin:2px 0 0;font-size:12px;color:#6E6E73}
+  .sti-inote-pill{flex:none;font-size:11px;font-weight:650;color:#1D1D1F;background:#fff;border:1px solid rgba(0,0,0,.08);padding:6px 12px;border-radius:999px}
 
-  /* Pane 4: Bundle + LAUNCH20 Golden Ticket */
-  .sti-bcard{border-radius:18px;background:linear-gradient(140deg,#1E1B4B,#4C1D95);color:#fff;padding:18px;box-shadow:0 24px 50px -24px rgba(46,16,101,.7);opacity:0;transform:scale(.96);transition:all .45s ease}
-  .sti-bcard.on{opacity:1;transform:none}
-  .sti-btop{display:flex;justify-content:space-between;align-items:center}
-  .sti-btop span{font-size:10px;font-weight:900;letter-spacing:.1em;padding:4px 9px;border-radius:999px;background:#FFD24D;color:#1E1B4B}
-  .sti-btitle{font-size:18px;font-weight:900;margin:10px 0 4px}
-  .sti-bsub{font-size:12px;color:#DDD6FE;margin:0}
-  .sti-bprices{display:flex;align-items:baseline;gap:10px;margin-top:12px}
-  .sti-bprices strong{font-size:24px;font-weight:900;color:#FFD24D}
-  .sti-bprices s{font-size:13px;color:#C4B5FD}
-  .sti-ticket-box{margin-top:16px;padding:16px;border-radius:16px;background:#FFFDF7;border:2px dashed #A78BFA;display:flex;align-items:center;justify-content:space-between;gap:12px;
-    opacity:0;transform:translateY(12px);transition:all .5s ease}
-  .sti-ticket-box.on{opacity:1;transform:none}
-  .sti-tcode{font-size:20px;font-weight:900;letter-spacing:2.5px;color:#1E1B4B}
-  .sti-tbtn{border:0;cursor:pointer;padding:9px 14px;border-radius:10px;background:#6D28D9;color:#fff;font:800 12px Inter,system-ui;transition:background .2s}
-  .sti-tbtn.copied{background:#18B26B}
+  /* Pane 2: 2 Real Mock Series Covers */
+  .sti-mgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;align-content:start}
+  .sti-mockcard{display:flex;flex-direction:column;border-radius:16px;background:#F5F5F7;border:1px solid rgba(0,0,0,.07);overflow:hidden;cursor:pointer;opacity:0;transform:translateY(14px);transition:all .45s cubic-bezier(.2,1.1,.3,1)}
+  .sti-mockcard.on{opacity:1;transform:none}
+  .sti-mockcard:hover{transform:translateY(-3px);box-shadow:0 16px 32px -14px rgba(0,0,0,.18)}
+  .sti-mockimg{aspect-ratio:1/1;background:#fff;overflow:hidden}
+  .sti-mockimg img{width:100%;height:100%;object-fit:cover;display:block}
+  .sti-mockbody{padding:12px 14px}
+  .sti-mockbody strong{display:block;font-size:13px;font-weight:700;color:#1D1D1F}
+  .sti-mockbody span{display:block;font-size:11.5px;color:#6E6E73;margin-top:2px}
+  .sti-statbar{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-top:12px}
+  .sti-statbar div{background:#F5F5F7;border:1px solid rgba(0,0,0,.06);border-radius:12px;padding:10px 12px;text-align:center}
+  .sti-statbar b{display:block;font-size:15px;font-weight:700;color:#1D1D1F}
+  .sti-statbar span{font-size:11px;color:#6E6E73}
+
+  /* Pane 3: Bundles + Global Plus + LAUNCH20 */
+  .sti-bundle{border-radius:18px;background:#1D1D1F;color:#fff;padding:20px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;opacity:0;transform:scale(.98);transition:all .42s ease}
+  .sti-bundle.on{opacity:1;transform:none}
+  .sti-bcopy small{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#F5D061}
+  .sti-bcopy h3{margin:6px 0 4px;font-size:19px;font-weight:700;letter-spacing:-.02em;color:#fff}
+  .sti-bcopy p{margin:0;font-size:12.5px;line-height:1.45;color:#A1A1AA}
+  .sti-bfan{display:flex;align-items:center;flex:none}
+  .sti-bfan img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:2px solid #1D1D1F;box-shadow:0 10px 22px rgba(0,0,0,.45)}
+  .sti-bfan img+img{margin-left:-18px}
+  .sti-coupon{margin-top:14px;padding:16px 18px;border-radius:16px;background:#F5F5F7;border:1px solid rgba(0,0,0,.07);display:flex;align-items:center;justify-content:space-between;gap:12px;opacity:0;transform:translateY(10px);transition:all .42s ease}
+  .sti-coupon.on{opacity:1;transform:none}
+  .sti-tcode{font-size:18px;font-weight:800;letter-spacing:.12em;color:#1D1D1F;margin-top:2px;font-variant-numeric:tabular-nums}
+  .sti-tbtn{border:0;cursor:pointer;padding:9px 16px;border-radius:999px;background:#1D1D1F;color:#fff;font:600 12px -apple-system,BlinkMacSystemFont,sans-serif;transition:background .18s}
+  .sti-tbtn:hover{background:#000}
+  .sti-tbtn.copied{background:#047857}
+  .sti-perks{margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .sti-perk{padding:12px;border-radius:14px;border:1px solid rgba(0,0,0,.07);background:#fff}
+  .sti-perk b{display:block;font-size:12.5px;font-weight:650;color:#1D1D1F}
+  .sti-perk span{display:block;font-size:11px;color:#6E6E73;margin-top:2px;line-height:1.35}
 
   /* Flight orb + landing effects */
   .sti-zip{position:fixed;z-index:10000;pointer-events:none;overflow:visible}
   .sti-orb{position:fixed;z-index:10001;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden;will-change:transform}
   .sti-orb img{width:62%;opacity:0}
-  .sti-spark{position:fixed;z-index:10000;pointer-events:none;border-radius:50%;background:radial-gradient(circle,#fff 0%,#C4B5FD 45%,rgba(139,92,246,0) 75%)}
-  .sti-landed{animation:stiLand .9s cubic-bezier(.2,1.4,.3,1);position:relative;overflow:hidden}
-  .sti-landed:after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:50%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);animation:stiShine .9s ease .1s forwards}
+  .sti-spark{position:fixed;z-index:10000;pointer-events:none;border-radius:50%;background:radial-gradient(circle,#fff 0%,#CBD5E1 45%,rgba(148,163,184,0) 75%)}
+  .sti-landed{animation:stiLand .85s cubic-bezier(.2,1.35,.3,1);position:relative;overflow:hidden}
+  .sti-landed:after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:50%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.8),transparent);animation:stiShine .85s ease .1s forwards}
   @keyframes stiShine{to{left:120%}}
-  @keyframes stiLand{0%{transform:scale(1)}22%{transform:scale(1.18)}50%{transform:scale(.95)}75%{transform:scale(1.04)}100%{transform:scale(1)}}
-  .sti-ring{position:fixed;z-index:10000;pointer-events:none;border-radius:999px;border:2.5px solid #8B5CF6;animation:stiRing 1.1s cubic-bezier(.2,.8,.3,1) forwards}
-  @keyframes stiRing{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.75)}}
-  .sti-tip{position:fixed;z-index:10001;pointer-events:none;display:flex;align-items:center;gap:10px;padding:10px 14px 10px 10px;border-radius:14px;background:#1E1B4B;color:#fff;font:700 13px Inter,system-ui,sans-serif;white-space:nowrap;opacity:0;transform:translateY(-8px) scale(.96);transition:all .45s cubic-bezier(.2,1.3,.3,1);box-shadow:0 18px 40px -14px rgba(30,27,75,.6)}
+  @keyframes stiLand{0%{transform:scale(1)}22%{transform:scale(1.14)}50%{transform:scale(.96)}75%{transform:scale(1.03)}100%{transform:scale(1)}}
+  .sti-ring{position:fixed;z-index:10000;pointer-events:none;border-radius:999px;border:2px solid #1D1D1F;animation:stiRing 1s cubic-bezier(.2,.8,.3,1) forwards}
+  @keyframes stiRing{from{opacity:.75;transform:scale(1)}to{opacity:0;transform:scale(1.7)}}
+  .sti-tip{position:fixed;z-index:10001;pointer-events:none;display:flex;align-items:center;gap:10px;padding:10px 14px 10px 10px;border-radius:14px;background:#1D1D1F;color:#fff;font:600 13px -apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap;opacity:0;transform:translateY(-8px) scale(.96);transition:all .4s cubic-bezier(.2,1.25,.3,1);box-shadow:0 18px 40px -14px rgba(0,0,0,.45)}
   .sti-tip img{width:22px;height:22px;border-radius:6px}
   .sti-tip.on{opacity:1;transform:none}
-  @media (max-width:900px){.sti-grid{grid-template-columns:1fr}.sti-r{padding:16px}.sti-win{height:430px}.sti-tab span{display:none}.sti-h{font-size:29px}}
-  @media (max-width:600px){.sti-r{display:none}}
+
+  @media (max-width:960px){
+    .sti-grid{grid-template-columns:1fr;min-height:auto}
+    .sti-l{padding:24px 22px 20px;border-right:0}
+    .sti-h{font-size:26px}
+    .sti-tab span{display:none}
+    .sti-r{display:none}
+    .sti-mstrip{display:flex}
+  }
   `;
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -150,7 +188,10 @@
   }
 
   function open(opts = {}) {
-    const o = Object.assign({ target: '#store-sidebar-btn', storeUrl: 'https://store.italostudy.com', onceKey: null, storage: 'local', auto: false }, opts);
+    const o = Object.assign(
+      { target: '#store-sidebar-btn', storeUrl: 'https://store.italostudy.com', onceKey: null, storage: 'local', auto: false },
+      opts
+    );
     const getStore = () => {
       try {
         return o.storage === 'session' ? window.sessionStorage : window.localStorage;
@@ -174,90 +215,117 @@
     wrap.className = 'sti-wrap';
 
     const TABS = [
-      ['📚', 'Exam-Aligned Editions', 'Subject textbooks written directly around the latest CEnT-S & IMAT syllabi.', 6500],
-      ['🎯', '20 Full-Length Mock Packs', 'Exam-faithful papers with worked solutions & speed benchmarks.', 7000],
-      ['⚡', 'Instant PDF & Bundle Access', 'Unlock digital downloads in seconds inside My Orders right after checkout.', 6500],
-      ['🎟️', 'Launch Offer: Code LAUNCH20', 'Bundle subjects to save up to 74%, plus 20% off storewide.', 7500],
+      [ICON_BOOK, 'CEnT-S 2027 Theory Books', 'All 6 CISIA syllabus textbooks — 707 pages & 465+ solved questions.', 6500],
+      [ICON_LAYERS, 'IMAT 2027 Theory Library', '5 subject books covering Biology, Chemistry, Math, Physics & GK.', 6500],
+      [ICON_TARGET, '20-Mock Test Series', 'Pulse + International mocks and the progressive Mock Ladder.', 6500],
+      [ICON_TAG, 'Bundles & LAUNCH20', 'Save up to 68% with bundles, or unlock all books via Global Plus.', 7000],
+    ];
+
+    const mobileThumbs = [
+      { title: 'CEnT-S Biology', img: '/images/store-books/cents-biology.webp' },
+      { title: 'CEnT-S Physics', img: '/images/store-books/cents-physics.webp' },
+      { title: 'CEnT-S Chemistry', img: '/images/store-books/cents-chemistry.webp' },
+      { title: '20-Mock Bundle', img: '/images/store-books/cents-mega-mock-20.webp' },
+      { title: 'Mock Ladder', img: '/images/store-books/cents-mock-ladder.webp' },
+      { title: 'IMAT Biology', img: '/images/store-books/imat-biology.webp' },
     ];
 
     wrap.innerHTML = `
     <div class="sti" role="dialog" aria-modal="true" aria-labelledby="sti-title">
-      <button class="sti-x" aria-label="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="sti-x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <div class="sti-in"><div class="sti-grid">
         <div class="sti-l">
-          <span class="sti-badge"><img src="${STORE_ICON}" alt="">OFFICIAL EDITION SHOP · <b>ITALOSTUDY STORE</b></span>
-          <h2 class="sti-h" id="sti-title">Your prep bookshelf,<br>built for top ranks.<br><em>Visit the Book Store.</em></h2>
-          <p class="sti-p">Get exam-targeted theory books, 20-paper mock bundles, and instant watermarked PDFs curated for Italian entrance exams.</p>
+          <div class="sti-eyebrow"><span class="sti-eyebrow-dot"></span>ItaloStudy Book Store</div>
+          <h2 class="sti-h" id="sti-title">Built for the exam.<span>Read on any device.</span></h2>
+          <p class="sti-p">Official 2027 CEnT-S & IMAT theory books and mock bundles — delivered instantly to your library.</p>
+          <div class="sti-mstrip">
+            ${mobileThumbs.map((m) => `<div class="sti-mcard"><img src="${m.img}" alt="${m.title}" loading="lazy"><div>${m.title}</div></div>`).join('')}
+          </div>
           <div class="sti-tabs">${TABS.map((t, i) => `<div class="sti-tab" data-i="${i}"><i>${t[0]}</i><div><b>${t[1]}</b><span>${t[2]}</span></div><div class="bar"><u></u></div></div>`).join('')}</div>
           <div class="sti-cta">
-            <button class="sti-btn sti-go">Explore Book Store →</button>
+            <button class="sti-btn sti-go">Explore Store →</button>
             <button class="sti-btn sti-later">Later</button>
           </div>
         </div>
         <div class="sti-r"><div class="sti-win">
-          <div class="sti-chrome"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i><span class="sti-url"><img src="${STORE_ICON}" alt="">store.italostudy.com</span></div>
+          <div class="sti-chrome"><i></i><i></i><i></i><span class="sti-url">store.italostudy.com</span></div>
           <div class="sti-stage">
             <div class="sti-pane" data-p="0">
-              <div class="sti-shelf-hdr"><b>CEnT-S 2027 Subject Editions</b><span class="sti-pill-g">Updated 2027 Syllabus</span></div>
-              <div class="sti-books">
-                <div class="sti-bk" style="background:linear-gradient(160deg,#4F46E5,#3730A3)"><small>Physics</small><strong>Mechanics, Optics & Circuits</strong><span>16 Chapters</span></div>
-                <div class="sti-bk" style="background:linear-gradient(160deg,#EA580C,#C2410C)"><small>Chemistry</small><strong>Stoichiometry & Reactions</strong><span>21 Chapters</span></div>
-                <div class="sti-bk" style="background:linear-gradient(160deg,#059669,#047857)"><small>Biology</small><strong>Genetics, Cell & Physiology</strong><span>21 Chapters</span></div>
-                <div class="sti-bk" style="background:linear-gradient(160deg,#7C3AED,#5B21B6)"><small>Reasoning</small><strong>Texts, Data & Logic Drills</strong><span>10 Chapters</span></div>
-              </div>
-              <div class="sti-peek">
-                <div class="sti-page"><i></i><i class="w"></i><i></i><i class="w" style="width:75%"></i><i></i><i class="w" style="width:88%"></i></div>
-                <div class="sti-peek-copy">
-                  <b>Clean European print & crisp PDF layout</b>
-                  <p>Worked formula boxes, common exam traps highlighted, and end-of-chapter checkpoints.</p>
-                  <div class="sti-peek-tags"><span>📖 Instant Preview</span><span>🇮🇹 CEnT-S & IMAT</span><span>⭐ 4.9 Rated</span></div>
-                </div>
+              <div class="sti-shdr"><b>CEnT-S 2027 · 6 Theory Books</b><span>707 Pages · 465+ Questions</span></div>
+              <div class="sti-cgrid">
+                ${CENTS_BOOKS.map((b) => `
+                  <div class="sti-bitem">
+                    <div class="sti-bthumb"><img src="${b.img}" alt="ItaloStudy CEnT-S 2027 ${b.title}" loading="eager"></div>
+                    <div class="sti-bmeta"><strong>${b.title}</strong><small>${b.pages}</small></div>
+                  </div>
+                `).join('')}
               </div>
             </div>
 
             <div class="sti-pane" data-p="1">
-              <div class="sti-qcard">
-                <div class="sti-qmeta"><span>MOCK TEST 04 · QUESTION 12</span><span>⏱ 01:18 left</span></div>
-                <div class="sti-qt">A projectile is launched at 30° with speed v₀. At maximum height, what is the ratio of its kinetic energy to initial kinetic energy?</div>
-                <div class="sti-opts">
-                  <div class="sti-opt">A) 1/4</div>
-                  <div class="sti-opt">B) 1/2</div>
-                  <div class="sti-opt" id="sti-right-opt">C) 3/4</div>
-                  <div class="sti-opt">D) √3/2</div>
+              <div class="sti-shdr"><b>IMAT 2027 · 5-Book Library</b><span>543 Pages · Worked Sets</span></div>
+              <div class="sti-igrid">
+                ${IMAT_BOOKS.map((b) => `
+                  <div class="sti-icard">
+                    <div class="sti-icover"><img src="${b.img}" alt="ItaloStudy IMAT 2027 ${b.title}" loading="lazy"></div>
+                    <strong>${b.title}</strong>
+                    <small>${b.meta}</small>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="sti-inote">
+                <div>
+                  <b>Written in English for the 2027 IMAT</b>
+                  <p>13 structured chapters per volume with worked examples, unit tests, and non-calculator methods.</p>
                 </div>
-              </div>
-              <div class="sti-sol" id="sti-sol">
-                <small>✓ WORKED SOLUTION INSIDE PACK</small>
-                <p>At max height, vᵧ = 0 and vₓ = v₀ cos(30°) = (√3/2)v₀. Therefore KE = ½m(vₓ)² = ¾ · KE₀.</p>
-              </div>
-              <div class="sti-statbar">
-                <div><b>20</b><span>Full Mock Papers</span></div>
-                <div><b>1,100+</b><span>Solved Questions</span></div>
-                <div><b>12,000+</b><span>Students</span></div>
+                <span class="sti-inote-pill">Complete 5-Book Set</span>
               </div>
             </div>
 
             <div class="sti-pane" data-p="2">
-              <div class="sti-flow">
-                <div class="sti-stepcard"><div class="sti-stepico">💳</div><div><b>1. Fast Regional Checkout</b><span>Pay securely in INR (Razorpay) or EUR/Global (Dodo Payments).</span></div><em>Verified</em></div>
-                <div class="sti-stepcard"><div class="sti-stepico">🛡️</div><div><b>2. Personal Watermarked License</b><span>Each PDF is automatically licensed & stamped to your account.</span></div><em>Protected</em></div>
-                <div class="sti-stepcard"><div class="sti-stepico">📚</div><div><b>3. Instant Download in My Orders</b><span>Read immediately on phone, tablet, or desktop — no waiting.</span></div><em>&lt; 3 sec</em></div>
+              <div class="sti-shdr"><b>CEnT-S Mock Test Editions</b><span>QR Step-by-Step Solutions</span></div>
+              <div class="sti-mgrid">
+                <div class="sti-mockcard">
+                  <div class="sti-mockimg"><img src="/images/store-books/cents-mega-mock-20.webp" alt="Pulse and International Mega Mock Bundle" loading="lazy"></div>
+                  <div class="sti-mockbody"><strong>Pulse + International Bundle</strong><span>20 full-length mocks · 1,000+ questions</span></div>
+                </div>
+                <div class="sti-mockcard">
+                  <div class="sti-mockimg"><img src="/images/store-books/cents-mock-ladder.webp" alt="The CEnT-S Mock Ladder" loading="lazy"></div>
+                  <div class="sti-mockbody"><strong>The CEnT-S Mock Ladder</strong><span>5 progressive full mocks · Foundation to Peak</span></div>
+                </div>
+              </div>
+              <div class="sti-statbar">
+                <div><b>20 Mocks</b><span>Full-length exams</span></div>
+                <div><b>QR Keys</b><span>Every step explained</span></div>
+                <div><b>Instant PDF</b><span>Read in My Orders</span></div>
               </div>
             </div>
 
             <div class="sti-pane" data-p="3">
-              <div class="sti-bcard">
-                <div class="sti-btop"><span>BEST VALUE BUNDLE</span><strong style="font-size:12px;color:#FDE68A">Save 68% + Coupon</strong></div>
-                <div class="sti-btitle">Complete CEnT-S & IMAT Prep Bundle</div>
-                <p class="sti-bsub">6 Books · 707 Pages · 465+ Practice Questions + Mock Test Access</p>
-                <div class="sti-bprices"><strong>€39.99</strong><s>€125.00</s></div>
+              <div class="sti-shdr"><b>All-Access & Launch Offer</b><span>Save on Bundles</span></div>
+              <div class="sti-bundle">
+                <div class="sti-bcopy">
+                  <small>Global Plus or Store Bundle</small>
+                  <h3>Unlock Every CEnT-S & IMAT Edition</h3>
+                  <p>Get all 6 CEnT-S theory books, 20-Mock Series, and IMAT editions with instant My Orders PDF access.</p>
+                </div>
+                <div class="sti-bfan">
+                  <img src="/images/store-books/cents-biology.webp" alt="Biology Book" loading="lazy">
+                  <img src="/images/store-books/cents-mathematics.webp" alt="Mathematics Book" loading="lazy">
+                  <img src="/images/store-books/cents-mega-mock-20.webp" alt="20 Mock Bundle" loading="lazy">
+                </div>
               </div>
-              <div class="sti-ticket-box">
+              <div class="sti-coupon">
                 <div>
-                  <div style="font-size:11px;font-weight:800;color:#6D28D9;text-transform:uppercase;letter-spacing:.08em">Launch Coupon · 20% Off Everything</div>
+                  <div style="font-size:11px;font-weight:700;color:#6E6E73;text-transform:uppercase;letter-spacing:.06em">20% Off Storewide · Launch Code</div>
                   <div class="sti-tcode">LAUNCH20</div>
                 </div>
                 <button type="button" class="sti-tbtn" id="sti-copy-code">Copy Code</button>
+              </div>
+              <div class="sti-perks">
+                <div class="sti-perk"><b>Regional Pricing</b><span>INR (Razorpay) & EUR/Global (Dodo).</span></div>
+                <div class="sti-perk"><b>Instant Library</b><span>Licensed PDFs appear in My Orders.</span></div>
+                <div class="sti-perk"><b>Global Plus Sync</b><span>All store books unlocked automatically.</span></div>
               </div>
             </div>
           </div>
@@ -283,6 +351,17 @@
     const tabs = [...wrap.querySelectorAll('.sti-tab')];
     const panes = [...wrap.querySelectorAll('.sti-pane')];
 
+    const visitStore = () => {
+      remember();
+      if (o.onVisit) o.onVisit();
+      else window.open(o.storeUrl, '_blank', 'noopener,noreferrer');
+      zipClose(true);
+    };
+
+    wrap.querySelectorAll('.sti-bitem, .sti-icard, .sti-mockcard, .sti-bundle').forEach((el) => {
+      el.addEventListener('click', visitStore);
+    });
+
     const copyBtn = wrap.querySelector('#sti-copy-code');
     if (copyBtn) {
       copyBtn.onclick = () => {
@@ -296,53 +375,45 @@
       };
     }
 
-    async function playBooks(id) {
-      const bks = wrap.querySelectorAll('.sti-bk');
-      const peek = wrap.querySelector('.sti-peek');
-      bks.forEach((b) => b.classList.remove('on'));
-      if (peek) peek.classList.remove('on');
-      for (const b of bks) {
-        await sleep(130);
+    async function playCents(id) {
+      const items = wrap.querySelectorAll('.sti-bitem');
+      items.forEach((b) => b.classList.remove('on'));
+      for (const b of items) {
+        await sleep(75);
         if (id !== run) return;
         b.classList.add('on');
       }
-      await sleep(220);
-      if (id !== run) return;
-      if (peek) peek.classList.add('on');
+    }
+
+    async function playImat(id) {
+      const cards = wrap.querySelectorAll('.sti-icard');
+      cards.forEach((c) => c.classList.remove('on'));
+      for (const c of cards) {
+        await sleep(85);
+        if (id !== run) return;
+        c.classList.add('on');
+      }
     }
 
     async function playMocks(id) {
-      const opt = wrap.querySelector('#sti-right-opt');
-      const sol = wrap.querySelector('#sti-sol');
-      if (opt) opt.classList.remove('hit');
-      if (sol) sol.classList.remove('on');
-      await sleep(750);
-      if (id !== run) return;
-      if (opt) opt.classList.add('hit');
-      await sleep(450);
-      if (id !== run) return;
-      if (sol) sol.classList.add('on');
-    }
-
-    async function playUnlock(id) {
-      const steps = wrap.querySelectorAll('.sti-stepcard');
-      steps.forEach((s) => s.classList.remove('on'));
-      for (const s of steps) {
-        await sleep(320);
+      const mcards = wrap.querySelectorAll('.sti-mockcard');
+      mcards.forEach((m) => m.classList.remove('on'));
+      for (const m of mcards) {
+        await sleep(140);
         if (id !== run) return;
-        s.classList.add('on');
+        m.classList.add('on');
       }
     }
 
     async function playBundle(id) {
-      const b = wrap.querySelector('.sti-bcard');
-      const t = wrap.querySelector('.sti-ticket-box');
+      const b = wrap.querySelector('.sti-bundle');
+      const t = wrap.querySelector('.sti-coupon');
       if (b) b.classList.remove('on');
       if (t) t.classList.remove('on');
-      await sleep(200);
+      await sleep(120);
       if (id !== run) return;
       if (b) b.classList.add('on');
-      await sleep(400);
+      await sleep(220);
       if (id !== run) return;
       if (t) t.classList.add('on');
     }
@@ -363,7 +434,7 @@
       void u.offsetWidth;
       u.style.transition = `width ${TABS[i][3]}ms linear`;
       u.style.width = '100%';
-      [playBooks, playMocks, playUnlock, playBundle][i](id);
+      [playCents, playImat, playMocks, playBundle][i](id);
       const adv = () => {
         if (closed || id !== run) return;
         if (paused) {
@@ -376,7 +447,7 @@
     }
 
     tabs.forEach((t, i) => (t.onclick = () => show(i)));
-    setTimeout(() => show(0), 380);
+    setTimeout(() => show(0), 260);
 
     function remember() {
       if (o.onceKey) {
@@ -400,7 +471,7 @@
       xb.style.opacity = '0';
       card.style.transition = 'none';
       inner.style.transform = 'scale(.985)';
-      await sleep(90);
+      await sleep(80);
 
       const NS = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(NS, 'svg');
@@ -408,26 +479,26 @@
       Object.assign(svg.style, { left: r.left + 'px', top: r.top + 'px', width: W + 'px', height: H + 'px' });
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = `<defs>
-        <linearGradient id="stiMetal" x1="0" x2="1"><stop offset="0" stop-color="#A78BFA"/><stop offset=".5" stop-color="#F5F3FF"/><stop offset="1" stop-color="#6D28D9"/></linearGradient>
-        <linearGradient id="stiPull" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFD24D"/><stop offset="1" stop-color="#F59E0B"/></linearGradient>
+        <linearGradient id="stiMetal" x1="0" x2="1"><stop offset="0" stop-color="#94A3B8"/><stop offset=".5" stop-color="#F8FAFC"/><stop offset="1" stop-color="#475569"/></linearGradient>
+        <linearGradient id="stiPull" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1D1D1F"/><stop offset="1" stop-color="#3F3F46"/></linearGradient>
       </defs>
-        <path id="szTapeL" fill="none" stroke="#1E1B4B" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
-        <path id="szTapeR" fill="none" stroke="#1E1B4B" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
+        <path id="szTapeL" fill="none" stroke="#1D1D1F" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
+        <path id="szTapeR" fill="none" stroke="#1D1D1F" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
         <path id="szTeethL" fill="none" stroke="url(#stiMetal)" stroke-width="8" stroke-dasharray="5 5"/>
         <path id="szTeethR" fill="none" stroke="url(#stiMetal)" stroke-width="8" stroke-dasharray="5 5" stroke-dashoffset="5"/>
         <g id="szSlider">
-          <rect x="-8" y="8" width="16" height="36" rx="8" fill="url(#stiPull)" stroke="#1E1B4B" stroke-width="2"/>
-          <path d="M -16 -16 Q -16 -21 -11 -21 L 11 -21 Q 16 -21 16 -16 L 12 12 Q 11 16 8 16 L -8 16 Q -11 16 -12 12 Z" fill="url(#stiMetal)" stroke="#1E1B4B" stroke-width="2"/>
+          <rect x="-8" y="8" width="16" height="36" rx="8" fill="url(#stiPull)" stroke="#0F172A" stroke-width="2"/>
+          <path d="M -16 -16 Q -16 -21 -11 -21 L 11 -21 Q 16 -21 16 -16 L 12 12 Q 11 16 8 16 L -8 16 Q -11 16 -12 12 Z" fill="url(#stiMetal)" stroke="#1D1D1F" stroke-width="2"/>
         </g>`;
       document.body.appendChild(svg);
 
       const tL = svg.querySelector('#szTapeL'), tR = svg.querySelector('#szTapeR');
       const eL = svg.querySelector('#szTeethL'), eR = svg.querySelector('#szTeethR');
       const slider = svg.querySelector('#szSlider');
-      bd.style.transition = 'opacity .8s ease';
+      bd.style.transition = 'opacity .75s ease';
       bd.classList.remove('on');
 
-      const S = 14, cx = W / 2, V = Math.min(220, H * 0.4), T = 820, t0 = performance.now();
+      const S = 14, cx = W / 2, V = Math.min(220, H * 0.4), T = 760, t0 = performance.now();
       await new Promise((res) => {
         (function step(now) {
           const raw = Math.min(1, (now - t0) / T);
@@ -458,18 +529,18 @@
       const orb = document.createElement('div');
       orb.className = 'sti-orb';
       orb.innerHTML = `<img src="${STORE_ICON}" alt="">`;
-      Object.assign(orb.style, { left: sx - 12 + 'px', top: r.top + 'px', width: '24px', height: H + 'px', borderRadius: '10px', background: '#1E1B4B' });
+      Object.assign(orb.style, { left: sx - 12 + 'px', top: r.top + 'px', width: '24px', height: H + 'px', borderRadius: '10px', background: '#1D1D1F' });
       document.body.appendChild(orb);
       const img = orb.querySelector('img');
       await orb.animate(
         [
-          { left: sx - 12 + 'px', top: r.top + 'px', width: '24px', height: H + 'px', borderRadius: '10px', background: '#1E1B4B' },
-          { left: sx - 32 + 'px', top: sy - 32 + 'px', width: '64px', height: '64px', borderRadius: '20px', background: '#6D28D9', boxShadow: '0 0 54px 10px rgba(139,92,246,.55)' },
+          { left: sx - 12 + 'px', top: r.top + 'px', width: '24px', height: H + 'px', borderRadius: '10px', background: '#1D1D1F' },
+          { left: sx - 32 + 'px', top: sy - 32 + 'px', width: '64px', height: '64px', borderRadius: '20px', background: '#1D1D1F', boxShadow: '0 0 44px 8px rgba(0,0,0,.35)' },
         ],
-        { duration: 420, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' }
+        { duration: 380, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' }
       ).finished;
-      img.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 220, fill: 'forwards' });
-      await sleep(180);
+      img.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 200, fill: 'forwards' });
+      await sleep(160);
 
       const tgt = o.target ? (typeof o.target === 'string' ? document.querySelector(o.target) : o.target) : null;
       const tr = tgt && tgt.getBoundingClientRect().width > 0 ? tgt.getBoundingClientRect() : { left: 28, top: 220, width: 44, height: 44 };
@@ -483,17 +554,17 @@
         const sz = 64 + (D - 64) * Math.pow(t, 1.3);
         frames.push({ left: x - sz / 2 + 'px', top: y - sz / 2 + 'px', width: sz + 'px', height: sz + 'px', borderRadius: 20 * (sz / 64) + 'px', transform: `rotate(${t * 360}deg)` });
       }
-      const FT = 720;
+      const FT = 680;
       const fl = orb.animate(frames, { duration: FT, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' });
       const st = performance.now();
       const trail = setInterval(() => {
         const b = orb.getBoundingClientRect();
         const s = document.createElement('div');
         s.className = 'sti-spark';
-        const z = 9 + Math.random() * 14;
+        const z = 8 + Math.random() * 12;
         Object.assign(s.style, { left: b.left + b.width / 2 - z / 2 + 'px', top: b.top + b.height / 2 - z / 2 + 'px', width: z + 'px', height: z + 'px' });
         document.body.appendChild(s);
-        s.animate([{ opacity: 0.9, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.2) translateY(8px)' }], { duration: 550, fill: 'forwards' }).finished.then(() => s.remove());
+        s.animate([{ opacity: 0.85, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.2) translateY(8px)' }], { duration: 500, fill: 'forwards' }).finished.then(() => s.remove());
         if (performance.now() - st > FT - 50) clearInterval(trail);
       }, 28);
 
@@ -505,15 +576,15 @@
         tgt.classList.remove('sti-landed');
         void tgt.offsetWidth;
         tgt.classList.add('sti-landed');
-        setTimeout(() => tgt.classList.remove('sti-landed'), 1000);
+        setTimeout(() => tgt.classList.remove('sti-landed'), 950);
         for (let k = 0; k < 2; k++) {
           setTimeout(() => {
             const ring = document.createElement('div');
             ring.className = 'sti-ring';
             Object.assign(ring.style, { left: tr.left + 'px', top: tr.top + 'px', width: tr.width + 'px', height: tr.height + 'px', borderRadius: getComputedStyle(tgt).borderRadius || '12px' });
             document.body.appendChild(ring);
-            setTimeout(() => ring.remove(), 1100);
-          }, k * 200);
+            setTimeout(() => ring.remove(), 1050);
+          }, k * 180);
         }
         const tip = document.createElement('div');
         tip.className = 'sti-tip';
@@ -524,7 +595,7 @@
         const preferredTop = tr.top > innerHeight - 120 ? tr.top - tip.offsetHeight - 12 : ey - tip.offsetHeight / 2;
         const tp = Math.max(10, Math.min(innerHeight - tip.offsetHeight - 10, preferredTop));
         Object.assign(tip.style, { left: lft + 'px', top: tp + 'px' });
-        setTimeout(() => tip.classList.add('on'), 180);
+        setTimeout(() => tip.classList.add('on'), 160);
         setTimeout(() => {
           tip.classList.remove('on');
           setTimeout(() => tip.remove(), 400);
@@ -543,12 +614,7 @@
         zipClose(false);
       }
     });
-    wrap.querySelector('.sti-go').onclick = () => {
-      remember();
-      if (o.onVisit) o.onVisit();
-      else window.open(o.storeUrl, '_blank', 'noopener,noreferrer');
-      zipClose(true);
-    };
+    wrap.querySelector('.sti-go').onclick = visitStore;
   }
 
   window.StoreIntro = { open };

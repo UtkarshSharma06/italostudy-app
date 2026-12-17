@@ -289,17 +289,17 @@ export default function BookStore({ isMobileLayout }: { isMobileLayout?: boolean
                 )}
             >
                 {/* Cover image */}
-                <div className="relative aspect-[16/10] bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="relative bg-slate-50 dark:bg-slate-800 overflow-hidden">
                     {imgUrl ? (
                         <img
                             src={imgUrl}
                             alt={prod.title}
                             loading="lazy"
                             onError={() => setFailedImages((prev) => ({ ...prev, [prod.id]: true }))}
-                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                            className="w-full h-auto max-h-[460px] object-contain block group-hover:scale-[1.02] transition-transform duration-300"
                         />
                     ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-purple-600 to-indigo-700 text-white">
+                        <div className="aspect-[16/10] w-full flex items-center justify-center bg-gradient-to-br from-purple-600 to-indigo-700 text-white">
                             <BookOpen className="w-10 h-10 opacity-85" />
                         </div>
                     )}
@@ -380,7 +380,7 @@ export default function BookStore({ isMobileLayout }: { isMobileLayout?: boolean
                                                     <img
                                                         src={cImg}
                                                         alt={child.title}
-                                                        className="w-7 h-6 rounded object-cover shrink-0"
+                                                        className="w-9 h-auto max-h-14 rounded object-contain shrink-0"
                                                         onError={() =>
                                                             setFailedImages((prev) => ({
                                                                 ...prev,
@@ -616,7 +616,7 @@ export default function BookStore({ isMobileLayout }: { isMobileLayout?: boolean
                                     </span>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 items-start">
                                     {section.items.map(renderProductCard)}
                                 </div>
                             </section>

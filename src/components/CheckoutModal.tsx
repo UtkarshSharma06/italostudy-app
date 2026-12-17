@@ -437,8 +437,9 @@ export default function CheckoutModal({
                     customData: {
                         transaction_id: transaction.transaction_id // Pass local ID for reconciliation
                     },
-                    successCallback: (data: any) => {
-                        verifyPayment(transaction.transaction_id, data.transaction_id || 'paddle_txn');
+                    successCallback: () => {
+                        toast.error('Paddle verification must be completed through Dodo or Razorpay.');
+                        setIsProcessing(false);
                     },
                     closeCallback: () => {
                         setIsProcessing(false);
@@ -600,11 +601,11 @@ export default function CheckoutModal({
                         subscription_id: subData.subscription_id,
                     }),
                 handler: async (response: any) => {
-                    if (response?.razorpay_signature) {
-                        await verifyRazorpayPlan(data.transaction_id, response);
-                    } else {
-                        await verifyPayment(data.transaction_id, response.razorpay_payment_id || response.razorpay_subscription_id);
+                    if (!response?.razorpay_signature || !response?.razorpay_payment_id) {
+                        toast.error('Incomplete Razorpay verification response. Please contact support@italostudy.com.');
+                        return;
                     }
+                    await verifyRazorpayPlan(data.transaction_id, response);
                 },
                 modal: {
                     ondismiss: () => {
@@ -770,7 +771,7 @@ export default function CheckoutModal({
                 },
                 onApprove: async (data_pp: any, _actions: any) => {
                     toast.loading('Verifying subscription...');
-                    await verifyPayment(data.transaction_id, data_pp.subscriptionID, data_pp);
+                    await verifyPayPalPlan(data.transaction_id, data_pp.subscriptionID);
                 },
                 onError: (err: any) => {
                     console.error('PayPal Checkout Error:', err);
@@ -791,6 +792,25 @@ export default function CheckoutModal({
         }
     };
 
+    const finalizeVerifiedPlanUpgrade = async (verifiedPlanName?: string) => {
+        toast.success(`Payment successful! Upgraded to ${String(verifiedPlanName || planId).toUpperCase()}`);
+        window.dispatchEvent(new Event('premium-upgrade-success'));
+        try {
+            sessionStorage.removeItem('italostudy_onboarding_in_progress');
+            localStorage.removeItem('italostudy_auth_profile_v1');
+            Object.keys(localStorage).forEach((k) => {
+                if (k.startsWith('italostudy_onb3')) localStorage.removeItem(k);
+            });
+        } catch { /* ignore */ }
+        try {
+            await refreshProfile();
+        } catch { /* ignore */ }
+        setTimeout(() => {
+            onClose();
+            navigate('/dashboard?upgraded=1', { replace: true });
+        }, 1500);
+    };
+
     const verifyRazorpayPlan = async (transactionId: string, rzpResponse: any) => {
         try {
             const { data, error } = await invokeWithRetry('verify-razorpay-plan', {
@@ -806,84 +826,29 @@ export default function CheckoutModal({
                 throw new Error(data?.error || 'Payment verification failed.');
             }
 
-            toast.success(`Payment successful! Upgraded to ${String(data.plan || planId).toUpperCase()}`);
-            window.dispatchEvent(new Event('premium-upgrade-success'));
-            try {
-                sessionStorage.removeItem('italostudy_onboarding_in_progress');
-                localStorage.removeItem('italostudy_auth_profile_v1');
-            } catch { /* ignore */ }
-            try {
-                await refreshProfile();
-            } catch { /* ignore */ }
-            setTimeout(() => {
-                onClose();
-                navigate('/dashboard?upgraded=1', { replace: true });
-            }, 1500);
+            await finalizeVerifiedPlanUpgrade(data.plan);
         } catch (err: any) {
             console.error('Razorpay verification error:', err);
             toast.error(err?.message || 'Payment verification failed. Contact support@italostudy.com');
         }
     };
 
-    const verifyPayment = async (transactionId: string, providerTransactionId: string, metadata: any = {}) => {
+    const verifyPayPalPlan = async (transactionId: string, subscriptionId: string) => {
         try {
-            console.log('🔐 Verifying Payment:', {
-                transactionId,
-                providerTransactionId,
-                metadata
+            const { data, error } = await invokeWithRetry('verify-paypal-plan', {
+                transaction_id: transactionId,
+                subscription_id: subscriptionId,
             });
 
-            const { data: rawData, error } = await (supabase as any).rpc('verify_payment', {
-                p_transaction_id: transactionId,
-                p_provider_transaction_id: providerTransactionId
-            });
-
-            if (error) throw error;
-            const data = rawData as VerifyPaymentResponse;
-
-            console.log('✅ Payment Verification Response:', data);
-
-            if (!data.success) {
-                // Handle retryable errors (e.g. gateway verification temporarily unavailable)
-                if ((data as any).retry) {
-                    toast.error(data.error || (data as any).message || 'Payment verification temporarily unavailable. Your order is saved — please contact support@italostudy.com');
-                } else {
-                    toast.error(data.error || 'Payment verification failed. Contact support@italostudy.com');
-                }
-                console.error('❌ Verification failed:', data.error);
-                throw new Error(data.error || 'Payment verification failed');
+            if (error) throw new Error(error.message || 'Verification service unavailable.');
+            if (!data?.success) {
+                throw new Error(data?.error || 'PayPal verification failed.');
             }
 
-            console.log('🎉 Payment Successful! Plan Updated:', {
-                plan: data.plan,
-                tier: data.tier
-            });
-
-            toast.success(`Payment successful! Upgraded to ${data.plan.toUpperCase()}`);
-
-            // Trigger confetti animation globally
-            window.dispatchEvent(new Event('premium-upgrade-success'));
-
-            try {
-                sessionStorage.removeItem('italostudy_onboarding_in_progress');
-                localStorage.removeItem('italostudy_auth_profile_v1');
-                Object.keys(localStorage).forEach((k) => {
-                    if (k.startsWith('italostudy_onb3')) localStorage.removeItem(k);
-                });
-            } catch { /* ignore */ }
-
-            try {
-                await refreshProfile();
-            } catch { /* ignore */ }
-
-            // Redirect cleanly across Desktop Web, Mobile Web (/mobile/dashboard), and Native APK HashRouter
-            setTimeout(() => {
-                onClose();
-                navigate('/dashboard?upgraded=1', { replace: true });
-            }, 1800);
+            await finalizeVerifiedPlanUpgrade(data.plan);
         } catch (err: any) {
-            console.error('Payment verification error:', err);
-            toast.error(err?.message || 'Payment verification failed');
+            console.error('PayPal verification error:', err);
+            toast.error(err?.message || 'PayPal verification failed. Contact support@italostudy.com');
         }
     };
 
@@ -1078,7 +1043,8 @@ export default function CheckoutModal({
                     toast.error(result.error.message || 'Payment failed');
                     setIsProcessing(false);
                 } else if (result.paymentDetails) {
-                    verifyPayment(transactionId, result.paymentDetails.paymentId || 'CSHF_' + transactionId);
+                    onClose();
+                    navigate(`/payment/callback?order_id=${transactionId}`, { replace: true });
                 }
             });
 
@@ -1087,20 +1053,6 @@ export default function CheckoutModal({
             toast.error(err?.message || 'Failed to initialize Cashfree. Please try again or contact support@italostudy.com');
             setIsProcessing(false);
         }
-    };
-
-    const handleCashfreeSimulation = (txnId: string) => {
-        toast.warning('Simulation Mode: Using dev-fallback as Edge Function is not deployed.');
-        setIsProcessing(true);
-        setTimeout(async () => {
-            const confirmed = window.confirm("SIMULATION: Do you want to simulate a successful Cashfree payment?");
-            if (confirmed) {
-                await verifyPayment(txnId, 'SIM_CSHF_' + Math.random().toString(36).substr(2, 9));
-            } else {
-                setIsProcessing(false);
-                toast.error('Simulation payment cancelled');
-            }
-        }, 1500);
     };
 
     return (
@@ -1153,12 +1105,54 @@ export default function CheckoutModal({
                                         {isCurrentPlus ? 'ALL-ACCESS PASS' : 'BEST VALUE'}
                                     </span>
                                     <div className="hub-orow">
-                                        <div className={`hub-oicon${isCurrentPlus ? ' !bg-[#0E1726] !text-[#FCD34D] !border !border-[#F59E0B]/40' : ''}`}>
-                                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                                <circle cx="12" cy="12" r="9" />
-                                                <path d="M12 6v12M6 12h12" />
-                                            </svg>
-                                        </div>
+                                        {(() => {
+                                            const normId = String(planId || '').toLowerCase();
+                                            const normName = String(planName || '').toLowerCase();
+                                            const tierKey = isCurrentPlus
+                                                ? 'plus'
+                                                : normId === 'global' || normId === 'elite' || normName.includes('global')
+                                                    ? 'global'
+                                                    : normId === 'pro' || normName.includes('pro')
+                                                        ? 'pro'
+                                                        : normId === 'explorer' || normId === 'free'
+                                                            ? 'explorer'
+                                                            : 'exam';
+
+                                            return (
+                                                <div className={`hub-oicon tier-${tierKey}`} aria-hidden="true">
+                                                    {tierKey === 'plus' && (
+                                                        <svg viewBox="0 0 24 24">
+                                                            <path d="M2 19h20" />
+                                                            <path d="M3 16 5.5 6.5 10 10.5 12 4.5l2 6 4.5-4L21 16H3Z" />
+                                                        </svg>
+                                                    )}
+                                                    {tierKey === 'global' && (
+                                                        <svg viewBox="0 0 24 24">
+                                                            <circle cx="12" cy="12" r="9" />
+                                                            <path d="M3 12h18" />
+                                                            <path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18Z" />
+                                                        </svg>
+                                                    )}
+                                                    {tierKey === 'pro' && (
+                                                        <svg viewBox="0 0 24 24">
+                                                            <path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12L13 2Z" />
+                                                        </svg>
+                                                    )}
+                                                    {tierKey === 'explorer' && (
+                                                        <svg viewBox="0 0 24 24">
+                                                            <circle cx="12" cy="12" r="9" />
+                                                            <polygon points="15.5 8.5 13.4 13.4 8.5 15.5 10.6 10.6 15.5 8.5" />
+                                                        </svg>
+                                                    )}
+                                                    {tierKey === 'exam' && (
+                                                        <svg viewBox="0 0 24 24">
+                                                            <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v17.5H4.5A2.5 2.5 0 0 0 2 22V5.5Z" />
+                                                            <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v17.5h6.5A2.5 2.5 0 0 1 22 22V5.5Z" />
+                                                        </svg>
+                                                    )}
+                                                </div>
+                                            );
+                                        })()}
                                         <div className="min-w-0">
                                             <div className="hub-oname">{planName}</div>
                                             <div className="hub-odesc">

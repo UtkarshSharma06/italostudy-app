@@ -863,12 +863,8 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
         selectedLaunchedExam?.slug || profile?.selected_exam || launchedExams[0]?.slug || 'cent-s-prep';
       if (!profile?.selected_plan || profile.selected_plan === 'initiate' || profile.selected_plan === 'free') {
         const { error: planErr } = await (supabase as any).rpc('switch_to_explorer_plan');
-        if (planErr && user?.id) {
-          console.warn('switch_to_explorer_plan fallback:', planErr);
-          await supabase
-            .from('profiles')
-            .update({ selected_plan: 'explorer', subscription_tier: 'initiate' })
-            .eq('id', user.id);
+        if (planErr) {
+          console.warn('switch_to_explorer_plan failed:', planErr.message || planErr);
         }
       }
       try {

@@ -1195,11 +1195,36 @@
 .hub-clist {
   position: absolute;
   inset: 0;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   overflow-y: auto;
-  align-content: start;
-  padding-right: 4px;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 6px;
+  padding-bottom: 4px;
+}
+
+.hub-clist::-webkit-scrollbar {
+  width: 5px;
+}
+
+.hub-clist::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hub-clist::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.16);
+  border-radius: 999px;
+}
+
+.hub-clist::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.28);
+}
+
+.hub-clist>* {
+  flex-shrink: 0;
 }
 
 .hub-right-foot {
@@ -1272,7 +1297,8 @@
   background: #FFFFFF;
   border-radius: 13px;
   border: 1px solid rgba(0, 0, 0, 0.05);
-  overflow: hidden;
+  overflow: visible;
+  flex-shrink: 0;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
@@ -1283,8 +1309,20 @@
 
 .hub-bwrap .hub-ccard {
   border: 0;
-  border-radius: 0;
+  border-radius: 13px;
   box-shadow: none;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: center;
+}
+
+.hub-bwrap .hub-ccard:not(:last-child) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.hub-bwrap> :last-child {
+  border-bottom-left-radius: 13px;
+  border-bottom-right-radius: 13px;
 }
 
 .hub-bundle-toggle {
@@ -1351,12 +1389,20 @@
   background: #FDFCFF;
 }
 
-.hub-bundle-item img,
+.hub-bundle-item img {
+  width: 38px;
+  height: auto;
+  max-height: 58px;
+  border-radius: 6px;
+  object-fit: contain;
+  display: block;
+  flex: none;
+}
+
 .hub-bundle-item-fb {
-  width: 28px;
-  height: 24px;
-  border-radius: 5px;
-  object-fit: cover;
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
   flex: none;
 }
 
@@ -1404,6 +1450,32 @@
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.hub-bwrap .hub-ccard .hub-cthumb-wrap {
+  width: 74px;
+  height: auto;
+  min-height: 0;
+  border-radius: 9px;
+  overflow: visible;
+  background: transparent;
+  margin-top: 0;
+}
+
+.hub-bwrap .hub-ccard .hub-cthumb-img {
+  width: 100%;
+  height: auto;
+  max-height: 118px;
+  object-fit: contain;
+  border-radius: 9px;
+  display: block;
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.14);
+}
+
+.hub-bwrap .hub-ccard .hub-cthumb {
+  width: 74px;
+  height: 74px;
+  border-radius: 9px;
 }
 
 .hub-ccard .hub-cthumb {
@@ -1614,20 +1686,67 @@
   width: 48px;
   height: 48px;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--hub-violet), #9C8CFF);
+  background: #F5F5F7;
+  border: 1px solid #E5E5EA;
   display: grid;
   place-items: center;
   flex: none;
 }
 
 .hub-order-card .hub-oicon svg {
-  width: 24px;
-  height: 24px;
-  stroke: #FFFFFF;
-  stroke-width: 1.8;
+  width: 22px;
+  height: 22px;
+  stroke: #1D1D1F;
+  stroke-width: 1.75;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.hub-order-card .hub-oicon.tier-plus {
+  background: #111827;
+  border-color: rgba(245, 158, 11, 0.45);
+  box-shadow: 0 4px 12px -4px rgba(17, 24, 39, 0.35);
+}
+
+.hub-order-card .hub-oicon.tier-plus svg {
+  stroke: #FBBF24;
+}
+
+.hub-order-card .hub-oicon.tier-global {
+  background: #0F172A;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.hub-order-card .hub-oicon.tier-global svg {
+  stroke: #FFFFFF;
+}
+
+.hub-order-card .hub-oicon.tier-pro {
+  background: #F5F5F7;
+  border-color: #D2D2D7;
+}
+
+.hub-order-card .hub-oicon.tier-pro svg {
+  stroke: #1D1D1F;
+}
+
+.hub-order-card .hub-oicon.tier-exam {
+  background: #EEF2FF;
+  border-color: #DDE3FF;
+}
+
+.hub-order-card .hub-oicon.tier-exam svg {
+  stroke: #3730A3;
+}
+
+.hub-order-card .hub-oicon.tier-explorer {
+  background: #FAFAFC;
+  border-color: #E5E5EA;
+}
+
+.hub-order-card .hub-oicon.tier-explorer svg {
+  stroke: #475569;
 }
 
 .hub-order-card .hub-oname {
@@ -2003,16 +2122,20 @@
 }
 
 @keyframes hubTgFly {
+
   0%,
   100% {
     transform: translateY(0) translateX(0) rotate(0deg) scale(1);
   }
+
   25% {
     transform: translateY(-1.5px) translateX(2px) rotate(-6deg) scale(1.06);
   }
+
   50% {
     transform: translateY(0) translateX(0) rotate(0deg) scale(1);
   }
+
   75% {
     transform: translateY(0.5px) translateX(-1.5px) rotate(5deg) scale(1.03);
   }
@@ -2041,6 +2164,7 @@
     overflow-y: visible;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    align-items: start;
     gap: 10px;
   }
 
@@ -2099,6 +2223,7 @@
     overflow-y: visible;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    align-items: start;
     gap: 10px;
   }
 

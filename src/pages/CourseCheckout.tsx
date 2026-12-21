@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { useCurrency } from '@/hooks/useCurrency';
 import { DodoPayments } from 'dodopayments-checkout';
+import { getDodoEnvironmentMode } from '@/lib/dodoInline';
 import {
     ArrowLeft, Loader2, CheckCircle, AlertCircle, Tag, Heart, ShieldCheck, Lock, CreditCard, X,
     Star, Users, BadgeCheck, Flame, Quote
@@ -120,10 +121,9 @@ export default function CourseCheckout() {
             if (!data?.checkout_url) throw new Error('No checkout URL returned');
 
             const { checkout_url, transaction_id } = data;
-            const environment = import.meta.env.VITE_DODO_ENVIRONMENT || 'test';
 
             DodoPayments.Initialize({
-                mode: ['live_mode', 'live', 'production'].includes(environment) ? 'live' : 'test',
+                mode: getDodoEnvironmentMode(checkout_url, data.mode),
                 displayType: 'overlay',
                 onEvent: (event: any) => {
                     switch (event.event_type) {

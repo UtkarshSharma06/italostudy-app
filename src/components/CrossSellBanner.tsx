@@ -14,6 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { useNavigate } from 'react-router-dom';
 import { usePricing } from '@/context/PricingContext';
 import { getPlanCourseEntitlement } from '@/hooks/useCourseAccess';
+import { EXAMS } from '@/config/exams';
 
 const DISMISS_KEY = 'italostudy_crosssell_dismissed';
 
@@ -106,22 +107,21 @@ export default function CrossSellBanner({ variant = 'banner', onUpgradeClick }: 
 
         let candidates: Course[] = allCourses;
 
-        // Try to find exam-matched course first
+        // Match exam-specific courses locally via EXAMS config / title (no non-existent exam_models table query)
         if (examName) {
-            try {
-                const { data: exams, error } = await (supabase as any)
-                    .from('exam_models')
-                    .select('id')
-                    .ilike('name', `%${examName}%`)
-                    .limit(1);
+            const normExam = examName.toLowerCase().trim();
+            const examCfg = EXAMS[normExam] || Object.values(EXAMS).find((e) => e.name.toLowerCase().includes(normExam));
+            const tokens = Array.from(new Set([
+                normExam,
+                normExam.replace(/-prep$/, ''),
+                ...(examCfg ? [examCfg.id.toLowerCase(), examCfg.name.toLowerCase().split(' ')[0]] : []),
+            ].filter(Boolean)));
 
-                if (!error && exams?.[0]) {
-                    candidates = allCourses.filter((c: Course) => c.exam_model_id === exams[0].id);
-                    if (!candidates.length) candidates = allCourses; // fallback to all
-                }
-            } catch (err) {
-                // Ignore if table doesn't exist or other error
-            }
+            const matched = allCourses.filter((c: Course) => {
+                const hay = `${c.exam_model_id || ''} ${c.title || ''}`.toLowerCase();
+                return tokens.some((t) => hay.includes(t));
+            });
+            if (matched.length) candidates = matched;
         }
 
         // Split into launched vs coming soon

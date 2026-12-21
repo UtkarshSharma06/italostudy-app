@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { DodoPayments } from 'dodopayments-checkout';
+import { getDodoEnvironmentMode } from '@/lib/dodoInline';
 import {
     Euro, Lock, GraduationCap, ShieldCheck, Loader2, X,
     Clock, CheckCircle, AlertCircle, CreditCard, Zap,
@@ -160,10 +161,9 @@ export default function BundleCheckoutModal({ course, plan, onClose }: BundleChe
             if (!data?.checkout_url) throw new Error('No checkout URL returned');
 
             const { checkout_url, transaction_id } = data;
-            const environment = import.meta.env.VITE_DODO_ENVIRONMENT || 'test';
 
             DodoPayments.Initialize({
-                mode: ['live_mode', 'live', 'production'].includes(environment) ? 'live' : 'test',
+                mode: getDodoEnvironmentMode(checkout_url, data.mode),
                 displayType: 'overlay',
                 onEvent: (event: any) => {
                     switch (event.event_type) {

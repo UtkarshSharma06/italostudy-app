@@ -11,8 +11,19 @@ export interface DodoInlineMountOptions {
   onClosed?: () => void;
 }
 
-export function getDodoEnvironmentMode(): 'live' | 'test' {
-  const raw = import.meta.env.VITE_DODO_ENVIRONMENT || 'test';
+export function getDodoEnvironmentMode(checkoutUrl?: string, explicitMode?: string): 'live' | 'test' {
+  if (checkoutUrl) {
+    try {
+      const host = new URL(checkoutUrl).hostname.toLowerCase();
+      if (host.startsWith('test.') || host.includes('.test.')) return 'test';
+      if (host.endsWith('dodopayments.com')) return 'live';
+    } catch {
+      const lowerUrl = checkoutUrl.toLowerCase();
+      if (lowerUrl.includes('test.checkout.dodopayments.com') || lowerUrl.includes('test.dodopayments.com')) return 'test';
+      if (lowerUrl.includes('checkout.dodopayments.com') || lowerUrl.includes('live.dodopayments.com')) return 'live';
+    }
+  }
+  const raw = String(explicitMode || import.meta.env.VITE_DODO_ENVIRONMENT || (import.meta.env.PROD ? 'live' : 'test')).toLowerCase();
   return ['live_mode', 'live', 'production'].includes(raw) ? 'live' : 'test';
 }
 
@@ -53,7 +64,7 @@ export async function openDodoInlineFrame({
   };
 
   DodoPayments.Initialize({
-    mode: getDodoEnvironmentMode(),
+    mode: getDodoEnvironmentMode(checkoutUrl),
     displayType: 'inline',
     onEvent: (event: any) => {
       if (!isActiveMount()) return;

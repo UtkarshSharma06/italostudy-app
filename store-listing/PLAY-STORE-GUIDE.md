@@ -75,7 +75,7 @@
 | Name | Yes | Required | App functionality, account management |
 | Email address | Yes | Required | App functionality, account management |
 | User IDs | Yes | Required | App functionality, account management |
-| Phone number | Yes | Optional | Account management |
+| Phone number | Yes | Required | Account management |
 | Approximate location | Yes (country, from the IP address) | Required | App functionality |
 | Photos | Yes (profile photo, chat images) | Optional | App functionality |
 | Files and docs | Yes (chat files, application documents) | Optional | App functionality |

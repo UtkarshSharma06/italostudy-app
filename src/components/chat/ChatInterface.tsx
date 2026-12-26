@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { generateUUID } from "@/lib/uuid";
+import { IS_NATIVE_APP } from '@/lib/nativeApp';
+import { blockUser, getBlockedUsers } from '@/lib/blockedUsers';
+import { createSupportTicket } from '@/lib/supportRequests';
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { uploadToCloudinary } from "@/lib/cloudinary";
@@ -62,6 +65,12 @@ export default function ChatInterface({ communityId }: ChatInterfaceProps) {
     const { user, profile } = useAuth() as any;
     const { toast } = useToast();
     const [messages, setMessages] = useState<Message[]>([]);
+    const [blockedUsers, setBlockedUsers] = useState<string[]>([]);
+
+    useEffect(() => {
+        setBlockedUsers(getBlockedUsers(user?.id));
+    }, [user?.id]);
+
     const [reactions, setReactions] = useState<Record<string, any[]>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -583,6 +592,30 @@ export default function ChatInterface({ communityId }: ChatInterfaceProps) {
         if (error) toast({ title: "Error", description: "Failed to delete", variant: "destructive" });
     };
 
+    const handleReportMessage = async (message: Message) => {
+        if (!user) return;
+        try {
+            await createSupportTicket(
+                user.id,
+                'Chat message report',
+                [
+                    `Reported message: ${message.id}`,
+                    `Sent by: ${message.profiles?.username || message.profiles?.display_name || 'unknown'} (${message.user_id})`,
+                    `Text: ${message.content?.trim() || message.file_name || '(attachment)'}`,
+                ].join('\n')
+            );
+            toast({ title: "Report sent", description: "Our team will review this message." });
+        } catch {
+            toast({ title: "Report not sent", description: "Check your connection and try again.", variant: "destructive" });
+        }
+    };
+
+    const handleBlockUser = (message: Message) => {
+        if (!user) return;
+        setBlockedUsers(blockUser(user.id, message.user_id));
+        toast({ title: "User blocked", description: "You won't see their messages. You can undo this in Settings." });
+    };
+
     const handleStartCall = async () => {
         if (activeCall) { setIsCalling(true); return; }
         const roomName = `comm_${communityId}_${Date.now()}`;
@@ -643,6 +676,7 @@ export default function ChatInterface({ communityId }: ChatInterfaceProps) {
 
     const filteredMessages = useMemo(() => {
         return messages.filter(msg => {
+            if (blockedUsers.includes(msg.user_id)) return false;
             if (showSearch && searchQuery) {
                 return msg.content?.toLowerCase().includes(searchQuery.toLowerCase());
             }
@@ -651,7 +685,7 @@ export default function ChatInterface({ communityId }: ChatInterfaceProps) {
             if (activeTab === 'links') return msg.content?.includes('http');
             return true;
         });
-    }, [messages, showSearch, searchQuery, activeTab]);
+    }, [messages, blockedUsers, showSearch, searchQuery, activeTab]);
 
     if (isLoading || accessStatus === 'loading') {
         return <ChatSkeleton />;
@@ -826,6 +860,8 @@ export default function ChatInterface({ communityId }: ChatInterfaceProps) {
                                         message={msg}
                                         onReply={setReplyTo}
                                         onDelete={() => handleDeleteMessage(msg.id)}
+                                        onReport={IS_NATIVE_APP ? handleReportMessage : undefined}
+                                        onBlock={IS_NATIVE_APP ? handleBlockUser : undefined}
                                         onPin={() => handlePinMessage(msg.id)}
                                         onImageClick={handleImageClick}
                                         isAdmin={isAdmin || isCreator}

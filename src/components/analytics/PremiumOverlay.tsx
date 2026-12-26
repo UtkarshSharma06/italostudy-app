@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles, ArrowRight } from 'lucide-react';
@@ -59,16 +60,16 @@ const PremiumOverlay: React.FC<PremiumOverlayProps> = ({
                     )}
 
                     <h4 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight mb-3 leading-tight">
-                        {title}
+                        {PURCHASES_ENABLED ? title : 'Not included in your plan'}
                     </h4>
 
                     <div className="h-px w-12 bg-indigo-500/30 mb-4" />
 
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mb-8 leading-relaxed max-w-[240px] mx-auto">
-                        {description}
+                        {PURCHASES_ENABLED ? description : "The plan on your account doesn't include detailed analytics."}
                     </p>
 
-                    <Button
+                    {PURCHASES_ENABLED && <><Button
                         onClick={onUpgrade}
                         className="w-full h-14 bg-slate-900 dark:bg-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 rounded-2xl flex items-center justify-center gap-2 group/btn transition-all duration-300 shadow-xl shadow-slate-900/10 active:scale-95 border-none"
                     >
@@ -79,7 +80,7 @@ const PremiumOverlay: React.FC<PremiumOverlayProps> = ({
                     <p className="mt-4 text-[9px] font-black text-indigo-500/60 uppercase tracking-widest flex items-center gap-1.5 cursor-default">
                         <span className="w-1.5 h-1.5 bg-indigo-500/40 rounded-full animate-pulse" />
                         Join 12,000+ Premium Scholars
-                    </p>
+                    </p></>}
                 </div>
             </motion.div>
         </motion.div>

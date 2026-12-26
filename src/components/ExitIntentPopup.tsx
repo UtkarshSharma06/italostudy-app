@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Zap, Clock, Tag, ArrowRight, Sparkles } from 'lucide-react';
@@ -22,6 +23,8 @@ export default function ExitIntentPopup({
     onClaim,
     delaySeconds = 15,
 }: ExitIntentPopupProps) {
+    if (!PURCHASES_ENABLED) return null;
+
     const [isVisible, setIsVisible] = useState(false);
     const [copied, setCopied] = useState(false);
     const [timeLeft, setTimeLeft] = useState({ h: 0, m: 29, s: 59 });

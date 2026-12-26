@@ -1,3 +1,4 @@
+import { IS_NATIVE_APP } from '@/lib/nativeApp';
 import { useState, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -102,6 +103,8 @@ export default function TrustpilotReviewModal({ isOpen, onClose, onSuccess }: Tr
     };
 
     if (!isOpen) return null;
+
+    if (IS_NATIVE_APP) return null;
 
     return (
         <AnimatePresence>

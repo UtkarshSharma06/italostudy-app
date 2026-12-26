@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 import { useState, useRef, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { FileIcon, Trash2, Reply, Download, MoreHorizontal, Ban, ShieldAlert, Pin, Eye, Sparkles, Video, CornerUpRight } from "lucide-react";
+import { FileIcon, Trash2, Reply, Download, MoreHorizontal, Flag, UserX, Ban, ShieldAlert, Pin, Eye, Sparkles, Video, CornerUpRight } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -67,6 +67,8 @@ interface MessageItemProps {
     onDelete: (id: string) => void;
     onBan?: (userId: string, username: string) => void;
     onRestrict?: (userId: string, username: string) => void;
+    onReport?: (message: Message) => void;
+    onBlock?: (message: Message) => void;
     isAdmin: boolean;
     isPinned?: boolean;
     onPin?: (messageId: string) => void;
@@ -131,7 +133,7 @@ const renderContent = (content: string, isOwn: boolean, searchQuery?: string) =>
     });
 };
 
-export function MessageItem({ message, onReply, onDelete, onBan, onRestrict, isAdmin, isPinned, onPin, onUnpin, onImageClick, searchQuery, reactions = [], batchMessages, onView, onScrollToMessage }: MessageItemProps) {
+export function MessageItem({ message, onReply, onDelete, onBan, onRestrict, onReport, onBlock, isAdmin, isPinned, onPin, onUnpin, onImageClick, searchQuery, reactions = [], batchMessages, onView, onScrollToMessage }: MessageItemProps) {
     const { user } = useAuth();
     const isOwn = user?.id === message.user_id;
     const [showReactionPicker, setShowReactionPicker] = useState(false);
@@ -533,6 +535,16 @@ export function MessageItem({ message, onReply, onDelete, onBan, onRestrict, isA
                                     <Trash2 className="w-3 h-3 mr-2" /> Delete
                                 </DropdownMenuItem>
                             )}
+                            {onReport && !isOwn && (
+                                <DropdownMenuItem onClick={() => onReport(message)}>
+                                    <Flag className="w-3 h-3 mr-2" /> Report message
+                                </DropdownMenuItem>
+                            )}
+                            {onBlock && !isOwn && (
+                                <DropdownMenuItem onClick={() => onBlock(message)}>
+                                    <UserX className="w-3 h-3 mr-2" /> Block user
+                                </DropdownMenuItem>
+                            )}
                             {isAdmin && !isOwn && (
                                 <>
                                     <DropdownMenuItem onClick={() => onDelete(message.id)} className="text-red-500 focus:text-red-500">
@@ -584,6 +596,16 @@ export function MessageItem({ message, onReply, onDelete, onBan, onRestrict, isA
                             {isOwn && (
                                 <Button variant="ghost" className="justify-start gap-4 h-12 text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => { onDelete(message.id); setIsSheetOpen(false); }}>
                                     <Trash2 size={18} /> Delete
+                                </Button>
+                            )}
+                            {onReport && !isOwn && (
+                                <Button variant="outline" className="justify-start gap-4 h-12" onClick={() => { onReport(message); setIsSheetOpen(false); }}>
+                                    <Flag size={18} /> Report message
+                                </Button>
+                            )}
+                            {onBlock && !isOwn && (
+                                <Button variant="outline" className="justify-start gap-4 h-12" onClick={() => { onBlock(message); setIsSheetOpen(false); }}>
+                                    <UserX size={18} /> Block user
                                 </Button>
                             )}
                             {isAdmin && !isOwn && (

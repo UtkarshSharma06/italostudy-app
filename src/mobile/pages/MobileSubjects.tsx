@@ -1,3 +1,4 @@
+import { requireExam } from '@/components/requireExam';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -18,7 +19,7 @@ import { SubjectsGridSkeleton } from '@/components/SkeletonLoader';
 import { SubjectIcon, getSubjectColorClass } from '@/components/ui/SubjectIcon';
 import MobileLayout from '../components/MobileLayout';
 
-export default function MobileSubjects() {
+function MobileSubjects() {
     const { user } = useAuth();
     const { activeExam } = useExam();
     const navigate = useNavigate();
@@ -311,3 +312,5 @@ export default function MobileSubjects() {
         </MobileLayout>
     );
 }
+
+export default requireExam(MobileSubjects);

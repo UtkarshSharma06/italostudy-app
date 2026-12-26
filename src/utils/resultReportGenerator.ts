@@ -1,3 +1,5 @@
+import { savePdf } from '@/lib/savePdf';
+
 // Heavy modules (jspdf, jspdf-autotable) are now dynamically imported only when needed
 
 const COLORS = {
@@ -408,7 +410,7 @@ export const generateResultReportPDF = async (data: {
   doc.setTextColor(180, 190, 255);
   doc.text('Real-exam simulations • Detailed Analysis • Expert Lessons  |  italostudy.com', pageWidth / 2, footerY + 16, { align: 'center' });
 
-  doc.save(`ItaloStudy_Report_${test.id?.substring(0, 8) || 'report'}.pdf`);
+  await savePdf(doc, `ItaloStudy_Report_${test.id?.substring(0, 8) || 'report'}.pdf`);
 };
 
 const formatHMSText = (secs: number) => {

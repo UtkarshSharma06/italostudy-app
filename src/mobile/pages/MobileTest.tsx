@@ -499,6 +499,9 @@ export default function MobileTest() {
         const preciseScore = Number(finalScore.toFixed(2));
         const penaltyScore = Number((wrong * Math.abs(scoring.incorrect)).toFixed(2));
 
+        const secondsLeft = targetTotalTimeRef.current ? Math.max(0, Math.floor((targetTotalTimeRef.current - Date.now()) / 1000)) : 0;
+        const timeTaken = Math.max(0, (test?.time_limit_minutes || 0) * 60 - secondsLeft);
+
         await supabase.from('tests').update({
             status: 'completed',
             score: scorePercentage,
@@ -507,6 +510,7 @@ export default function MobileTest() {
             skipped_answers: skipped,
             precise_score: preciseScore,
             penalty_score: penaltyScore,
+            time_taken_seconds: timeTaken,
             completed_at: new Date().toISOString(),
         }).eq('id', testId);
 
@@ -620,6 +624,7 @@ export default function MobileTest() {
                     variant="ghost"
                     size="icon"
                     className="rounded-full"
+                    data-android-back
                     onClick={async () => {
                         if (test && test.status === 'in_progress') {
                             const isLiveTest = test.is_ranked === true || (test.is_mock && test.session_id);

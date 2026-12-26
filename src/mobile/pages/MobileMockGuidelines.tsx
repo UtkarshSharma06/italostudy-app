@@ -225,7 +225,7 @@ export default function MobileMockGuidelines() {
                                         <div className="w-6 h-6 rounded bg-violet-100 flex items-center justify-center">
                                             <Scan className="w-3.5 h-3.5 text-violet-600" />
                                         </div>
-                                        <span className="text-[9px] font-black uppercase text-violet-900 tracking-widest">AI Proctored Mode</span>
+                                        <span className="text-[9px] font-black uppercase text-violet-900 tracking-widest">Proctored Mode</span>
                                     </div>
                                     <span className="text-[8px] font-black uppercase text-violet-700 bg-violet-100 px-2 py-0.5 rounded shadow-sm">Restricted</span>
                                 </div>

@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
@@ -268,7 +269,7 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
         examName ? `For ${examName} Aspirants` : 'All exam models',
         'Detailed Chapter Layout',
         'Expert Instruction',
-        'Premium Video Player',
+        'HD Video Player',
         'Progress Tracking'
     ];
 
@@ -357,7 +358,7 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
                                 >
                                     <Play className="w-4 h-4 fill-white" /> Continue Learning
                                 </button>
-                                {BUNDLE_PLAN && !hasActiveBundleOrCoursePlan && (
+                                {PURCHASES_ENABLED && BUNDLE_PLAN && !hasActiveBundleOrCoursePlan && (
                                     <button
                                         onClick={openPricingModal}
                                         className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-[#5a4bda] text-xs font-bold transition-all border border-slate-200 dark:border-slate-700"
@@ -366,12 +367,16 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
                                     </button>
                                 )}
                             </div>
+                        ) : (!PURCHASES_ENABLED && !course.is_free) ? (
+                            <p className="py-2 text-sm font-medium text-slate-600 dark:text-slate-300">
+                                This course isn't included in the plan on your account.
+                            </p>
                         ) : isComingSoon ? (
                             <div className="flex flex-col gap-2">
                                 <div className="flex items-center justify-between gap-2 text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 px-3 py-2 rounded-lg text-sm">
                                     <div className="flex items-center gap-2">
                                         <Sparkles className="w-4 h-4" />
-                                        <span className="font-bold">Pre-register for early discount</span>
+                                        <span className="font-bold">{PURCHASES_ENABLED ? 'Pre-register for early discount' : 'Coming soon'}</span>
                                     </div>
                                 </div>
                                 <button
@@ -714,7 +719,7 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
                                                         <Play className="w-4 h-4 fill-white" /> Continue Learning
                                                     </button>
                                                     
-                                                    {BUNDLE_PLAN && !hasActiveBundleOrCoursePlan && (
+                                                    {PURCHASES_ENABLED && BUNDLE_PLAN && !hasActiveBundleOrCoursePlan && (
                                                         <button
                                                             onClick={openPricingModal}
                                                             className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all"
@@ -732,7 +737,7 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
                                                     <div className="flex items-center justify-between gap-2 text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 px-3 py-2 rounded-lg text-sm">
                                                         <div className="flex items-center gap-2">
                                                             <Sparkles className="w-5 h-5" />
-                                                            <span className="font-bold">Pre-register for early discount</span>
+                                                            <span className="font-bold">{PURCHASES_ENABLED ? 'Pre-register for early discount' : 'Coming soon'}</span>
                                                         </div>
                                                     </div>
                                                     <button

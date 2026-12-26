@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -44,6 +45,8 @@ function formatExpiry(days: number) {
 }
 
 export default function BundleCheckoutModal({ course, plan, onClose }: BundleCheckoutModalProps) {
+    if (!PURCHASES_ENABLED) return null;
+
     const { user } = useAuth() as any;
     const { formatPrice, getRegionalPrice } = useCurrency();
     const [state, setState] = useState<ModalState>('select');

@@ -1,3 +1,5 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PlanNotice } from '@/components/PlanNotice';
 import { X, Zap, Brain, Target, Sparkles, Trophy, ArrowRight } from 'lucide-react';
 import { usePricing } from '@/context/PricingContext';
 
@@ -10,6 +12,17 @@ interface LimitHitModalProps {
 export default function LimitHitModal({ questionsUsed, dailyLimit, onClose }: LimitHitModalProps) {
     const { openPricingModal } = usePricing();
     const handleUpgrade = () => { onClose(); openPricingModal(); };
+
+    if (!PURCHASES_ENABLED) {
+        return (
+            <PlanNotice
+                isOpen
+                onClose={onClose}
+                title="That's today's practice done"
+                text={`You've used all ${dailyLimit} questions for today. New ones are ready tomorrow.`}
+            />
+        );
+    }
 
     return (
         <div

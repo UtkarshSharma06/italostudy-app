@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useEffect, useState } from "react";
 import { Plus, Hash, Users, Search, MoreVertical, Pencil, Trash, Sparkles, Zap, Shield, ArrowRight, Pin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -546,9 +547,9 @@ export function CommunitySidebar({ activeCommunityId, onSelectCommunity }: Commu
                     <div className="relative w-full bg-slate-950 p-10 overflow-hidden border border-white/10 rounded-[2rem]">
                         <div className="relative z-10 text-center">
                             <DialogHeader>
-                                <DialogTitle className="text-3xl font-black text-white mb-4">Upgrade to Premium</DialogTitle>
+                                <DialogTitle className="text-3xl font-black text-white mb-4">{PURCHASES_ENABLED ? 'Upgrade to Premium' : 'Not included in your plan'}</DialogTitle>
                             </DialogHeader>
-                            <Button onClick={() => navigate('/community/upgrade')} className="w-full bg-emerald-500 text-white">Upgrade</Button>
+                            {PURCHASES_ENABLED && <Button onClick={() => navigate('/community/upgrade')} className="w-full bg-emerald-500 text-white">Upgrade</Button>}
                         </div>
                     </div>
                 </DialogContent>

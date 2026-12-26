@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { motion } from 'framer-motion';
 import { LayoutDashboard, Hammer, Construction, Sparkles, BookOpen, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -113,11 +114,13 @@ export const MaintenanceOverlay = ({
                         <Shield className="w-3 h-3" />
                         <span className="text-[7px] font-bold uppercase tracking-[0.2em]">Secure</span>
                     </div>
+                    {PURCHASES_ENABLED && <>
                     <div className="w-1 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
                     <div className="flex items-center gap-2">
                         <Sparkles className="w-3 h-3" />
                         <span className="text-[7px] font-bold uppercase tracking-[0.2em]">Premium Tier</span>
                     </div>
+                    </>}
                 </div>
             </motion.div>
         </div>

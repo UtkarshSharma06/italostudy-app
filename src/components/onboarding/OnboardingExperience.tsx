@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, Mail, Phone } from 'lucide-react';
@@ -303,7 +304,7 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
       if ((mappedExam || profile?.selected_exam) && !initialDraft.exam) {
         persistDraft((prev) => ({ ...prev, exam: profile?.selected_exam || mappedExam }));
       }
-      setCur('plan');
+      setCur(PURCHASES_ENABLED ? 'plan' : 'free');
     } else if (profile?.selected_exam && profile?.study_hours && (!profile?.phone_number || !profile?.username)) {
       if ((mappedExam || profile?.selected_exam) && !initialDraft.exam) {
         persistDraft((prev) => ({ ...prev, exam: profile?.selected_exam || mappedExam }));
@@ -427,7 +428,9 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
   }, [isCentsActive]);
 
   const showStep = useCallback(
-    (step: StepId, isBack = false) => {
+    (requested: StepId, isBack = false) => {
+      // The app has no paywall step: it goes straight to the first session.
+      const step: StepId = requested === 'plan' && !PURCHASES_ENABLED ? 'free' : requested;
       if (autoNextTimerRef.current) {
         window.clearTimeout(autoNextTimerRef.current);
         autoNextTimerRef.current = null;
@@ -2506,24 +2509,31 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
             {/* STEP: free */}
             {cur === 'free' && (() => {
               const firstSubject = planSummary.wrong[0] || planSummary.ex.subjects[0];
+              const hasPaidPlan = !PURCHASES_ENABLED && Boolean(profile?.selected_plan) &&
+                !['explorer', 'initiate', 'free'].includes(profile.selected_plan);
               return (
                 <section className="onb-step" aria-labelledby="h-free">
-                  <p className="onb-kicker">You’re on Explorer</p>
+                  <p className="onb-kicker">{hasPaidPlan ? 'Your plan is active' : 'You’re on Explorer'}</p>
                   <h1 id="h-free" ref={headingRef} tabIndex={-1}>
                     Your first session is ready.
                   </h1>
                   <p className="onb-lead">
-                    Explorer gives you {ONBOARDING_CONFIG.free.perDay} questions a day and{' '}
-                    {ONBOARDING_CONFIG.free.mocks} {planSummary.ex.name} mock exam, with answers shown after each
-                    question.
+                    {hasPaidPlan ? (
+                      'Everything in your plan is ready to use here.'
+                    ) : (
+                      <>
+                        Explorer gives you {ONBOARDING_CONFIG.free.perDay} questions a day and{' '}
+                        {ONBOARDING_CONFIG.free.mocks} {planSummary.ex.name} mock exam, with answers shown after each
+                        question.
+                      </>
+                    )}
                   </p>
                   <div className="onb-firstbox">
                     <b>
                       Today: {ONBOARDING_CONFIG.free.perDay} {firstSubject} questions
                     </b>
                     <p>
-                      About 10 minutes. Upgrade to Global from your dashboard whenever you want mocks and full
-                      explanations.
+                      About 10 minutes.{PURCHASES_ENABLED && ' Upgrade to Global from your dashboard whenever you want mocks and full explanations.'}
                     </p>
                   </div>
                   <div className="onb-actions">
@@ -2535,7 +2545,7 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
                     >
                       {isFinalizingFree ? 'Starting...' : 'Start today’s questions'}
                     </button>
-                    <button
+                    {PURCHASES_ENABLED && <button
                       className="onb-btn onb-btn-link"
                       type="button"
                       onClick={() => {
@@ -2544,7 +2554,7 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
                       }}
                     >
                       See Global again
-                    </button>
+                    </button>}
                   </div>
                 </section>
               );

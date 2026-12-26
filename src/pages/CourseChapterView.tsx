@@ -5,6 +5,7 @@
  *         Everyone can browse — non-enrolled see lock icon on videos
  * Player: Netflix-style fixed overlay — video fits viewport, close button always clickable
  */
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
@@ -302,7 +303,7 @@ export default function CourseChapterView({ isMobileLayout }: { isMobileLayout?:
                                                                 )}
                                                                 {!accessible && (
                                                                     <span className="text-[10px] text-slate-400 font-medium flex items-center gap-1">
-                                                                        <Lock className="w-3 h-3" /> Enroll to watch
+                                                                        <Lock className="w-3 h-3" /> {PURCHASES_ENABLED ? 'Enroll to watch' : 'Not in your plan'}
                                                                     </span>
                                                                 )}
                                                                 {isDone && (
@@ -344,7 +345,7 @@ export default function CourseChapterView({ isMobileLayout }: { isMobileLayout?:
                                                     </div>
                                                     {!pdfAccessible && (
                                                         <p className="text-slate-400 text-[10px] font-medium flex items-center gap-1">
-                                                            <Lock className="w-2.5 h-2.5" /> Enroll to access
+                                                            <Lock className="w-2.5 h-2.5" /> {PURCHASES_ENABLED ? 'Enroll to access' : 'Not in your plan'}
                                                         </p>
                                                     )}
                                                 </div>

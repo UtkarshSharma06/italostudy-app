@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -1241,7 +1242,7 @@ const MobileDashboard: React.FC = () => {
                 </div>
 
                 {/* ─── RECOMMENDED FOR YOU (Store Products) ─── */}
-                <section className="mt-5">
+                {PURCHASES_ENABLED && <section className="mt-5">
                     <div className="flex items-center justify-between px-4 mb-3">
                         <div className="flex items-center gap-2">
                             <div className="w-5 h-5 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -1257,7 +1258,7 @@ const MobileDashboard: React.FC = () => {
                         </button>
                     </div>
                     <DynamicStoreAd placementId="dashboard-bottom" />
-                </section>
+                </section>}
 
                 {/* ─── RECOMMENDED COURSES ─── */}
                 <section className="mt-5 px-4">
@@ -1416,7 +1417,7 @@ const MobileDashboard: React.FC = () => {
                 </section>
 
                 {/* ─── PREMIUM UPSELL ─── */}
-                {isExplorer && (
+                {PURCHASES_ENABLED && isExplorer && (
                     <section className="mt-6 mx-4">
                         <div className="bg-gradient-to-br from-indigo-600 to-purple-700 rounded-3xl p-6 text-white relative overflow-hidden shadow-xl shadow-indigo-500/20 active:scale-[0.98] transition-all" onClick={() => setIsUpgradeModalOpen(true)}>
                             <div className="absolute top-0 right-0 p-6 opacity-20 rotate-12"><Sparkles size={80} /></div>
@@ -1449,11 +1450,11 @@ const MobileDashboard: React.FC = () => {
                             <HubItem icon={<GraduationCap size={18} />} label="Courses" sub="Video Learning" onClick={() => navigate('/mobile/learning')} color="bg-violet-500/20 text-violet-500" />
                             <HubItem icon={<Target size={18} />} label="Mock Exams" sub="Full Tests" onClick={() => navigate('/mobile/mock-exams')} color="bg-rose-500/20 text-rose-500" />
                             <HubItem icon={<Bookmark size={18} />} label={t('menu.bookmarks')} sub="Saved" onClick={() => navigate('/mobile/bookmarks')} color="bg-amber-500/20 text-amber-500" />
-                            <HubItem icon={<FileText size={18} />} label="Resources" sub="Library" onClick={() => openExternalUrl('https://italostudy.com/resources')} color="bg-cyan-500/20 text-cyan-500" />
+                            {PURCHASES_ENABLED && <HubItem icon={<FileText size={18} />} label="Resources" sub="Library" onClick={() => openExternalUrl('https://italostudy.com/resources')} color="bg-cyan-500/20 text-cyan-500" />}
                             <HubItem icon={<HistoryIcon size={18} />} label={t('menu.history')} sub="Records" onClick={() => navigate('/mobile/history')} color="bg-emerald-500/20 text-emerald-500" />
                             <HubItem icon={<BarChart3 size={18} />} label="Analytics" sub="My Data" onClick={() => navigate('/mobile/analytics')} color="bg-indigo-500/20 text-indigo-500" />
                             <HubItem icon={<MessageCircle size={18} />} label="Community" sub="Chat" onClick={() => navigate('/mobile/community')} color="bg-sky-500/20 text-sky-500" />
-                            <HubItem icon={<Globe size={18} />} label="Blogs" sub="Articles" onClick={() => openExternalUrl('https://italostudy.com/blog')} color="bg-pink-500/20 text-pink-500" />
+                            {PURCHASES_ENABLED && <HubItem icon={<Globe size={18} />} label="Blogs" sub="Articles" onClick={() => openExternalUrl('https://italostudy.com/blog')} color="bg-pink-500/20 text-pink-500" />}
                         </div>
                     </div>
                 </section>
@@ -1474,9 +1475,9 @@ const MobileDashboard: React.FC = () => {
                 </section>
 
                 {/* ─── LATEST BLOG & WHATSAPP (2-column) ─── */}
-                <section className="mt-6 mx-4 pb-10 grid grid-cols-2 gap-3">
+                <section className={`mt-6 mx-4 pb-10 grid gap-3 ${PURCHASES_ENABLED ? 'grid-cols-2' : 'grid-cols-1'}`}>
                     {/* Latest Blog Half */}
-                    <div
+                    {PURCHASES_ENABLED && <div
                         onClick={() => openExternalUrl(latestBlogPost ? `https://italostudy.com/blog/${latestBlogPost.slug}` : 'https://italostudy.com/blog')}
                         className="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col justify-between cursor-pointer active:scale-[0.98] transition-all"
                     >
@@ -1495,7 +1496,7 @@ const MobileDashboard: React.FC = () => {
                                 <p className="text-[8px] font-bold uppercase tracking-widest text-slate-400">Loading...</p>
                             </div>
                         )}
-                    </div>
+                    </div>}
 
                     {/* WhatsApp Half */}
                     <div

@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { useSystemSettings } from '@/context/SystemSettingsContext';
+import { PlanNotice } from '@/components/PlanNotice';
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 
 export interface Plan {
     id: string;
@@ -110,11 +112,14 @@ export const PricingProvider: React.FC<{ children: ReactNode }> = ({ children })
         }
     }, [getSetting]);
 
-    const openPricingModal = () => setIsPricingModalOpen(true);
+    const [isPlanNoticeOpen, setIsPlanNoticeOpen] = useState(false);
+
+    // In the app these explain what the plan covers instead of selling an upgrade.
+    const openPricingModal = () => PURCHASES_ENABLED ? setIsPricingModalOpen(true) : setIsPlanNoticeOpen(true);
     const closePricingModal = () => setIsPricingModalOpen(false);
 
     // Checkout handlers
-    const openCheckout = () => setIsCheckoutOpen(true);
+    const openCheckout = () => PURCHASES_ENABLED ? setIsCheckoutOpen(true) : setIsPlanNoticeOpen(true);
     const closeCheckout = () => setIsCheckoutOpen(false);
 
     return (
@@ -131,6 +136,9 @@ export const PricingProvider: React.FC<{ children: ReactNode }> = ({ children })
             refreshPricing: refresh,
         }}>
             {children}
+            {!PURCHASES_ENABLED && (
+                <PlanNotice isOpen={isPlanNoticeOpen} onClose={() => setIsPlanNoticeOpen(false)} />
+            )}
         </PricingContext.Provider>
     );
 };

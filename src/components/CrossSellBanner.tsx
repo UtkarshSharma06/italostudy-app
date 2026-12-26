@@ -7,6 +7,7 @@
  * - Course buyer, no subscription   → subscription upsell with UPGRADE15
  * - Has both                        → nothing
  */
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect } from 'react';
 import { X, Sparkles, ArrowRight, Tag, GraduationCap, Zap, Star, Calendar } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -52,6 +53,8 @@ function isSubscriptionActive(profile: any): boolean {
 }
 
 export default function CrossSellBanner({ variant = 'banner', onUpgradeClick }: CrossSellBannerProps) {
+    if (!PURCHASES_ENABLED) return null;
+
     const { user, profile } = useAuth() as any;
     const navigate = useNavigate();
     const [dismissed, setDismissed] = useState(false);

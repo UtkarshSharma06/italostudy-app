@@ -94,7 +94,7 @@ export default function MockGuidelines() {
         if (!proctorMode) {
             toast({
                 title: "Missing Action: Protocol Selection",
-                description: "Please click on either the Standard Protocol or AI Proctored Protocol to proceed.",
+                description: "Please click on either the Standard Protocol or Proctored Protocol to proceed.",
                 variant: "destructive"
             });
             return;
@@ -380,7 +380,7 @@ export default function MockGuidelines() {
                                     <h4 className={cn(
                                         "text-sm font-black uppercase tracking-widest mb-2 transition-colors relative z-10",
                                         proctorMode === 'proctor' ? "text-violet-900" : "text-slate-700"
-                                    )}>AI Proctored Protocol</h4>
+                                    )}>Proctored Protocol</h4>
                                     <p className={cn(
                                         "text-[10px] font-bold leading-relaxed uppercase tracking-tight relative z-10",
                                         proctorMode === 'proctor' ? "text-violet-600/80" : "text-slate-400"

@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -979,7 +980,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
               </div>
 
               {/* ── Premium Upgrade Nudge (Free users only) ──────────── */}
-              {!hasPremiumAccess && (
+              {PURCHASES_ENABLED && !hasPremiumAccess && (
                 <div className="relative overflow-hidden rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50 via-white to-purple-50 dark:from-indigo-950/40 dark:via-slate-900 dark:to-purple-950/30 shadow-sm p-5">
                   {/* Background glow */}
                   <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-indigo-300/20 dark:bg-indigo-500/10 blur-2xl pointer-events-none" />
@@ -1105,7 +1106,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
                     <h3 className="text-sm font-black text-slate-700 dark:text-slate-200">Section Wise Performance</h3>
                     {!hasPremiumAccess && (
                       <span className="flex items-center gap-1 text-[10px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 px-2 py-1 rounded-lg">
-                        <Lock className="w-3 h-3" /> Premium
+                        <Lock className="w-3 h-3" /> {PURCHASES_ENABLED ? 'Premium' : 'Not in your plan'}
                       </span>
                     )}
                   </div>
@@ -1146,7 +1147,8 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
                         <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-md shadow-indigo-200 dark:shadow-indigo-900">
                           <Lock className="w-5 h-5 text-white" />
                         </div>
-                        <p className="text-sm font-black text-slate-900 dark:text-white">Section Analysis is Premium</p>
+                        <p className="text-sm font-black text-slate-900 dark:text-white">{PURCHASES_ENABLED ? 'Section Analysis is Premium' : "Section analysis isn't in your plan"}</p>
+                        {PURCHASES_ENABLED && <>
                         <p className="text-xs text-slate-500 dark:text-slate-400 max-w-[220px] leading-relaxed">
                           See exactly which subjects are costing you marks — section by section.
                         </p>
@@ -1156,6 +1158,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
                         >
                           <Zap className="w-3.5 h-3.5 fill-white" /> Unlock Now
                         </button>
+                        </>}
                       </div>
                     </div>
                   )}

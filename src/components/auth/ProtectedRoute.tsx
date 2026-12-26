@@ -1,3 +1,5 @@
+import { ConnectingScreen } from '@/components/ConnectingScreen';
+import { IS_NATIVE_APP } from '@/lib/nativeApp';
 import { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -45,7 +47,7 @@ export default function ProtectedRoute({ children, allowedRoles, allowedPlans }:
     if (isAuthLoading) {
         // If we have no reason to believe the user is logged in, don't show a dashboard skeleton
         if (!hasAuthHint()) {
-            return null;
+            return IS_NATIVE_APP ? <ConnectingScreen /> : null;
         }
 
         const isMobile = location.pathname.startsWith('/mobile') || (window.innerWidth <= 768);

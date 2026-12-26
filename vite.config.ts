@@ -1,8 +1,45 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { VitePWA } from 'vite-plugin-pwa';
 import path from "path";
 import fs from "fs";
+
+/** Removes website-only parts from the files packed into the Android app. */
+const androidBuild = (): Plugin => {
+  let outDir = '';
+  return {
+    name: 'android-build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    transformIndexHtml(html) {
+      return html
+        .replace(/<!-- Google tag \(gtag\.js\) -->[\s\S]*?gtag\('config'[\s\S]*?<\/script>/, '')
+        .replace(/<script src="\/js\/store-intro\.js[^>]*><\/script>/, '')
+        .replace(/<link rel="manifest"[^>]*>/, '')
+        // Android adds the status and navigation bar spacing itself.
+        .replace(', viewport-fit=cover', '');
+    },
+    closeBundle() {
+      const unused = [
+        'js/store-intro.js', 'payments', 'splash', 'logo_b64.txt',
+        'delete-account.html', '.well-known', 'pwa-logo.png', 'pwa-logo-ios.png', '1.png',
+        'images', 'play-protect.png', 'play-protect.webp', 'history_3d_clock.png',
+        'italostudy-doubtster-intro-popup.html', 'OneSignalSDKWorker.js', 'manifest.webmanifest',
+        'ads.txt', 'robots.txt', 'llms.txt', 'sitemap.xml', 'sitemap-core.xml',
+        'screenshot-analytics.jpg', 'screenshot-analytics-dark.jpg',
+        'screenshot-dashboard.jpg', 'screenshot-dashboard-dark.jpg',
+        'screenshot-quiz.jpg', 'screenshot-quiz-dark.jpg',
+        'screenshot-study.jpg', 'screenshot-study-dark.jpg',
+        'security-audit.png', 'security-audit.webp',
+        'supabase_reset_password_email_embedded.html',
+      ];
+      for (const file of unused) {
+        fs.rmSync(path.join(outDir, file), { recursive: true, force: true });
+      }
+    },
+  };
+};
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -13,7 +50,9 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
-    VitePWA({
+    mode === 'android' && androidBuild(),
+    // The app ships its own files, so a service worker would only serve old ones after an update.
+    mode !== 'android' && VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'script',
       includeAssets: ['favicon.ico', 'logo-dark-compact.png', 'italostudy-logo.png', 'sidebar-logo.png', 'pwa-logo.png', 'pwa-logo-ios.png'],

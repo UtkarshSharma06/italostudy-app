@@ -1,3 +1,4 @@
+import { savePdf } from '@/lib/savePdf';
 import React from 'react';
 import { Question } from '@/types/test';
 import { createRoot } from 'react-dom/client';
@@ -423,7 +424,7 @@ export const generateMockTestPDF = async (
         }
 
         if (onProgress) onProgress("Saving document...");
-        doc.save(`${testName.replace(/\s+/g, '_')}_Official_Mock.pdf`);
+        await savePdf(doc, `${testName.replace(/\s+/g, '_')}_Official_Mock.pdf`);
         if (onProgress) onProgress("Download complete!");
     } catch (error) {
         console.error("[PDF] Critical Generation Error:", error);

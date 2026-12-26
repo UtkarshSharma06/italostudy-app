@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Calendar, ChevronRight, CheckCircle, Clock, Play, FileText, Star, Bookmark, MonitorPlay, FileCheck } from 'lucide-react';
@@ -376,10 +377,10 @@ export default function CourseCard({ course, index = 0, variant = 'default' }: C
                         <div className="flex flex-col min-w-0">
                             <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold text-[14px]">
                                 <CheckCircle className="w-3.5 h-3.5 shrink-0" />
-                                Purchased
+                                {PURCHASES_ENABLED ? 'Purchased' : 'In your plan'}
                             </span>
                             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
-                                {course.via_plan ? `Via ${course.plan_name || 'Global Plus'}` : 'Unlocked'}
+                                {course.via_plan ? `Via ${course.plan_name || 'Global Plus'}` : PURCHASES_ENABLED ? 'Unlocked' : 'Full access'}
                             </span>
                         </div>
                     ) : isComingSoon ? (
@@ -426,7 +427,7 @@ export default function CourseCard({ course, index = 0, variant = 'default' }: C
                         ) : (
                             <>
                                 <button className="bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-[13px] px-5 py-2 rounded-l-[8px] transition-colors h-[38px] flex items-center justify-center">
-                                    Buy Now
+                                    {PURCHASES_ENABLED ? 'Buy Now' : 'Open course'}
                                 </button>
                                 <div className="bg-emerald-700 hover:bg-emerald-800 text-white border-l border-white/20 h-[38px] w-[34px] rounded-r-[8px] flex items-center justify-center cursor-pointer transition-colors">
                                     <ChevronRight className="w-4 h-4" />

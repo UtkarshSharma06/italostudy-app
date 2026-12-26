@@ -4,7 +4,11 @@ node_modules
 dist
 .vercel
 .capacitor
-android
 ios
+
+# Android signing: never commit these
+*.jks
+*.keystore
+keystore.properties
 *.log
 .DS_Store

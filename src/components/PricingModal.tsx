@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
@@ -99,6 +100,8 @@ function CrossIcon() {
 }
 
 export default function PricingModal() {
+    if (!PURCHASES_ENABLED) return null;
+
   const {
     isPricingModalOpen,
     closePricingModal,

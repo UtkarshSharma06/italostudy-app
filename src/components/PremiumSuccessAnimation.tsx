@@ -104,7 +104,7 @@ export const PremiumSuccessAnimation: React.FC<PremiumSuccessAnimationProps> = (
                             className="mt-10 text-center"
                         >
                             <h2 className="text-4xl font-black text-white uppercase tracking-tighter mb-2 drop-shadow-md">
-                                Premium Activated
+                                Plan activated
                             </h2>
                             <p className="text-amber-200 font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2">
                                 <CheckCircle2 className="w-4 h-4" />

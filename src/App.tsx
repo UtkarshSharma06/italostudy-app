@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Analytics as VercelAnalytics } from "@vercel/analytics/react";
 import { SpeedInsights as VercelSpeedInsights } from "@vercel/speed-insights/react";
+import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, HashRouter, Routes, Route, Navigate, useNavigate, useParams, Outlet, useLocation } from "react-router-dom";
@@ -28,7 +29,6 @@ import CookieConsent from "@/components/CookieConsent";
 
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { Device } from '@capacitor/device';
-import { StatusBar, Style } from '@capacitor/status-bar';
 import { App as CapApp } from '@capacitor/app';
 import { Preferences } from '@capacitor/preferences';
 
@@ -40,6 +40,9 @@ const readProfileCache = () => {
   } catch { return null; }
 };
 
+import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { NativeBackButton } from '@/components/NativeBackButton';
+import { PlanUnavailablePage } from '@/components/PlanNotice';
 import { APKOnboarding } from "@/mobile/components/APKOnboarding";
 import { PricingProvider, usePricing } from "@/context/PricingContext";
 import { SystemSettingsProvider } from "@/context/SystemSettingsContext";
@@ -169,7 +172,6 @@ const MobileIELTSPlayer = lazy(() => import("./mobile/pages/MobileIELTSPlayer"))
 const MobileSpeakingLobby = lazy(() => import("./mobile/pages/MobileSpeakingLobby"));
 const MobileSpeakingSession = lazy(() => import("./mobile/pages/MobileSpeakingSession"));
 const SecurityEnforcer = lazy(() => import("@/components/SecurityEnforcer"));
-const AppUpdateChecker = lazy(() => import("./mobile/components/AppUpdateChecker").then(m => ({ default: m.AppUpdateChecker })));
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -419,152 +421,150 @@ const WebRouter = ({ user, authLoading }: { user: any, authLoading: boolean }) =
 
 const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: boolean, authLoading: boolean }) => {
   return (
-    <AppUpdateChecker>
-      <Routes>
-        <Route path="/" element={
-          authLoading ? <PageLoader /> : 
-          user ? <Navigate to="/mobile/dashboard" replace /> : <Navigate to="/auth" replace />
-        } />
-        <Route path="/auth" element={<MobileAuth />} />
-        <Route path="/mobile/auth" element={<MobileAuth />} />
-        {/* FIX: Redirect bare /dashboard to /mobile/dashboard while preserving query params */}
-        <Route path="/dashboard" element={<MobileDashboardRedirect />} />
+    <Routes>
+      <Route path="/" element={
+        authLoading ? <PageLoader /> : 
+        user ? <Navigate to="/mobile/dashboard" replace /> : <Navigate to="/auth" replace />
+      } />
+      <Route path="/auth" element={<MobileAuth />} />
+      <Route path="/mobile/auth" element={<MobileAuth />} />
+      {/* FIX: Redirect bare /dashboard to /mobile/dashboard while preserving query params */}
+      <Route path="/dashboard" element={<MobileDashboardRedirect />} />
 
-        {/* Premium Custom Mobile Pages */}
-        <Route path="/mobile/dashboard" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin']}><MobileDashboard /></ProtectedRoute>} />
-        <Route path="/mobile/practice" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobilePractice /></ProtectedRoute>} />
-        <Route path="/mobile/analytics" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Analytics /></ProtectedRoute>} />
-        <Route path="/mobile/settings" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSettings /></ProtectedRoute>} />
-        <Route path="/mobile/billing" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileBilling /></ProtectedRoute>} />
-        <Route path="/mobile/notifications" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileNotifications /></ProtectedRoute>} />
-        
-        {/* Coverage for all other features */}
-        <Route path="/resources" element={<HardRedirectToMarketing path="resources" />} />
-        <Route path="/resources/:slug" element={<HardRedirectToMarketing path="resources" />} />
-        <Route path="/mobile/community" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileCommunity /></ProtectedRoute>} />
-        <Route path="/mobile/community/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileCommunityUpgrade /></ProtectedRoute>} />
-        <Route path="/mobile/subjects" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSubjects /></ProtectedRoute>} />
-        <Route path="/mobile/learning" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLearning /></ProtectedRoute>} />
-        <Route path="/mobile/mock-exams" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockExams /></ProtectedRoute>} />
-        <Route path="/mobile/history" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileHistory /></ProtectedRoute>} />
-        <Route path="/mobile/bookmarks" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileBookmarks /></ProtectedRoute>} />
-        <Route path="/mobile/notes" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileNotesAndPdfs /></ProtectedRoute>} />
-        <Route path="/mobile/notes/:subjectId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSubjectNotes /></ProtectedRoute>} />
-        <Route path="/mobile/Doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
-        <Route path="/mobile/doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
+      {/* Premium Custom Mobile Pages */}
+      <Route path="/mobile/dashboard" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin']}><MobileDashboard /></ProtectedRoute>} />
+      <Route path="/mobile/practice" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobilePractice /></ProtectedRoute>} />
+      <Route path="/mobile/analytics" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Analytics /></ProtectedRoute>} />
+      <Route path="/mobile/settings" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSettings /></ProtectedRoute>} />
+      <Route path="/mobile/billing" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{PURCHASES_ENABLED ? <MobileBilling /> : <PlanUnavailablePage />}</ProtectedRoute>} />
+      <Route path="/mobile/notifications" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileNotifications /></ProtectedRoute>} />
+      
+      {/* Coverage for all other features */}
+      <Route path="/resources" element={IS_NATIVE_APP ? <Navigate to="/" replace /> : <HardRedirectToMarketing path="resources" />} />
+      <Route path="/resources/:slug" element={IS_NATIVE_APP ? <Navigate to="/" replace /> : <HardRedirectToMarketing path="resources" />} />
+      <Route path="/mobile/community" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileCommunity /></ProtectedRoute>} />
+      <Route path="/mobile/community/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{PURCHASES_ENABLED ? <MobileCommunityUpgrade /> : <PlanUnavailablePage />}</ProtectedRoute>} />
+      <Route path="/mobile/subjects" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSubjects /></ProtectedRoute>} />
+      <Route path="/mobile/learning" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLearning /></ProtectedRoute>} />
+      <Route path="/mobile/mock-exams" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockExams /></ProtectedRoute>} />
+      <Route path="/mobile/history" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileHistory /></ProtectedRoute>} />
+      <Route path="/mobile/bookmarks" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileBookmarks /></ProtectedRoute>} />
+      <Route path="/mobile/notes" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileNotesAndPdfs /></ProtectedRoute>} />
+      <Route path="/mobile/notes/:subjectId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSubjectNotes /></ProtectedRoute>} />
+      <Route path="/mobile/Doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
+      <Route path="/mobile/doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
 
-        {/* Consultant & University (Mobile Native) */}
-        <Route path="/mobile/apply-university" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileConcierge /></ProtectedRoute>} />
-        <Route path="/mobile/apply-university/status/:id" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStudentApplicationStatus /></ProtectedRoute>} />
-        <Route path="/mobile/apply-university/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileConciergeUpgrade /></ProtectedRoute>} />
-        
-        {/* Mobile Store native routes (Externalized) */}
-        <Route path="/mobile/store" element={<HardRedirectToStore />} />
-        <Route path="/mobile/store/*" element={<HardRedirectToStore />} />
+      {/* Consultant & University (Mobile Native) */}
+      <Route path="/mobile/apply-university" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileConcierge /></ProtectedRoute>} />
+      <Route path="/mobile/apply-university/status/:id" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStudentApplicationStatus /></ProtectedRoute>} />
+      <Route path="/mobile/apply-university/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{PURCHASES_ENABLED ? <MobileConciergeUpgrade /> : <PlanUnavailablePage />}</ProtectedRoute>} />
+      
+      {/* Mobile Store native routes (Externalized) */}
+      <Route path="/mobile/store" element={PURCHASES_ENABLED ? <HardRedirectToStore /> : <PlanUnavailablePage />} />
+      <Route path="/mobile/store/*" element={PURCHASES_ENABLED ? <HardRedirectToStore /> : <PlanUnavailablePage />} />
 
-        {/* Immersive Mobile Experiences */}
-        <Route path="/mobile/labs" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLabs /></ProtectedRoute>} />
-        <Route path="/mobile/test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileTest /></ProtectedRoute>} />
-        <Route path="/mobile/sectioned-test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSectionedTest /></ProtectedRoute>} />
-        <Route path="/mobile/results/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileResults /></ProtectedRoute>} />
-        <Route path="/mobile/detailed-analysis/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileDetailedAnalysis /></ProtectedRoute>} />
-        <Route path="/mobile/waiting-room/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockWaitingRoom /></ProtectedRoute>} />
-        <Route path="/mobile/solutions/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><PublicSolutions /></ProtectedRoute>} />
-        <Route path="/mobile/mock-guidelines" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockGuidelines /></ProtectedRoute>} />
-        <Route path="/mobile/start-test" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStartTest /></ProtectedRoute>} />
-        <Route path="/mobile/study-planner" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><StudyPlanner /></ProtectedRoute>} />
-        <Route path="/mobile/onboarding" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileOnboarding /></ProtectedRoute>} />
-        <Route path="/mobile/pricing" element={<MobilePricing />} />
+      {/* Immersive Mobile Experiences */}
+      <Route path="/mobile/labs" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLabs /></ProtectedRoute>} />
+      <Route path="/mobile/test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileTest /></ProtectedRoute>} />
+      <Route path="/mobile/sectioned-test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSectionedTest /></ProtectedRoute>} />
+      <Route path="/mobile/results/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileResults /></ProtectedRoute>} />
+      <Route path="/mobile/detailed-analysis/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileDetailedAnalysis /></ProtectedRoute>} />
+      <Route path="/mobile/waiting-room/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockWaitingRoom /></ProtectedRoute>} />
+      <Route path="/mobile/solutions/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><PublicSolutions /></ProtectedRoute>} />
+      <Route path="/mobile/mock-guidelines" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockGuidelines /></ProtectedRoute>} />
+      <Route path="/mobile/start-test" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStartTest /></ProtectedRoute>} />
+      <Route path="/mobile/study-planner" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><StudyPlanner /></ProtectedRoute>} />
+      <Route path="/mobile/onboarding" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileOnboarding /></ProtectedRoute>} />
+      <Route path="/mobile/pricing" element={PURCHASES_ENABLED ? <MobilePricing /> : <PlanUnavailablePage />} />
 
-        {/* IELTS Mobile Experience */}
-        <Route path="/mobile/reading/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileIELTSPlayer /></ProtectedRoute>} />
-        <Route path="/mobile/listening/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileIELTSPlayer /></ProtectedRoute>} />
-        <Route path="/mobile/writing/:taskId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileIELTSPlayer /></ProtectedRoute>} />
-        <Route path="/mobile/speaking" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSpeakingLobby /></ProtectedRoute>} />
-        <Route path="/mobile/speaking/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSpeakingSession /></ProtectedRoute>} />
+      {/* IELTS Mobile Experience */}
+      <Route path="/mobile/reading/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileIELTSPlayer /></ProtectedRoute>} />
+      <Route path="/mobile/listening/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileIELTSPlayer /></ProtectedRoute>} />
+      <Route path="/mobile/writing/:taskId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileIELTSPlayer /></ProtectedRoute>} />
+      <Route path="/mobile/speaking" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSpeakingLobby /></ProtectedRoute>} />
+      <Route path="/mobile/speaking/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSpeakingSession /></ProtectedRoute>} />
 
-        {/* Student Profile */}
-        <Route path="/mobile/student/:id" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStudentProfile /></ProtectedRoute>} />
-        <Route path="/mobile/u/:username" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStudentProfile /></ProtectedRoute>} />
-        
-        {/* Support old non-prefixed paths for a smoother transition if bookmarks exist */}
-        <Route path="/community" element={<Navigate to="/mobile/community" replace />} />
-        <Route path="/subjects" element={<Navigate to="/mobile/subjects" replace />} />
-        <Route path="/learning" element={<Navigate to="/mobile/learning" replace />} />
-        <Route path="/mock-exams" element={<Navigate to="/mobile/mock-exams" replace />} />
-        <Route path="/history" element={<Navigate to="/mobile/history" replace />} />
-        <Route path="/bookmarks" element={<Navigate to="/mobile/bookmarks" replace />} />
-        <Route path="/notes" element={<Navigate to="/mobile/notes" replace />} />
-        <Route path="/Doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
-        <Route path="/doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
-        <Route path="/study-planner" element={<Navigate to="/mobile/study-planner" replace />} />
-        <Route path="/practice" element={<Navigate to="/mobile/practice" replace />} />
-        <Route path="/analytics" element={<Navigate to="/mobile/analytics" replace />} />
-        <Route path="/settings" element={<Navigate to="/mobile/settings" replace />} />
-        <Route path="/billing" element={<Navigate to="/mobile/billing" replace />} />
-        <Route path="/pricing" element={<Navigate to="/mobile/pricing" replace />} />
-        <Route path="/onboarding" element={<Navigate to="/mobile/onboarding" replace />} />
-        <Route path="/labs" element={<Navigate to="/mobile/labs" replace />} />
-        <Route path="/apply-university" element={<Navigate to="/mobile/apply-university" replace />} />
-        <Route path="/apply-university/status/:id" element={<DynamicRedirect to="/mobile/apply-university/status/:id" />} />
-        <Route path="/apply-university/upgrade" element={<Navigate to="/mobile/apply-university/upgrade" replace />} />
-        <Route path="/community/upgrade" element={<Navigate to="/mobile/community/upgrade" replace />} />
-        <Route path="/detailed-analysis/:testId" element={<DynamicRedirect to="/mobile/detailed-analysis/:testId" />} />
-        <Route path="/mock-guidelines" element={<Navigate to="/mobile/mock-guidelines" replace />} />
-        <Route path="/reading/:testId" element={<DynamicRedirect to="/mobile/reading/:testId" />} />
-        <Route path="/listening/:testId" element={<DynamicRedirect to="/mobile/listening/:testId" />} />
-        <Route path="/writing/:taskId" element={<DynamicRedirect to="/mobile/writing/:taskId" />} />
-        <Route path="/speaking" element={<Navigate to="/mobile/speaking" replace />} />
-        <Route path="/speaking/:sessionId" element={<DynamicRedirect to="/mobile/speaking/:sessionId" />} />
-        <Route path="/student/:id" element={<DynamicRedirect to="/mobile/student/:id" />} />
-        <Route path="/u/:username" element={<DynamicRedirect to="/mobile/u/:username" />} />
-        <Route path="/test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileTest /></ProtectedRoute>} />
-        <Route path="/results/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileResults /></ProtectedRoute>} />
-        <Route path="/waiting-room/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockWaitingRoom /></ProtectedRoute>} />
-        <Route path="/solutions/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><PublicSolutions /></ProtectedRoute>} />
-        <Route path="/start-test" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStartTest /></ProtectedRoute>} />
+      {/* Student Profile */}
+      <Route path="/mobile/student/:id" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStudentProfile /></ProtectedRoute>} />
+      <Route path="/mobile/u/:username" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStudentProfile /></ProtectedRoute>} />
+      
+      {/* Support old non-prefixed paths for a smoother transition if bookmarks exist */}
+      <Route path="/community" element={<Navigate to="/mobile/community" replace />} />
+      <Route path="/subjects" element={<Navigate to="/mobile/subjects" replace />} />
+      <Route path="/learning" element={<Navigate to="/mobile/learning" replace />} />
+      <Route path="/mock-exams" element={<Navigate to="/mobile/mock-exams" replace />} />
+      <Route path="/history" element={<Navigate to="/mobile/history" replace />} />
+      <Route path="/bookmarks" element={<Navigate to="/mobile/bookmarks" replace />} />
+      <Route path="/notes" element={<Navigate to="/mobile/notes" replace />} />
+      <Route path="/Doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
+      <Route path="/doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
+      <Route path="/study-planner" element={<Navigate to="/mobile/study-planner" replace />} />
+      <Route path="/practice" element={<Navigate to="/mobile/practice" replace />} />
+      <Route path="/analytics" element={<Navigate to="/mobile/analytics" replace />} />
+      <Route path="/settings" element={<Navigate to="/mobile/settings" replace />} />
+      <Route path="/billing" element={<Navigate to="/mobile/billing" replace />} />
+      <Route path="/pricing" element={<Navigate to="/mobile/pricing" replace />} />
+      <Route path="/onboarding" element={<Navigate to="/mobile/onboarding" replace />} />
+      <Route path="/labs" element={<Navigate to="/mobile/labs" replace />} />
+      <Route path="/apply-university" element={<Navigate to="/mobile/apply-university" replace />} />
+      <Route path="/apply-university/status/:id" element={<DynamicRedirect to="/mobile/apply-university/status/:id" />} />
+      <Route path="/apply-university/upgrade" element={<Navigate to="/mobile/apply-university/upgrade" replace />} />
+      <Route path="/community/upgrade" element={<Navigate to="/mobile/community/upgrade" replace />} />
+      <Route path="/detailed-analysis/:testId" element={<DynamicRedirect to="/mobile/detailed-analysis/:testId" />} />
+      <Route path="/mock-guidelines" element={<Navigate to="/mobile/mock-guidelines" replace />} />
+      <Route path="/reading/:testId" element={<DynamicRedirect to="/mobile/reading/:testId" />} />
+      <Route path="/listening/:testId" element={<DynamicRedirect to="/mobile/listening/:testId" />} />
+      <Route path="/writing/:taskId" element={<DynamicRedirect to="/mobile/writing/:taskId" />} />
+      <Route path="/speaking" element={<Navigate to="/mobile/speaking" replace />} />
+      <Route path="/speaking/:sessionId" element={<DynamicRedirect to="/mobile/speaking/:sessionId" />} />
+      <Route path="/student/:id" element={<DynamicRedirect to="/mobile/student/:id" />} />
+      <Route path="/u/:username" element={<DynamicRedirect to="/mobile/u/:username" />} />
+      <Route path="/test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileTest /></ProtectedRoute>} />
+      <Route path="/results/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileResults /></ProtectedRoute>} />
+      <Route path="/waiting-room/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockWaitingRoom /></ProtectedRoute>} />
+      <Route path="/solutions/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><PublicSolutions /></ProtectedRoute>} />
+      <Route path="/start-test" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStartTest /></ProtectedRoute>} />
 
-        {/* Courses & Mini Book Store — wrapped in MobileLayout for native header + dock */}
-        <Route path="/bookstore" element={
-          <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
-            <MobileLayout><BookStore isMobileLayout={true} /></MobileLayout>
-          </ProtectedRoute>
-        } />
-        <Route path="/courses" element={
-          <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
-            <MobileLayout><Courses isMobileLayout={true} /></MobileLayout>
-          </ProtectedRoute>
-        } />
-        <Route path="/courses/:courseId" element={
-          <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
-            <MobileLayout><CourseDetail isMobileLayout={true} /></MobileLayout>
-          </ProtectedRoute>
-        } />
-        <Route path="/courses/:courseId/checkout" element={
-          <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
-            <MobileLayout><CourseCheckout isMobileLayout={true} /></MobileLayout>
-          </ProtectedRoute>
-        } />
-        <Route path="/courses/:courseId/subject/:subjectId" element={
-          <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
-            <MobileLayout><CourseSubjectView isMobileLayout={true} /></MobileLayout>
-          </ProtectedRoute>
-        } />
-        <Route path="/courses/:courseId/subject/:subjectId/chapter/:chapterId" element={
-          <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
-            <MobileLayout><CourseChapterView isMobileLayout={true} /></MobileLayout>
-          </ProtectedRoute>
-        } />
+      {/* Courses & Mini Book Store — wrapped in MobileLayout for native header + dock */}
+      <Route path="/bookstore" element={
+        <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
+          {PURCHASES_ENABLED ? <MobileLayout><BookStore isMobileLayout={true} /></MobileLayout> : <PlanUnavailablePage />}
+        </ProtectedRoute>
+      } />
+      <Route path="/courses" element={
+        <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
+          <MobileLayout><Courses isMobileLayout={true} /></MobileLayout>
+        </ProtectedRoute>
+      } />
+      <Route path="/courses/:courseId" element={
+        <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
+          <MobileLayout><CourseDetail isMobileLayout={true} /></MobileLayout>
+        </ProtectedRoute>
+      } />
+      <Route path="/courses/:courseId/checkout" element={
+        <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
+          {PURCHASES_ENABLED ? <MobileLayout><CourseCheckout isMobileLayout={true} /></MobileLayout> : <PlanUnavailablePage />}
+        </ProtectedRoute>
+      } />
+      <Route path="/courses/:courseId/subject/:subjectId" element={
+        <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
+          <MobileLayout><CourseSubjectView isMobileLayout={true} /></MobileLayout>
+        </ProtectedRoute>
+      } />
+      <Route path="/courses/:courseId/subject/:subjectId/chapter/:chapterId" element={
+        <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
+          <MobileLayout><CourseChapterView isMobileLayout={true} /></MobileLayout>
+        </ProtectedRoute>
+      } />
 
-        <Route path="/payment/callback" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><PaymentCallback /></ProtectedRoute>} />
-        <Route path="/course-payment/callback" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><CoursePaymentCallback /></ProtectedRoute>} />
-        <Route path="/bundle-payment/callback" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><BundlePaymentCallback /></ProtectedRoute>} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/download-app" element={<DownloadApp />} />
+      <Route path="/payment/callback" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{PURCHASES_ENABLED ? <PaymentCallback /> : <PlanUnavailablePage />}</ProtectedRoute>} />
+      <Route path="/course-payment/callback" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{PURCHASES_ENABLED ? <CoursePaymentCallback /> : <PlanUnavailablePage />}</ProtectedRoute>} />
+      <Route path="/bundle-payment/callback" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{PURCHASES_ENABLED ? <BundlePaymentCallback /> : <PlanUnavailablePage />}</ProtectedRoute>} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/download-app" element={IS_NATIVE_APP ? <Navigate to="/" replace /> : <DownloadApp />} />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AppUpdateChecker>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 };
 
@@ -576,7 +576,8 @@ const App = () => {
     return isMobileUA || (isSmall && isTouch);
   });
   const [isNative, setIsNative] = useState(() => Capacitor.isNativePlatform());
-  const [onboardingCompleted, setOnboardingCompleted] = useState<boolean | null>(true);
+  // null until the app has read whether the welcome screen was already seen
+  const [onboardingCompleted, setOnboardingCompleted] = useState<boolean | null>(IS_NATIVE_APP ? null : true);
   const { setTheme } = useTheme();
 
   useEffect(() => {
@@ -612,10 +613,6 @@ const App = () => {
           if (native) {
             const { value } = await Preferences.get({ key: 'onboarding_completed' });
             setOnboardingCompleted(value === 'true');
-            setTheme('dark');
-            await StatusBar.hide();
-            await StatusBar.setOverlaysWebView({ overlay: true });
-            await StatusBar.setStyle({ style: Style.Dark });
           } else {
             setOnboardingCompleted(true);
             setTheme('light');
@@ -623,6 +620,7 @@ const App = () => {
         }
       } catch (e) {
         if (mounted) {
+          setOnboardingCompleted(true);
           const newIsMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 1024;
           setIsMobile(prev => prev === newIsMobile ? prev : newIsMobile);
         }
@@ -672,10 +670,9 @@ const App = () => {
     // WAVE 1 (5s): Critical modal components + Dashboard for logged-in users
     timers.push(setTimeout(async () => {
       try {
-        const criticalImports: Promise<any>[] = [
-          import("@/components/PricingModal"),
-          import("./pages/Pricing"),
-        ];
+        const criticalImports: Promise<any>[] = PURCHASES_ENABLED
+          ? [import("@/components/PricingModal"), import("./pages/Pricing")]
+          : [];
         
         // If user is already authenticated, prioritize the Dashboard chunk
         if (readProfileCache()) {
@@ -761,9 +758,14 @@ const AppProviders = ({ children }: { children: React.ReactNode }) => {
 // Isolated component — usePlanAccess re-renders never propagate up to the router.
 // Previously this lived inside AuthBridge which caused the entire router tree
 // (and Dashboard) to re-render each time its 3 DB queries resolved.
+// It must be rendered inside a router: SubscriptionLockout navigates.
+// Signing in, renewing and paying have to stay reachable once a plan has expired.
+const OPEN_WHEN_EXPIRED = /^\/(mobile\/)?(auth|reset-password|pricing|billing|payment|course-payment|bundle-payment)(\/|$)/;
+
 const PlanGuard = () => {
   const { shouldBlockAccess } = usePlanAccess();
-  return shouldBlockAccess ? <SubscriptionLockout /> : null;
+  const { pathname } = useLocation();
+  return shouldBlockAccess && !OPEN_WHEN_EXPIRED.test(pathname) ? <SubscriptionLockout /> : null;
 };
 
 // Internal component to handle auth-sensitive routing
@@ -781,21 +783,25 @@ const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isM
 
   // No silent auto-downgrade — SubscriptionLockout handles the user choice explicitly
 
+  if (IS_NATIVE_APP && !user && !onboardingCompleted) {
+    return onboardingCompleted === null || authLoading
+      ? null
+      : <APKOnboarding onComplete={() => setOnboardingCompleted(true)} />;
+  }
 
   return (
     <>
-      {/* SubscriptionLockout: isolated in PlanGuard to prevent router re-renders */}
-      <PlanGuard />
-
       <Suspense fallback={(isInitialPublic || !initialAuthHint) ? null : <PageLoader />}>
         {isMobile ? (
           // Use HashRouter ONLY for Native APK, BrowserRouter for Mobile Web
           isNative ? (
             <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <GlobalActivityTracker />
+              <PlanGuard />
               <ToasterProvider />
               <Suspense fallback={null}><SecurityEnforcer /></Suspense>
               <DeepLinkHandler />
+              <NativeBackButton />
               <MobileRouter user={user} isNative={isNative} authLoading={authLoading} />
               {(isPricingModalOpen || isCheckoutOpen) && (
                 <Suspense fallback={null}>
@@ -806,6 +812,7 @@ const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isM
           ) : (
             <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <GlobalActivityTracker />
+              <PlanGuard />
               <ToasterProvider />
               <Suspense fallback={null}><SecurityEnforcer /></Suspense>
               <MobileRouter user={user} isNative={isNative} authLoading={authLoading} />
@@ -819,6 +826,7 @@ const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isM
         ) : (
           <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <GlobalActivityTracker />
+            <PlanGuard />
             <ToasterProvider />
             <Suspense fallback={null}><SecurityEnforcer /></Suspense>
             <WebRouter user={user} authLoading={authLoading} />
@@ -830,10 +838,11 @@ const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isM
           </BrowserRouter>
         )}
       </Suspense>
-      <VercelAnalytics />
-      <VercelSpeedInsights />
+      {!IS_NATIVE_APP && <VercelAnalytics />}
+      {!IS_NATIVE_APP && <VercelSpeedInsights />}
       <NetworkStatus />
-      <CookieConsent />
+      {/* The app build has no analytics cookies to ask about. */}
+      {!IS_NATIVE_APP && <CookieConsent />}
     </>
   );
 };
@@ -864,11 +873,13 @@ const DeepLinkHandler = () => {
 
           // ── PKCE flow: Supabase returns ?code= in query string ────────────
           // This is the correct path when flowType: 'pkce' is set in the client.
+          const landing = url.host === 'reset-password' ? '/reset-password' : '/mobile/dashboard';
           const code = url.searchParams.get('code');
           if (code) {
+            Browser.close().catch(() => {}); // the login tab may already be gone
             const { error } = await supabase.auth.exchangeCodeForSession(code);
             if (!error) {
-              navigate('/mobile/dashboard', { replace: true });
+              navigate(landing, { replace: true });
             } else {
               console.error('[DeepLink] PKCE exchange failed:', error.message);
             }
@@ -888,7 +899,7 @@ const DeepLinkHandler = () => {
               refresh_token: refreshToken
             });
             if (!error) {
-              navigate('/mobile/dashboard', { replace: true });
+              navigate(landing, { replace: true });
             } else {
               console.error('[DeepLink] Implicit setSession failed:', error.message);
             }

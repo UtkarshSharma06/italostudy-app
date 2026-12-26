@@ -1,3 +1,7 @@
+import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { clearBlockedUsers, getBlockedUsers } from '@/lib/blockedUsers';
+import { DeleteAccountDialog } from '@/mobile/components/DeleteAccountDialog';
+import { Browser } from '@capacitor/browser';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -6,7 +10,7 @@ import {
     LogOut, ChevronRight, Moon, Globe, Zap,
     Share2, ShieldCheck, Key, MessageSquare,
     Camera, Check, X, ArrowLeft, Smartphone, Info, Clock, Loader2, Save, Crown,
-    RotateCcw, AlertTriangle, BookOpen
+    RotateCcw, AlertTriangle, BookOpen, Trash2, UserX, FileText
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
@@ -149,6 +153,8 @@ export default function MobileSettings() {
     const [mfaPurpose, setMfaPurpose] = useState<'enroll' | 'unenroll'>('enroll');
     const [unenrollFactorId, setUnenrollFactorId] = useState<string | null>(null);
     const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [blockedCount, setBlockedCount] = useState(0);
     const [isMembershipDialogOpen, setIsMembershipDialogOpen] = useState(false);
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
     const location = useLocation();
@@ -157,9 +163,9 @@ export default function MobileSettings() {
         if (location.state?.section) {
             if (location.state.section === 'security') {
                 setActiveView('security');
-            } else if (location.state.section === 'subscription') {
+            } else if (PURCHASES_ENABLED && location.state.section === 'subscription') {
                 openPricingModal();
-            } else if (location.state.section === 'payment') {
+            } else if (PURCHASES_ENABLED && location.state.section === 'payment') {
                 setIsPaymentModalOpen(true);
             }
             // Clear state
@@ -405,7 +411,42 @@ export default function MobileSettings() {
         toast({ title: "Notifications", description: "Push notifications are currently disabled." });
     };
 
-    const settingsGroups = [
+    useEffect(() => {
+        setBlockedCount(getBlockedUsers(user?.id).length);
+    }, [user?.id]);
+
+    const handleUnblockAll = () => {
+        if (!user || blockedCount === 0) return;
+        clearBlockedUsers(user.id);
+        setBlockedCount(0);
+        toast({ title: "Everyone unblocked", description: "You'll see their chat messages again." });
+    };
+
+    // Rows only the Android and iOS apps show.
+    const nativeItems = IS_NATIVE_APP ? [
+        {
+            icon: UserX,
+            label: 'Blocked users',
+            sub: blockedCount > 0 ? `${blockedCount} blocked. Tap to unblock` : 'Nobody blocked',
+            onClick: handleUnblockAll,
+            iconClass: "bg-slate-600"
+        },
+        {
+            icon: FileText,
+            label: 'Privacy policy',
+            onClick: () => Browser.open({ url: 'https://italostudy.com/privacy' }),
+            iconClass: "bg-slate-600"
+        },
+        {
+            icon: Trash2,
+            label: 'Delete account',
+            sub: 'Remove your account and data',
+            onClick: () => setIsDeleteDialogOpen(true),
+            iconClass: "bg-rose-600"
+        },
+    ] : [];
+
+    const settingsGroups: any[] = [
         {
             items: [
                 {
@@ -429,14 +470,15 @@ export default function MobileSettings() {
                         profile?.selected_plan === 'pro' ? 'Exam Prep Plan' :
                             profile?.selected_plan === 'elite' ? 'Global Admission Plan' :
                                 profile?.selected_plan === 'explorer' ? 'Explorer Plan' : "Free Tier",
-                    onClick: () => setIsMembershipDialogOpen(true),
+                    onClick: () => { if (PURCHASES_ENABLED) setIsMembershipDialogOpen(true); },
                     iconClass: "bg-amber-500"
                 },
             ]
         },
         {
             items: [
-                {
+                // The apps can't send notifications yet, so there is nothing to switch on.
+                ...(IS_NATIVE_APP ? [] : [{
                     icon: Bell,
                     label: t('settings.notifications'),
                     sub: t('settings.notifications_sub'),
@@ -444,8 +486,7 @@ export default function MobileSettings() {
                     checked: notificationsEnabled,
                     onClick: handleToggleNotifications,
                     iconClass: "bg-rose-500"
-                },
-
+                }]),
                 {
                     icon: Moon,
                     label: t('settings.appearance'),
@@ -463,7 +504,7 @@ export default function MobileSettings() {
                     icon: HelpCircle,
                     label: t('settings.help'),
                     sub: t('settings.help_sub'),
-                    onClick: () => window.open('https://italostudy.com/contact', '_blank'),
+                    onClick: () => window.open(IS_NATIVE_APP ? 'mailto:info@italostudy.com' : 'https://italostudy.com/contact', '_blank'),
                     iconClass: "bg-teal-600"
                 },
                 {
@@ -472,6 +513,7 @@ export default function MobileSettings() {
                     onClick: handleInvite,
                     iconClass: "bg-orange-500"
                 },
+                ...nativeItems,
             ]
         }
     ];
@@ -1023,6 +1065,7 @@ export default function MobileSettings() {
                 <p className="text-[11px] font-black uppercase tracking-[0.5em] text-primary/20">ItaloStudy System</p>
                 <p className="text-[9px] font-bold uppercase tracking-[0.2em] mt-2 text-muted-foreground opacity-30">Ver 2.0.4</p>
             </div>
+            {IS_NATIVE_APP && <DeleteAccountDialog isOpen={isDeleteDialogOpen} onClose={() => setIsDeleteDialogOpen(false)} />}
             {/* Membership Choice Dialog (Mobile) */}
             <Dialog open={isMembershipDialogOpen} onOpenChange={setIsMembershipDialogOpen}>
                 <DialogContent className="w-[90%] max-w-sm rounded-[2.5rem] border-0 shadow-2xl bg-background/95 backdrop-blur-xl p-8">

@@ -140,7 +140,7 @@ export default function MobileNotesAndPdfs() {
                             Notes & <span className="text-purple-600 dark:text-purple-400">PDFs</span>
                         </h1>
                         <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-2">
-                            Your all-in-one library for high-quality study materials, chapter summaries & premium PDF guides.
+                            Your all-in-one library for high-quality study materials, chapter summaries & PDF guides.
                         </p>
                     </div>
                     

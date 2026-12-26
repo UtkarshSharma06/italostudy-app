@@ -1,4 +1,5 @@
 
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import React, { useState, useEffect, useCallback } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Home, ClipboardList, BarChart3, Settings, Menu, Bell, Search, Play, Users, MessageCircle, Sun, Moon, Crown, ArrowRight, Bug, Target, Radar, X, Store } from 'lucide-react';
@@ -34,7 +35,9 @@ const tabs = [
   { id: 'courses', path: '/courses', icon: Play, label: 'Courses' },
   { id: 'chat', path: '/mobile/community', icon: MessageCircle, label: 'Chat' },
   { id: 'home', path: '/mobile/dashboard', icon: Home, label: 'Home' },
-  { id: 'store', path: 'https://store.italostudy.com', icon: Store, label: 'Store', isExternal: true },
+  PURCHASES_ENABLED
+    ? { id: 'store', path: 'https://store.italostudy.com', icon: Store, label: 'Store', isExternal: true }
+    : { id: 'mocks', path: '/mobile/mock-exams', icon: Target, label: 'Mocks', isExternal: false },
   { id: 'analytics', path: '/mobile/analytics', icon: BarChart3, label: 'Analytics' }
 ];
 
@@ -392,7 +395,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
           lastScrollY.current = currentScrollY;
         }}
       >
-        {isExplorer && !isGlobalPlus && !isStorePage && (
+        {PURCHASES_ENABLED && isExplorer && !isGlobalPlus && !isStorePage && (
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}

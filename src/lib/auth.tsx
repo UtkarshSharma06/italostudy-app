@@ -463,36 +463,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const isNative = Capacitor.isNativePlatform();
 
     if (isNative) {
-      // ── Step 1: Try native Google Sign-In (fastest, no browser popup) ──────
-      // Uses @codetrix-studio/capacitor-google-auth to get an ID token directly
-      // and exchange it with Supabase — zero browser required.
-      try {
-        const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
-        const googleUser = await GoogleAuth.signIn();
-
-        if (googleUser && googleUser.authentication.idToken) {
-          const { error } = await supabase.auth.signInWithIdToken({
-            provider: 'google',
-            token: googleUser.authentication.idToken,
-          });
-          if (!error) return { error: null };
-          console.error('[Auth] Native token sign-in failed, falling back to browser:', error);
-        }
-      } catch (err: any) {
-        // User cancelled the native picker — do NOT fall through to browser
-        if (
-          err.message?.includes('cancelled') ||
-          err.message?.includes('canceled') ||
-          err.code === 'CANCELLED' ||
-          err.code === 12501  // Google Sign-In cancelled error code
-        ) {
-          return { error: null };
-        }
-        // Any other error → fall through to browser OAuth
-        console.warn('[Auth] Native Google Auth error, falling back to browser OAuth:', err);
-      }
-
-      // ── Step 2: Browser-based OAuth fallback (PKCE) ───────────────────────
+      // Google login opens in the system browser tab (PKCE).
       // CRITICAL: skipBrowserRedirect: true — we get the URL back and open it
       // ourselves via @capacitor/browser so the deep link com.italostudy.app://
       // callback is captured by the app (not lost in the system browser).

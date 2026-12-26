@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, VisuallyHidden } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Zap, MessageCircle, Globe, Sparkles, ArrowRight, ShieldCheck, RefreshCw, Star } from "lucide-react";
@@ -295,7 +296,7 @@ export function SeatTrackerModal({ isOpen, onClose, isGlobal, isExpired }: SeatT
                             <h2 className="text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight uppercase">
                                 Seat <span className="text-indigo-500 dark:text-indigo-400">Tracker</span>
                             </h2>
-                            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-300 dark:text-slate-600">Premium Feature ✨</p>
+                            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-300 dark:text-slate-600">{PURCHASES_ENABLED ? 'Premium Feature ✨' : 'Not included in your plan'}</p>
                         </div>
                     </div>
 
@@ -318,7 +319,7 @@ export function SeatTrackerModal({ isOpen, onClose, isGlobal, isExpired }: SeatT
                         </div>
 
                         <div className="space-y-3">
-                            <Button
+                            {PURCHASES_ENABLED && <Button
                                 onClick={() => {
                                     onClose();
                                     openPricingModal();
@@ -327,13 +328,13 @@ export function SeatTrackerModal({ isOpen, onClose, isGlobal, isExpired }: SeatT
                             >
                                 Get Global Plan
                                 <ArrowRight className="w-3.5 h-3.5 ml-2 group-hover:translate-x-1 transition-transform" />
-                            </Button>
+                            </Button>}
 
                             <button
                                 onClick={onClose}
                                 className="w-full h-8 text-[9px] font-black uppercase underline decoration-slate-200 underline-offset-4 text-slate-400 hover:text-slate-600 transition-colors"
                             >
-                                Not now, thank you
+                                {PURCHASES_ENABLED ? 'Not now, thank you' : 'Close'}
                             </button>
                         </div>
                     </div>

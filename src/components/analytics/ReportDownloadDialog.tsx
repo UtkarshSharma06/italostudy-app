@@ -1,3 +1,4 @@
+import { savePdf } from '@/lib/savePdf';
 import React, { useState } from 'react';
 import {
     Dialog,
@@ -557,7 +558,7 @@ export default function ReportDownloadDialog({ userData, syllabus, trigger }: Re
                 addFooter(i, finalPgs);
             }
 
-            doc.save(`Italostudy_Performance_Report_${userData.name.replace(/\s+/g, '_')}_${format(new Date(), 'yyyyMMdd')}.pdf`);
+            await savePdf(doc, `Italostudy_Performance_Report_${userData.name.replace(/\s+/g, '_')}_${format(new Date(), 'yyyyMMdd')}.pdf`);
             toast.success("Performance Report Generated!");
             setIsOpen(false);
         } catch (error) {

@@ -1,3 +1,5 @@
+import { requireExam } from '@/components/requireExam';
+import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -17,7 +19,7 @@ import TrustpilotReviewModal from '@/components/TrustpilotReviewModal';
 // EXAMS import removed
 import MobileLayout from '../components/MobileLayout';
 
-export default function MobilePractice() {
+function MobilePractice() {
     const navigate = useNavigate();
     const { toast } = useToast();
     const { activeExam, allExams } = useExam();
@@ -58,7 +60,7 @@ export default function MobilePractice() {
                 .eq('id', user.id)
                 .maybeSingle();
             
-            setIsCollectorEnabled(settings?.value === true);
+            setIsCollectorEnabled(!IS_NATIVE_APP && settings?.value === true);
             setUserProfile(profile as any);
         };
 
@@ -258,20 +260,20 @@ export default function MobilePractice() {
                                             </span>
                                         </div>
                                     </div>
-                                    <button onClick={openPricingModal} className="w-full bg-orange-50 dark:bg-orange-500/10 hover:bg-orange-100 dark:hover:bg-orange-500/20 transition-colors rounded-2xl px-6 py-3 flex items-center justify-center gap-4 group mt-2">
+                                    {PURCHASES_ENABLED && <button onClick={openPricingModal} className="w-full bg-orange-50 dark:bg-orange-500/10 hover:bg-orange-100 dark:hover:bg-orange-500/20 transition-colors rounded-2xl px-6 py-3 flex items-center justify-center gap-4 group mt-2">
                                         <Zap className="w-5 h-5 text-orange-500 fill-orange-500 group-hover:scale-110 transition-transform" />
                                         <div className="flex flex-col text-left">
                                             <span className="text-[13px] font-bold text-slate-900 dark:text-white leading-tight">Remove Limits</span>
                                             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Upgrade to Premium</span>
                                         </div>
-                                    </button>
+                                    </button>}
                                 </div>
                             ) : (
                                 <div className="w-full bg-indigo-50 dark:bg-indigo-500/10 rounded-[2rem] px-6 py-5 flex items-center gap-4">
                                     <Crown className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />
                                     <div className="flex flex-col text-left">
                                         <span className="text-[15px] font-bold text-slate-900 dark:text-white leading-tight mb-0.5">Unlimited Practice</span>
-                                        <span className="text-[12px] text-slate-500 dark:text-slate-400 font-medium">You are a Premium User</span>
+                                        <span className="text-[12px] text-slate-500 dark:text-slate-400 font-medium">{PURCHASES_ENABLED ? 'You are a Premium User' : 'Included in your plan'}</span>
                                     </div>
                                 </div>
                             )}
@@ -375,7 +377,7 @@ export default function MobilePractice() {
                                         {isDisabled && (
                                             <div className="absolute inset-0 bg-white/60 dark:bg-slate-900/60 backdrop-blur-[2px] flex flex-col items-center justify-center z-20">
                                                 <Crown className="w-5 h-5 text-yellow-500 mb-1.5" />
-                                                <span className="text-[9px] font-black text-slate-900 dark:text-white uppercase tracking-widest text-center">Premium</span>
+                                                <span className="text-[9px] font-black text-slate-900 dark:text-white uppercase tracking-widest text-center">{PURCHASES_ENABLED ? 'Premium' : 'Not in your plan'}</span>
                                             </div>
                                         )}
                                     </button>
@@ -485,3 +487,5 @@ export default function MobilePractice() {
         </MobileLayout>
     );
 }
+
+export default requireExam(MobilePractice);

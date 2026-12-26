@@ -1,3 +1,4 @@
+import { IS_NATIVE_APP } from '@/lib/nativeApp';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -211,12 +212,12 @@ export default function MobileAuth() {
             {/* Mobile Header */}
             <div className="p-6 flex items-center justify-between shrink-0">
                 <img src="/logo.webp" alt="Italostudy" className="h-7" />
-                <button 
-                    onClick={() => Capacitor.isNativePlatform() ? navigate('/mobile/dashboard') : openExternalUrl('https://italostudy.com')}
+                {!IS_NATIVE_APP && <button 
+                    onClick={() => openExternalUrl('https://italostudy.com')}
                     className="p-2 rounded-xl hover:bg-slate-50 transition-colors"
                 >
                     <ChevronLeft className="w-5 h-5 text-slate-400" />
-                </button>
+                </button>}
             </div>
 
             <div className="flex-1 flex items-center justify-center p-6 pb-12">
@@ -235,7 +236,7 @@ export default function MobileAuth() {
                                     ? 'Enter the code from your authenticator app.' 
                                     : (isVerifying 
                                         ? `Enter the code we sent to ${verifyingEmail || email}` 
-                                        : (isLogin ? 'Please sign in to continue with your prep.' : 'Join the premium educational community.'))}
+                                        : (isLogin ? 'Please sign in to continue with your prep.' : (IS_NATIVE_APP ? 'Create your account to start practising.' : 'Join the premium educational community.')))}
                             </p>
                         </motion.div>
                     </div>
@@ -396,6 +397,11 @@ export default function MobileAuth() {
                 </div>
             </div>
 
+            {IS_NATIVE_APP && !isLogin && (
+                <p className="px-8 text-center text-xs leading-relaxed text-slate-500 shrink-0">
+                    By creating an account you agree to our Terms and Privacy Policy, linked below.
+                </p>
+            )}
             <div className="p-6 flex items-center justify-center gap-6 shrink-0">
                 {!Capacitor.isNativePlatform() && (
                     <button 

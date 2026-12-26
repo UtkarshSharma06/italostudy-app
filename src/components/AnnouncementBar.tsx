@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -51,6 +52,8 @@ interface AnnouncementBarProps {
 }
 
 export default function AnnouncementBar({ previewData }: AnnouncementBarProps) {
+    if (!PURCHASES_ENABLED) return null;
+
     const location = useLocation();
     const navigate = useNavigate();
     const { activeExam } = useExam();

@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useMemo } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Bookmark, AlertTriangle, CheckCircle2, XCircle, MinusCircle, Layout as LayoutIcon, Columns, Target, Brain, Menu, X, Zap, Lock, Sparkles, Star, BookOpen, BarChart2, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -106,7 +107,7 @@ export default function SolutionsViewer({
                 <span className="text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-widest leading-tight">Accuracy</span>
                 <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white leading-tight">{Math.round((totalCorrect / questions.length) * 100)}%</span>
              </div>
-             {!isPremium && (
+             {PURCHASES_ENABLED && !isPremium && (
                <Button variant="outline" size="sm" className="hidden sm:flex rounded-xl font-bold gap-2 text-slate-600 shrink-0" onClick={onUpgrade}>
                   <Target className="w-4 h-4 text-orange-500" />
                   Upgrade to PRO
@@ -268,7 +269,7 @@ export default function SolutionsViewer({
                         <p className="text-[10px] text-white/70 font-medium mt-0.5">Step-by-step logic breakdown</p>
                       </div>
                     </div>
-                    {canViewExplanations && currentQuestion.explanation && (
+                    {PURCHASES_ENABLED && canViewExplanations && currentQuestion.explanation && (
                       <span className="relative flex items-center gap-1.5 bg-white/20 backdrop-blur-sm text-white text-[10px] font-black px-3 py-1.5 rounded-full border border-white/30">
                         <Sparkles className="w-3 h-3" /> Premium
                       </span>
@@ -316,12 +317,15 @@ export default function SolutionsViewer({
 
                           {/* Headline */}
                           <h4 className="text-xl font-black text-slate-900 dark:text-white mb-2 leading-tight">
-                            Unlock Expert Explanations
+                            {PURCHASES_ENABLED ? 'Unlock Expert Explanations' : "Explanations aren't in your plan"}
                           </h4>
                           <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xs leading-relaxed mb-6">
-                            See the exact step-by-step logic behind every answer and stop making the same mistakes.
+                            {PURCHASES_ENABLED
+                              ? 'See the exact step-by-step logic behind every answer and stop making the same mistakes.'
+                              : 'You can still see your answer and the correct one for every question.'}
                           </p>
 
+                          {PURCHASES_ENABLED && <>
                           {/* Feature Pills */}
                           <div className="flex flex-wrap items-center justify-center gap-2 mb-7">
                             {[
@@ -350,6 +354,7 @@ export default function SolutionsViewer({
                           <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-4 font-medium">
                             🔥 1,200+ students already learning smarter
                           </p>
+                          </>}
                         </div>
                       </div>
                     )}

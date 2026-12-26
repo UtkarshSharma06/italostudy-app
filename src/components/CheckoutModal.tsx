@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, ArrowLeft, ArrowRight, Check, Zap } from 'lucide-react';
@@ -102,6 +103,8 @@ export default function CheckoutModal({
     regionalPrices: propRegionalPrices,
     isOneTime: propIsOneTime
 }: CheckoutModalProps) {
+    if (!PURCHASES_ENABLED) return null;
+
     const { config } = usePricing();
     const { getPaymentDetails, formatPrice, getRegionalPrice, currency: currentCurrency } = useCurrency();
     const { user, refreshProfile } = useAuth() as any;

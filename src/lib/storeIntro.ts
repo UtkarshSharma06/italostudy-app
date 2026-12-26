@@ -1,3 +1,5 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+
 export const STORE_INTRO_SESSION_KEY = 'store_intro_seen_session_v1';
 
 export interface StoreIntroOptions {
@@ -18,6 +20,7 @@ export function clearStoreIntroSession() {
 }
 
 export function openStoreIntro(options?: StoreIntroOptions): boolean {
+    if (!PURCHASES_ENABLED) return false;
     if (typeof window === 'undefined') return false;
 
     const intro = (window as any).StoreIntro;
@@ -47,7 +50,7 @@ export function scheduleAutoStoreIntro(options: {
     delayMs?: number;
     onVisit?: () => void;
 }): () => void {
-    if (!options.enabled || typeof window === 'undefined') {
+    if (!PURCHASES_ENABLED || !options.enabled || typeof window === 'undefined') {
         return () => {};
     }
 

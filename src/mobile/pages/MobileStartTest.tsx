@@ -1,3 +1,4 @@
+import { requireExam } from '@/components/requireExam';
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -20,7 +21,7 @@ import { useActiveTest } from '@/hooks/useActiveTest';
 import { ToastAction } from '@/components/ui/toast';
 import { readDashboardCache, invalidateDashboardCache } from '@/hooks/useDashboardPrefetch';
 
-export default function MobileStartTest() {
+function MobileStartTest() {
     const { user } = useAuth();
     const navigate = useNavigate();
     const { toast } = useToast();
@@ -364,7 +365,7 @@ export default function MobileStartTest() {
             }
 
             if (!qPool || qPool.length < questionCount) {
-                throw new Error("Insufficient neural fragments found in this sector.");
+                throw new Error("Not enough new questions here. Try fewer questions, another topic or another difficulty.");
             }
 
             // 3. Select & Shuffle with Media Balancing
@@ -458,13 +459,13 @@ export default function MobileStartTest() {
                 }
             }
 
-            toast({ title: "Test Started", description: "Curriculum loaded." });
+            toast({ title: "Test started", description: "Good luck!" });
             navigate(`/mobile/test/${test.id}`);
 
             // Invalidate dashboard cache
             invalidateDashboardCache();
         } catch (e: any) {
-            toast({ title: "Generation Offline", description: e.message, variant: "destructive" });
+            toast({ title: "Couldn't start the test", description: e.message, variant: "destructive" });
         } finally {
             setIsGenerating(false);
         }
@@ -696,3 +697,5 @@ export default function MobileStartTest() {
         </div>
     );
 }
+
+export default requireExam(MobileStartTest);

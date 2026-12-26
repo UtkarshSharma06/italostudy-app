@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -163,7 +164,10 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
     }
 
     // Sort logic
-    const sortedFiltered = [...filtered].sort((a, b) => {
+    const sortedFiltered = [...filtered]
+        // The app only lists courses the student can already open.
+        .filter(c => PURCHASES_ENABLED || c.enrolled || c.is_free)
+        .sort((a, b) => {
         const orderA = getCourseOrder(a);
         const orderB = getCourseOrder(b);
 
@@ -277,8 +281,8 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
                             className="w-full sm:w-auto h-11 pl-4 pr-10 appearance-none rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 font-bold text-[14px] flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer focus:outline-none focus:border-[#5a4bda] focus:ring-1 focus:ring-[#5a4bda]"
                         >
                             <option value="newest">Newest First</option>
-                            <option value="price_low">Price: Low to High</option>
-                            <option value="price_high">Price: High to Low</option>
+                            {PURCHASES_ENABLED && <option value="price_low">Price: Low to High</option>}
+                            {PURCHASES_ENABLED && <option value="price_high">Price: High to Low</option>}
                         </select>
                         <Filter className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     </div>
@@ -346,12 +350,12 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
                                         {search 
                                             ? 'Try adjusting your search or filters to find what you are looking for.' 
                                             : (activeTab === 'My Batches' 
-                                                ? 'Batches you enroll in will appear here. Explore courses and start your learning journey today!' 
-                                                : 'Explore our catalog to find something new to learn!')
+                                                ? (PURCHASES_ENABLED ? 'Batches you enroll in will appear here. Explore courses and start your learning journey today!' : 'Courses on your account appear here.')
+                                                : (PURCHASES_ENABLED ? 'Explore our catalog to find something new to learn!' : 'Courses on your account appear here.'))
                                         }
                                     </p>
                                     
-                                    {!search && activeTab === 'My Batches' && (
+                                    {PURCHASES_ENABLED && !search && activeTab === 'My Batches' && (
                                         <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
                                             <button 
                                                 onClick={() => setActiveTab('All Courses')}

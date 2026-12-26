@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -231,7 +232,7 @@ export default function MobileSubjectNotes() {
                                                                     {material.is_free ? (
                                                                         <span className="text-[9px] font-black uppercase tracking-widest text-emerald-500 flex items-center gap-1"><Unlock className="w-2.5 h-2.5" /> Free</span>
                                                                     ) : (
-                                                                        <span className="text-[9px] font-black uppercase tracking-widest text-indigo-500 flex items-center gap-1"><Lock className="w-2.5 h-2.5" /> Premium</span>
+                                                                        <span className="text-[9px] font-black uppercase tracking-widest text-indigo-500 flex items-center gap-1"><Lock className="w-2.5 h-2.5" /> {PURCHASES_ENABLED ? 'Premium' : 'Locked'}</span>
                                                                     )}
                                                                 </div>
                                                             </div>

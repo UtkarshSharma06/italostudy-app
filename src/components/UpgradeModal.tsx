@@ -1,3 +1,5 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PlanNotice } from '@/components/PlanNotice';
 import { useNavigate } from 'react-router-dom';
 import {
     Dialog,
@@ -31,6 +33,8 @@ export function UpgradeModal({
         onClose();
         openPricingModal();
     };
+
+    if (!PURCHASES_ENABLED) return <PlanNotice isOpen={isOpen} onClose={onClose} />;
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>

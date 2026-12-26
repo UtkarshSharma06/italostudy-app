@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useEffect, useState, useCallback, memo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
@@ -235,6 +236,7 @@ export const ResultShowcase = memo(({
                         const isAccessible = video.course_id
                             ? (enrolledCourseIds.has(video.course_id) || isPlanCovered || video.is_preview)
                             : true;
+                        if (!PURCHASES_ENABLED && !isAccessible) return null;
 
                         return (
                             <div key={video.id} className="flex-[0_0_85%] sm:flex-[0_0_48%] lg:flex-[0_0_31%] min-w-0">

@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
@@ -5,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCurrency } from '@/hooks/useCurrency';
 
 export const DynamicStoreAd = ({ placementId, onStatusChange }: { placementId: string, onStatusChange?: (isActive: boolean) => void }) => {
+    if (!PURCHASES_ENABLED) return null;
+
     const { formatPrice } = useCurrency();
     const scrollRef = useRef<HTMLDivElement>(null);
     const dragStateRef = useRef<{ isDown: boolean; startX: number; scrollLeft: number; dragged: boolean }>({

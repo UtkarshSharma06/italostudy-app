@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -481,7 +482,7 @@ export default function MobileHistory() {
                 )}
 
                 {/* Upgrade Banner for Explorer */}
-                {profile?.selected_plan === 'explorer' && (
+                {PURCHASES_ENABLED && profile?.selected_plan === 'explorer' && (
                     <div className="mt-6 p-6 bg-primary rounded-[2.5rem] relative overflow-hidden shadow-2xl shadow-primary/20">
                         <div className="absolute top-0 right-0 p-4 opacity-10"><Sparkles className="w-20 h-20 text-white" /></div>
                         <h3 className="text-white font-black text-lg uppercase tracking-tight relative z-10 leading-tight">Unlock Full Logs</h3>

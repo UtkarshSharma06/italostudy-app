@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Lock, Sparkles, ArrowRight } from 'lucide-react';
@@ -46,7 +47,7 @@ const PremiumLockedGrid: React.FC<PremiumLockedGridProps> = ({
                     transition={{ delay: 0.1 }}
                     className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight mb-3"
                 >
-                    {title}
+                    {PURCHASES_ENABLED ? title : 'Not included in your plan'}
                 </motion.h4>
 
                 <motion.p 
@@ -55,10 +56,10 @@ const PremiumLockedGrid: React.FC<PremiumLockedGridProps> = ({
                     transition={{ delay: 0.2 }}
                     className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest mb-8 max-w-[280px] leading-relaxed"
                 >
-                    {description}
+                    {PURCHASES_ENABLED ? description : "The plan on your account doesn't include this report."}
                 </motion.p>
 
-                <motion.div
+                {PURCHASES_ENABLED && <><motion.div
                     initial={{ y: 20, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
                     transition={{ delay: 0.3 }}
@@ -76,7 +77,7 @@ const PremiumLockedGrid: React.FC<PremiumLockedGridProps> = ({
                 <p className="mt-6 text-[8px] font-black text-indigo-500/60 uppercase tracking-widest flex items-center gap-1.5 grayscale opacity-50">
                     <span className="w-1.5 h-1.5 bg-indigo-500/40 rounded-full" />
                     Elite Access Only
-                </p>
+                </p></>}
             </div>
 
             {/* Subtle Grid Pattern */}

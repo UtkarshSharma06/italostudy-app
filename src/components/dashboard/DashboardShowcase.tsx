@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useEffect, useState, useCallback, memo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
@@ -151,6 +152,7 @@ export const DashboardShowcase = memo(({ examName, userId }: { examName?: string
                         // A video is accessible if enrolled, covered by active plan, or marked as free preview
                         const isPlanCovered = video.course_id ? getPlanCourseEntitlement(profile, config, video.course_id).covered : false;
                         const isEnrolled = video.course_id ? (enrolledCourseIds.has(video.course_id) || isPlanCovered || video.is_preview) : true;
+                        if (!PURCHASES_ENABLED && !isEnrolled) return null;
                         
                         return (
                             <div key={video.id} className="flex-[0_0_80%] sm:flex-[0_0_46%] lg:flex-[0_0_31%] 2xl:flex-[0_0_24%] min-w-0">

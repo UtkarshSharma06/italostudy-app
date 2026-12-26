@@ -1,129 +1,67 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Button } from '@/components/ui/button';
-import { Rocket, Target, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
 import { Preferences } from '@capacitor/preferences';
 
 interface APKOnboardingProps {
     onComplete: () => void;
 }
 
-export const APKOnboarding: React.FC<APKOnboardingProps> = ({ onComplete }) => {
-    const [page, setPage] = useState(0);
+const OPTIONS = [
+    { letter: 'A', text: '12 m/s' },
+    { letter: 'B', text: '15 m/s', picked: true },
+    { letter: 'C', text: '18 m/s' },
+];
 
-    const handleNext = () => setPage(1);
-
-    const handleFinish = async () => {
+/** First screen after installing the app. */
+export const APKOnboarding = ({ onComplete }: APKOnboardingProps) => {
+    const handleStart = async () => {
         await Preferences.set({ key: 'onboarding_completed', value: 'true' });
         onComplete();
     };
 
-    const variants = {
-        enter: (direction: number) => ({
-            x: direction > 0 ? 1000 : -1000,
-            opacity: 0,
-            scale: 0.8
-        }),
-        center: {
-            zIndex: 1,
-            x: 0,
-            opacity: 1,
-            scale: 1
-        },
-        exit: (direction: number) => ({
-            zIndex: 0,
-            x: direction < 0 ? 1000 : -1000,
-            opacity: 0,
-            scale: 0.8
-        })
-    };
-
-    const pages = [
-        {
-            icon: <Rocket className="w-16 h-16 text-indigo-400" />,
-            title: "UNLIMITED",
-            accent: "PRACTICE",
-            desc: "Access a world-class study system for IMAT, SAT, and IELTS with no restrictions.",
-            buttonText: "Start Learning",
-            onClick: handleNext,
-            badge: "Essential"
-        },
-        {
-            icon: <Target className="w-16 h-16 text-emerald-400" />,
-            title: "EXPERT",
-            accent: "ANALYSIS",
-            desc: "Real-time performance tracking and AI-guided strategies to secure your admission.",
-            buttonText: "Open Dashboard",
-            onClick: handleFinish,
-            badge: "Smart Guidance"
-        }
-    ];
-
     return (
-        <div className="fixed inset-0 z-[100] bg-[#030014] flex flex-col items-center justify-center p-8 overflow-hidden">
-            {/* Background Glows - Simplified for performance */}
-            <div className="absolute top-[-10%] left-[-10%] w-[70%] h-[70%] bg-indigo-500/10 rounded-full" />
-            <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] bg-violet-600/10 rounded-full" />
+        <div className="fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-[#6b2fe0] text-white">
+            <img src="/logo.webp" alt="ItaloStudy" className="mx-7 mt-8 h-7 w-auto self-start brightness-0 invert" />
 
-            <AnimatePresence initial={false} custom={page}>
-                <motion.div
-                    key={page}
-                    custom={page}
-                    variants={variants}
-                    initial="enter"
-                    animate="center"
-                    exit="exit"
-                    transition={{
-                        x: { type: "spring", stiffness: 500, damping: 40 },
-                        opacity: { duration: 0.15 },
-                        scale: { duration: 0.2 }
-                    }}
-                    className="flex flex-col items-center text-center w-full"
-                >
-                    <div className="w-24 h-24 bg-white/5 border border-white/10 rounded-[2rem] flex items-center justify-center mb-12 shadow-2xl relative">
-                        <div className="absolute inset-0 bg-primary/20 rounded-full" />
-                        {pages[page].icon}
+            <div className="flex flex-1 items-center px-7 pt-8">
+                {/* A question from the exam simulator */}
+                <div className="w-full max-w-sm rounded-[28px] bg-white p-5 text-[#16161a] shadow-[0_24px_48px_-16px_rgba(20,0,70,0.55)]">
+                    <div className="flex items-center justify-between text-sm font-semibold">
+                        <span>Question 7 of 50</span>
+                        <span className="tabular-nums text-[#6b2fe0]">08:42 left</span>
                     </div>
-
-                    <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-white/5 border border-white/10 rounded-full mb-6">
-                        <Sparkles className="w-3 h-3 text-cyan-400" />
-                        <span className="text-[10px] font-black text-white/60 uppercase tracking-widest">{pages[page].badge}</span>
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#ece6fb]">
+                        <div className="h-full w-[14%] rounded-full bg-[#6b2fe0]" />
                     </div>
-
-                    <h1 className="text-4xl font-black text-white italic tracking-tighter leading-none mb-6">
-                        {pages[page].title} <br />
-                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-violet-400 to-fuchsia-400">
-                            {pages[page].accent}
-                        </span>
-                    </h1>
-
-                    <p className="text-sm font-bold text-white/40 leading-relaxed max-w-[280px] mb-16">
-                        {pages[page].desc}
+                    <p className="mt-5 text-[17px] font-semibold leading-snug">
+                        A car travels 450 m in 30 s at constant speed. How fast is it moving?
                     </p>
-
-                    <Button
-                        onClick={pages[page].onClick}
-                        className="w-full h-18 bg-white text-black font-black uppercase text-sm tracking-[0.2em] rounded-3xl shadow-xl active:scale-95 transition-all flex items-center justify-center gap-3 group"
-                    >
-                        {pages[page].buttonText}
-                        <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                    </Button>
-                </motion.div>
-            </AnimatePresence>
-
-            {/* Pagination Dots */}
-            <div className="flex gap-3 mt-12">
-                {[0, 1].map((i) => (
-                    <div
-                        key={i}
-                        className={`h-1.5 rounded-full transition-all duration-300 ${page === i ? 'w-8 bg-indigo-500' : 'w-2 bg-white/20'
-                            }`}
-                    />
-                ))}
+                    <div className="mt-4 space-y-2">
+                        {OPTIONS.map(({ letter, text, picked }) => (
+                            <div
+                                key={letter}
+                                className={`flex items-center gap-3 rounded-2xl border-2 px-3.5 py-3 text-[15px] font-medium ${picked ? 'border-[#6b2fe0] bg-[#f4effe]' : 'border-[#ececf1]'}`}
+                            >
+                                <span className={`flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-bold ${picked ? 'bg-[#6b2fe0] text-white' : 'bg-[#f3f3f6] text-[#5f5f6b]'}`}>
+                                    {letter}
+                                </span>
+                                {text}
+                            </div>
+                        ))}
+                    </div>
+                </div>
             </div>
 
-            <div className="absolute bottom-10 opacity-20">
-                <p className="text-[8px] font-black text-white uppercase tracking-[0.5em]">Italostudy Platform • Mobile App</p>
+            <div className="px-7 pb-8 pt-9">
+                <h1 className="text-[32px] font-bold leading-[1.1] tracking-tight [text-wrap:balance]">Practise like it's exam day</h1>
+                <p className="mt-3 text-base leading-relaxed text-white/85">
+                    Timed questions and full mock exams for <span className="whitespace-nowrap">CEnT-S</span>, IMAT and other Italian university admission tests.
+                </p>
+                <button
+                    type="button"
+                    onClick={handleStart}
+                    className="mt-7 h-14 w-full rounded-2xl bg-white text-base font-bold text-[#6b2fe0] active:opacity-90"
+                >
+                    Get started
+                </button>
             </div>
         </div>
     );

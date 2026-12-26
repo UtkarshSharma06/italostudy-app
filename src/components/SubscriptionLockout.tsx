@@ -1,5 +1,6 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { motion } from 'framer-motion';
-import { Sparkles, RefreshCw, LogOut, ArrowRight } from 'lucide-react';
+import { CalendarClock, Sparkles, RefreshCw, LogOut, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -69,27 +70,31 @@ export const SubscriptionLockout = () => {
                     </div>
 
                     <div className="w-16 h-16 sm:w-20 sm:h-20 bg-indigo-50 rounded-[1.5rem] flex items-center justify-center mx-auto mb-6 border border-indigo-100/50 shadow-inner shrink-0">
-                        <Sparkles className="w-8 h-8 sm:w-10 sm:h-10 text-indigo-600" />
+                        {PURCHASES_ENABLED
+                            ? <Sparkles className="w-8 h-8 sm:w-10 sm:h-10 text-indigo-600" />
+                            : <CalendarClock className="w-8 h-8 sm:w-10 sm:h-10 text-indigo-600" />}
                     </div>
 
                     <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-4 leading-tight shrink-0">
-                        Ready to continue <br /> your journey?
+                        {PURCHASES_ENABLED ? <>Ready to continue <br /> your journey?</> : 'Your plan has ended'}
                     </h1>
 
                     <p className="text-slate-500 font-bold mb-8 leading-relaxed px-2 sm:px-4 text-sm shrink-0">
-                        {isSubscriptionExpired
+                        {!PURCHASES_ENABLED
+                            ? "Your progress is saved. You can keep practising on the free plan."
+                            : isSubscriptionExpired
                             ? "Your current plan has expired. Renew your premium access to keep your progress and unlimited primary features, or continue with our free version."
                             : "Upgrade to premium to unlock unlimited features, mock exams, and AI-powered learning tools."}
                     </p>
 
                     <div className="space-y-3 sm:space-y-4 w-full max-w-sm mx-auto mb-8 shrink-0">
-                        <Button
+                        {PURCHASES_ENABLED && <Button
                             onClick={() => navigate('/pricing')}
                             className="w-full h-12 sm:h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs tracking-widest transition-all shadow-xl shadow-indigo-600/20 active:scale-[0.98]"
                         >
                             <RefreshCw className="w-4 h-4 mr-2" />
                             {isSubscriptionExpired ? 'Renew Premium Access' : 'Buy Premium Access'}
-                        </Button>
+                        </Button>}
 
                         <Button
                             variant="ghost"

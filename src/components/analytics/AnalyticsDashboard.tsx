@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import {
@@ -727,7 +728,7 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
                                             size="icon" 
                                             className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15"
                                             onClick={() => {
-                                                toast({
+                                                if (PURCHASES_ENABLED) toast({
                                                     title: "Premium Feature",
                                                     description: "Upgrade to Premium",
                                                 });
@@ -806,7 +807,7 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
                                         variant="ghost" 
                                         className="w-10 h-10 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-slate-400"
                                         onClick={() => {
-                                            toast({
+                                            if (PURCHASES_ENABLED) toast({
                                                 title: "Premium Feature",
                                                 description: "Upgrade to Premium",
                                             });
@@ -875,7 +876,7 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
                         </h2>
                         <p className="text-[10px] text-slate-300 font-bold tracking-[0.2em] uppercase mt-2">SEE HOW WELL YOU KNOW EACH SUBJECT</p>
                     </div>
-                    {!isPremiumViewer && isSelfView && (
+                    {PURCHASES_ENABLED && !isPremiumViewer && isSelfView && (
                         <Button onClick={openPricingModal} className="h-10 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl px-8 shadow-lg shadow-indigo-500/20">
                             UPGRADE TO GLOBAL PLAN
                         </Button>

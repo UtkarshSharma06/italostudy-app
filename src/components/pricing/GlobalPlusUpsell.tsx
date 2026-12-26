@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { ArrowRight, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePricing } from '@/context/PricingContext';
@@ -25,6 +26,8 @@ export default function GlobalPlusUpsell({
   onDismiss,
   className,
 }: GlobalPlusUpsellProps) {
+    if (!PURCHASES_ENABLED) return null;
+
   const { user, profile, loading: authLoading } = useAuth() as any;
   const { config, openPricingModal } = usePricing();
   const { formatPrice, getRegionalPrice } = useCurrency();

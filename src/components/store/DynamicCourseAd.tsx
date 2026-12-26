@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { GraduationCap, ChevronLeft, ChevronRight, Bell, CheckCircle2 } from 'lucide-react';
@@ -25,6 +26,8 @@ export const DynamicCourseAd = ({
     placementId: string;
     onStatusChange?: (isActive: boolean) => void;
 }) => {
+    if (!PURCHASES_ENABLED) return null;
+
     const { formatPrice } = useCurrency();
     const navigate = useNavigate();
     const { user, profile } = useAuth() as any;

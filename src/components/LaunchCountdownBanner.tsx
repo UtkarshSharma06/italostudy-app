@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect, useRef } from 'react';
 import { X, Zap, ArrowRight } from 'lucide-react';
 
@@ -29,6 +30,8 @@ export default function LaunchCountdownBanner({
     onCtaClick,
     urgencyMinutes = 30,
 }: LaunchCountdownBannerProps) {
+    if (!PURCHASES_ENABLED) return null;
+
     const [timeLeft, setTimeLeft] = useState<{ m: number; s: number } | null>(null);
     const [dismissed, setDismissed] = useState(false);
     const [mounted, setMounted] = useState(false);

@@ -1,3 +1,4 @@
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -491,7 +492,7 @@ export default function PublicSolutions() {
                                             {!(user && profile && (profile.selected_plan === 'global' || profile.selected_plan === 'premium')) && (
                                                 <div className="flex items-center gap-2 px-3 py-1.5 bg-rose-50 text-rose-600 rounded-full text-[10px] font-black uppercase tracking-widest">
                                                     <Lock size={12} />
-                                                    <span>Premium</span>
+                                                    <span>{PURCHASES_ENABLED ? 'Premium' : 'Locked'}</span>
                                                 </div>
                                             )}
                                         </div>
@@ -507,11 +508,11 @@ export default function PublicSolutions() {
                                                         <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-4">
                                                             <Lock size={20} />
                                                         </div>
-                                                        <h5 className="text-sm font-black text-slate-800 mb-2 uppercase tracking-tight">Unlock Explanations</h5>
+                                                        <h5 className="text-sm font-black text-slate-800 mb-2 uppercase tracking-tight">{PURCHASES_ENABLED ? 'Unlock Explanations' : 'Not included in your plan'}</h5>
                                                         <p className="text-xs text-slate-500 mb-6 leading-relaxed">
-                                                            {user ? "Upgrade to Global or Premium plan to view detailed step-by-step logic." : "Login and upgrade to view detailed step-by-step logic."}
+                                                            {!PURCHASES_ENABLED ? "The plan on your account doesn't include step-by-step explanations." : user ? "Upgrade to Global or Premium plan to view detailed step-by-step logic." : "Login and upgrade to view detailed step-by-step logic."}
                                                         </p>
-                                                        <Button 
+                                                        {PURCHASES_ENABLED && <Button 
                                                             onClick={() => {
                                                                 if (!user) {
                                                                     toast({
@@ -528,7 +529,7 @@ export default function PublicSolutions() {
                                                             className="w-full bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-[10px] h-10 uppercase tracking-widest shadow-lg shadow-indigo-200"
                                                         >
                                                             Upgrade Now
-                                                        </Button>
+                                                        </Button>}
                                                     </div>
                                                 </div>
                                             )}
@@ -537,7 +538,7 @@ export default function PublicSolutions() {
                                                 <MathText 
                                                     content={(user && profile && (profile.selected_plan === 'global' || profile.selected_plan === 'premium'))
                                                         ? (currentQuestion.explanation || "No expert explanation provided for this question yet.")
-                                                        : "This is a comprehensive premium explanation that breaks down the logic, formulas, and reasoning step-by-step. Upgrading to the Global or Premium plan unlocks all expert walkthroughs to ensure you fully understand the concepts."} 
+                                                        : !PURCHASES_ENABLED ? "The step-by-step explanation for this question." : "This is a comprehensive premium explanation that breaks down the logic, formulas, and reasoning step-by-step. Upgrading to the Global or Premium plan unlocks all expert walkthroughs to ensure you fully understand the concepts."} 
                                                     className="text-sm sm:text-base lg:text-lg leading-[1.6] text-slate-700 prose prose-indigo max-w-none" 
                                                 />
                                             </div>

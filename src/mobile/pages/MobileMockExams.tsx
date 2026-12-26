@@ -1,3 +1,4 @@
+import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -157,7 +158,7 @@ export default function MobileMockExams() {
             .eq('id', user.id)
             .single();
         
-        setIsCollectorEnabled(settings?.value === true);
+        setIsCollectorEnabled(!IS_NATIVE_APP && settings?.value === true);
         setUserProfile(profile as any);
     };
 
@@ -311,12 +312,12 @@ export default function MobileMockExams() {
                                     }}
                                 />
                             </div>
-                            <Button
+                            {PURCHASES_ENABLED && <Button
                                 onClick={openPricingModal}
                                 className="w-full bg-background hover:bg-secondary text-foreground border border-border/50 font-black uppercase tracking-widest text-[10px] h-12 rounded-xl shadow-sm"
                             >
                                 <Zap className="w-4 h-4 mr-2 text-purple-500" /> Upgrade for Unlimited Mocks
-                            </Button>
+                            </Button>}
                         </div>
                     ) : (
                         <div className="bg-gradient-to-r from-purple-600 to-indigo-600 rounded-[2rem] p-6 text-white shadow-xl shadow-purple-500/20 flex items-center justify-between">
@@ -324,7 +325,7 @@ export default function MobileMockExams() {
                                 <h2 className="text-lg font-black uppercase tracking-tight mb-1 flex items-center gap-2">
                                     <Crown className="w-5 h-5 text-yellow-300" /> Unlimited Mock Exams
                                 </h2>
-                                <p className="text-[10px] font-bold text-purple-100 uppercase tracking-widest opacity-80">You are a Premium User</p>
+                                <p className="text-[10px] font-bold text-purple-100 uppercase tracking-widest opacity-80">{PURCHASES_ENABLED ? 'You are a Premium User' : 'Included in your plan'}</p>
                             </div>
                             <div className="h-10 w-10 bg-white/10 rounded-full flex items-center justify-center backdrop-blur-sm">
                                 <Zap className="w-5 h-5 text-yellow-300" />
@@ -573,7 +574,7 @@ export default function MobileMockExams() {
 
                                             <div className="flex gap-2 w-full mt-2">
                                                 {isLocked ? (
-                                                    <Button onClick={(e) => { e.stopPropagation(); setIsUpgradeModalOpen(true); }} className="w-full h-14 rounded-2xl font-black text-[9px] sm:text-[10px] uppercase tracking-[0.2em] transition-all shadow-lg bg-gradient-to-r from-amber-400 to-orange-500 text-white hover:from-amber-500 hover:to-orange-600 shadow-orange-500/20 flex items-center justify-center gap-2 animate-pulse-subtle"><Lock className="w-4 h-4" />Upgrade to Unlock</Button>
+                                                    <Button onClick={(e) => { e.stopPropagation(); setIsUpgradeModalOpen(true); }} className="w-full h-14 rounded-2xl font-black text-[9px] sm:text-[10px] uppercase tracking-[0.2em] transition-all shadow-lg bg-gradient-to-r from-amber-400 to-orange-500 text-white hover:from-amber-500 hover:to-orange-600 shadow-orange-500/20 flex items-center justify-center gap-2 animate-pulse-subtle"><Lock className="w-4 h-4" />{PURCHASES_ENABLED ? 'Upgrade to Unlock' : 'Not in your plan'}</Button>
                                                 ) : (sessionAttempts[session.id] || 0) > 0 ? (
                                                     <>
                                                         <Button
@@ -674,7 +675,7 @@ export default function MobileMockExams() {
                                                         ) : (
                                                             <>
                                                                 {hasReachedMockLimit()
-                                                                    ? 'Upgrade to Unlock'
+                                                                    ? (PURCHASES_ENABLED ? 'Upgrade to Unlock' : 'No mocks left')
                                                                     : session.isPast
                                                                         ? 'Start Practice'
                                                                         : (registrations.includes(session.id) || (session.isLive || session.isUpcoming))

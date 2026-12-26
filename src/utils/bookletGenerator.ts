@@ -1,3 +1,4 @@
+import { savePdf } from '@/lib/savePdf';
 import jsPDF from 'jspdf';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -351,7 +352,7 @@ export const generateBookletPDF = async (
             aboutY += 28;
         });
 
-        doc.save(`ITALOSTUDY_${(examName || "BOOKLET").toUpperCase().replace(/\s+/g, '_')}_MASTER_ELITE.pdf`);
+        await savePdf(doc, `ITALOSTUDY_${(examName || "BOOKLET").toUpperCase().replace(/\s+/g, '_')}_MASTER_ELITE.pdf`);
         if (onProgress) onProgress("Success! Final Elite PDF is ready.");
     } catch (error) {
         console.error("True Elite Engine Error:", error);

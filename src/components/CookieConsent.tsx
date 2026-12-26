@@ -130,6 +130,19 @@ export function CookieConsent() {
         },
     ];
 
+    // On the setup screens the full card would cover the main button, so the same choice is offered in a slim bar.
+    if (visible && !expanded && /^\/(start|(mobile\/)?onboarding)\/?$/.test(window.location.pathname)) {
+        return (
+            <div role="region" aria-label="Cookies" className="fixed z-[9999] top-[calc(env(safe-area-inset-top)+8px)] inset-x-2 sm:top-auto sm:left-auto sm:bottom-4 sm:right-4 sm:w-[250px] rounded-2xl bg-white text-slate-800 shadow-[0_10px_30px_rgba(28,11,58,0.25)] p-2 pl-3.5 flex sm:flex-col items-center sm:items-stretch gap-2 text-[13px] font-medium leading-tight">
+                <p className="flex-1 sm:py-1.5">Cookies help us improve ItaloStudy. <button type="button" onClick={() => setExpanded(true)} className="underline font-semibold">Options</button></p>
+                <div className="flex gap-1.5">
+                    <button type="button" disabled={saving} onClick={() => dismiss({ necessary: true, analytics: false, marketing: false })} className="h-10 px-3 sm:flex-1 rounded-xl bg-slate-100 font-semibold">Reject</button>
+                    <button type="button" disabled={saving} onClick={() => dismiss({ necessary: true, analytics: true, marketing: true })} className="h-10 px-3 sm:flex-1 rounded-xl bg-[#1c0b3a] text-white font-semibold">Accept</button>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <AnimatePresence>
             {visible && (

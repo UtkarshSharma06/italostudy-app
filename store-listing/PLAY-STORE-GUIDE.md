@@ -4,7 +4,7 @@
 
 | Play Console field | File |
 |---|---|
-| App bundle | `italostudy-2.0.4.aab` (built, not stored in this repository) |
+| App bundle | `italostudy-2.1.0.aab` (built, not stored in this repository) |
 | App icon | `icon-512.png` |
 | Feature graphic | `feature-graphic-1024x500.png` |
 | Phone screenshots | `phone-1-question.png` to `phone-5-results.png` |

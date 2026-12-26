@@ -30,7 +30,6 @@ import CookieConsent from "@/components/CookieConsent";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { Device } from '@capacitor/device';
 import { App as CapApp } from '@capacitor/app';
-import { Preferences } from '@capacitor/preferences';
 
 // Helper to check for cached profile without triggering full Auth hook
 const readProfileCache = () => {
@@ -43,7 +42,6 @@ const readProfileCache = () => {
 import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { NativeBackButton } from '@/components/NativeBackButton';
 import { PlanUnavailablePage } from '@/components/PlanNotice';
-import { APKOnboarding } from "@/mobile/components/APKOnboarding";
 import { PricingProvider, usePricing } from "@/context/PricingContext";
 import { SystemSettingsProvider } from "@/context/SystemSettingsContext";
 import { usePlanAccess } from "@/hooks/usePlanAccess";
@@ -94,7 +92,7 @@ const Settings = lazy(() => import("./pages/Settings"));
 const IELTSFlow = lazy(() => import("./pages/IELTSFlow"));
 const MockExamResults = lazy(() => import("./pages/MockExamResults"));
 const MockGuidelines = lazy(() => import("./pages/MockGuidelines"));
-const Onboarding = lazy(() => import("./pages/Onboarding"));
+const FlightOnboarding = lazy(() => import("@/components/flight/FlightOnboarding"));
 const Concierge = lazy(() => import("./pages/Concierge"));
 const ConsultantDashboard = lazy(() => import("./pages/ConsultantDashboard"));
 const ConsultantActivation = lazy(() => import("./pages/ConsultantActivation"));
@@ -138,7 +136,6 @@ const MobilePractice = lazy(() => import("./mobile/pages/MobilePractice"));
 
 const MobileResults = lazy(() => import("./mobile/pages/MobileResults"));
 const MobileStartTest = lazy(() => import("./mobile/pages/MobileStartTest"));
-const MobileOnboarding = lazy(() => import("./mobile/pages/MobileOnboarding"));
 const MobilePricing = lazy(() => import("./mobile/pages/MobilePricing"));
 const MobileSubjects = lazy(() => import("./mobile/pages/MobileSubjects"));
 const MobileLearning = lazy(() => import("./mobile/pages/MobileLearning"));
@@ -309,19 +306,25 @@ const StaticHtmlWrapper = ({ fileName }: { fileName: string }) => {
   );
 };
 
+const RETURNING = 'italostudy_returning';
+
+/** The front door: students go home, first-time visitors to the setup, anyone who has logged in here before to the login page. */
+const FrontDoor = ({ user, authLoading, home }: { user: any, authLoading: boolean, home: string }) => {
+  if (authLoading) return initialAuthHint ? <PageLoader /> : null;
+  if (user) return <Navigate to={home} replace />;
+  return <Navigate to={localStorage.getItem(RETURNING) ? '/auth' : '/start'} replace />;
+};
+
 const WebRouter = ({ user, authLoading }: { user: any, authLoading: boolean }) => (
   <Routes>
     {/* Entry Points */}
-    <Route path="/" element={
-      authLoading ? <PageLoader /> : 
-      user ? <Navigate to="/dashboard" replace /> : 
-      <Navigate to="/auth" replace />
-    } />
+    <Route path="/" element={<FrontDoor user={user} authLoading={authLoading} home="/dashboard" />} />
+    <Route path="/start" element={<FlightOnboarding guest />} />
     <Route path="/auth" element={<Auth />} />
     <Route path="/reset-password" element={<ResetPassword />} />
     
     {/* Core Student Features */}
-    <Route path="/onboarding" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Onboarding /></ProtectedRoute>} />
+    <Route path="/onboarding" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><FlightOnboarding /></ProtectedRoute>} />
     <Route path="/community/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><CommunityUpgrade /></ProtectedRoute>} />
     <Route path="/labs" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Labs /></ProtectedRoute>} />
     <Route path="/test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Test /></ProtectedRoute>} />
@@ -422,10 +425,8 @@ const WebRouter = ({ user, authLoading }: { user: any, authLoading: boolean }) =
 const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: boolean, authLoading: boolean }) => {
   return (
     <Routes>
-      <Route path="/" element={
-        authLoading ? <PageLoader /> : 
-        user ? <Navigate to="/mobile/dashboard" replace /> : <Navigate to="/auth" replace />
-      } />
+      <Route path="/" element={<FrontDoor user={user} authLoading={authLoading} home="/mobile/dashboard" />} />
+      <Route path="/start" element={<FlightOnboarding guest isMobileView />} />
       <Route path="/auth" element={<MobileAuth />} />
       <Route path="/mobile/auth" element={<MobileAuth />} />
       {/* FIX: Redirect bare /dashboard to /mobile/dashboard while preserving query params */}
@@ -474,7 +475,7 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       <Route path="/mobile/mock-guidelines" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockGuidelines /></ProtectedRoute>} />
       <Route path="/mobile/start-test" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStartTest /></ProtectedRoute>} />
       <Route path="/mobile/study-planner" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><StudyPlanner /></ProtectedRoute>} />
-      <Route path="/mobile/onboarding" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileOnboarding /></ProtectedRoute>} />
+      <Route path="/mobile/onboarding" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><FlightOnboarding isMobileView /></ProtectedRoute>} />
       <Route path="/mobile/pricing" element={PURCHASES_ENABLED ? <MobilePricing /> : <PlanUnavailablePage />} />
 
       {/* IELTS Mobile Experience */}
@@ -576,8 +577,6 @@ const App = () => {
     return isMobileUA || (isSmall && isTouch);
   });
   const [isNative, setIsNative] = useState(() => Capacitor.isNativePlatform());
-  // null until the app has read whether the welcome screen was already seen
-  const [onboardingCompleted, setOnboardingCompleted] = useState<boolean | null>(IS_NATIVE_APP ? null : true);
   const { setTheme } = useTheme();
 
   useEffect(() => {
@@ -610,17 +609,10 @@ const App = () => {
           const newIsMobile = native || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 1024;
           setIsMobile(prev => prev === newIsMobile ? prev : newIsMobile);
 
-          if (native) {
-            const { value } = await Preferences.get({ key: 'onboarding_completed' });
-            setOnboardingCompleted(value === 'true');
-          } else {
-            setOnboardingCompleted(true);
-            setTheme('light');
-          }
+          if (!native) setTheme('light');
         }
       } catch (e) {
         if (mounted) {
-          setOnboardingCompleted(true);
           const newIsMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 1024;
           setIsMobile(prev => prev === newIsMobile ? prev : newIsMobile);
         }
@@ -719,12 +711,7 @@ const App = () => {
 
   return (
     <AppProviders>
-      <AuthBridge
-        isNative={isNative}
-        onboardingCompleted={onboardingCompleted}
-        setOnboardingCompleted={setOnboardingCompleted}
-        isMobile={isMobile}
-      />
+      <AuthBridge isNative={isNative} isMobile={isMobile} />
     </AppProviders>
   );
 };
@@ -769,7 +756,7 @@ const PlanGuard = () => {
 };
 
 // Internal component to handle auth-sensitive routing
-const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isMobile }: any) => {
+const AuthBridge = ({ isNative, isMobile }: any) => {
   const { user, profile, loading: authLoading, refreshProfile } = useAuth();
   const { isPricingModalOpen, isCheckoutOpen } = usePricing();
 
@@ -783,11 +770,10 @@ const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isM
 
   // No silent auto-downgrade — SubscriptionLockout handles the user choice explicitly
 
-  if (IS_NATIVE_APP && !user && !onboardingCompleted) {
-    return onboardingCompleted === null || authLoading
-      ? null
-      : <APKOnboarding onComplete={() => setOnboardingCompleted(true)} />;
-  }
+  // After a sign-out this device opens on the login page, not on the setup for new students.
+  useEffect(() => {
+    if (user) localStorage.setItem(RETURNING, '1');
+  }, [user]);
 
   return (
     <>

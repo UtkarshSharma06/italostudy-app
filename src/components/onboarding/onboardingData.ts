@@ -1,12 +1,6 @@
 import type { ExamConfig } from '@/config/exams';
 
 export type OnboardingExamKey = 'cents' | 'imat' | 'tili';
-export type GoalKey = 'first' | 'pass' | 'rank' | 'calm';
-export type WhenKey = '1m' | '3m' | '6m' | 'tbd';
-export type SeatKey = 'yes' | 'no' | 'unknown';
-export type LevelKey = 'start' | 'some' | 'ready';
-export type TimeKey = '30' | '60' | '120' | '180';
-export type BillKey = 'quarterly' | 'monthly';
 
 export interface QuizQuestion {
   subject: string;
@@ -39,7 +33,6 @@ export interface CountryMeta {
 export const ONBOARDING_CONFIG = {
   rating: '4.5',
   students: '5,200+',
-  free: { perDay: 5, mocks: 1 },
   fallbackPrices: {
     INR: { sym: '₹', m: 899, q: 1999 },
     EUR: { sym: '€', m: 19, q: 39 },
@@ -218,49 +211,6 @@ export function resolveOnboardingExam(exam: ExamConfig): OnboardingExamConfig {
     quiz: [ONBOARDING_EXAMS.tili.quiz[0], ONBOARDING_EXAMS.tili.quiz[1], ONBOARDING_EXAMS.cents.quiz[1]],
   };
 }
-
-export const GOAL_META: Record<GoalKey, { label: string; phrase: string }> = {
-  first: { label: 'First-choice university', phrase: 'get into your first-choice university' },
-  pass: { label: 'Pass first time', phrase: 'pass on your first attempt' },
-  rank: { label: 'Top score', phrase: 'score high and rank well' },
-  calm: { label: 'Confident on test day', phrase: 'walk in confident on test day' },
-};
-
-export const WHEN_META: Record<WhenKey, { label: string; weeks: number; note: string }> = {
-  '1m': {
-    label: 'Within a month',
-    weeks: 4,
-    note: 'A month is tight but doable. Your plan will put the highest-scoring topics first.',
-  },
-  '3m': {
-    label: '1 to 3 months',
-    weeks: 10,
-    note: 'A good window. Enough time to cover every subject and take a mock every week.',
-  },
-  '6m': {
-    label: '3 to 6 months',
-    weeks: 18,
-    note: 'A great head start. You can build strong foundations before switching to mocks.',
-  },
-  tbd: {
-    label: 'Not decided',
-    weeks: 12,
-    note: 'No problem. We’ll plan for 12 weeks and you can change it anytime.',
-  },
-};
-
-export const LEVEL_META: Record<LevelKey, string> = {
-  start: 'Just starting',
-  some: 'Some revision',
-  ready: 'Nearly ready',
-};
-
-export const TIME_META: Record<TimeKey, { label: string; studyHoursBucket: string }> = {
-  '30': { label: '30 min', studyHoursBucket: '5-10' },
-  '60': { label: '1 hour', studyHoursBucket: '10-15' },
-  '120': { label: '2 hours', studyHoursBucket: '15-20' },
-  '180': { label: '3+ hours', studyHoursBucket: '20-30' },
-};
 
 // Generated from Google libphonenumber metadata (from onboarding (7).html)
 const RAW_COUNTRIES: Array<[string, string, number[], string, string]> = [

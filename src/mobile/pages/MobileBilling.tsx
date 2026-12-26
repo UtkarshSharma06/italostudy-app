@@ -291,7 +291,7 @@ export default function MobileBilling() {
                 </div>
 
                 <div className="text-center pt-4">
-                    <p className="text-[10px] font-black text-muted-foreground/30 uppercase tracking-[0.3em]">System Version 2.0.4</p>
+                    <p className="text-[10px] font-black text-muted-foreground/30 uppercase tracking-[0.3em]">System Version 2.1.0</p>
                 </div>
             </div>
             </div>

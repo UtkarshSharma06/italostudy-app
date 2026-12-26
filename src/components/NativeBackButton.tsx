@@ -15,7 +15,9 @@ const EXAM_PATHS = /\/(sectioned-test|speaking)\/(?!history)[^/]+$/;
  */
 export function NativeBackButton() {
     const navigate = useNavigate();
-    const { pathname } = useLocation();
+    const { pathname, state } = useLocation();
+    // Setup screens share one address; only the ones after the first have somewhere to go back to.
+    const atSetupStart = /^\/(start|(mobile\/)?onboarding)$/.test(pathname) && !(state as any)?.step;
 
     useEffect(() => {
         if (!IS_NATIVE_APP) return;
@@ -27,14 +29,14 @@ export function NativeBackButton() {
                 screenBack.click();
             } else if (EXAM_PATHS.test(pathname)) {
                 toast('Your exam is still running. Submit it to leave.');
-            } else if (canGoBack && !ROOT_PATHS.includes(pathname)) {
+            } else if (canGoBack && !atSetupStart && !ROOT_PATHS.includes(pathname)) {
                 navigate(-1);
             } else {
                 CapApp.minimizeApp();
             }
         });
         return () => { listener.then(handle => handle.remove()); };
-    }, [navigate, pathname]);
+    }, [navigate, pathname, atSetupStart]);
 
     return null;
 }

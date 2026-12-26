@@ -5,6 +5,7 @@
 
 export const PUBLIC_ROUTES = [
     '/auth',
+    '/start',
     '/waiting-room',
     '/download-app',
     '/solutions',
@@ -27,7 +28,8 @@ export const isPublicRoute = (pathname: string): boolean => {
         return (
             path === route ||
             path.startsWith(route + '/') ||
-            path.startsWith('/mobile' + route) ||
+            path === '/mobile' + route ||
+            path.startsWith('/mobile' + route + '/') ||
             (route === '/imat-' && path.includes('/imat-')) ||
             (route === '/cent-s-' && path.includes('/cent-s-')) ||
             (route === '/study-in-italy' && path.includes('/study-in-italy'))

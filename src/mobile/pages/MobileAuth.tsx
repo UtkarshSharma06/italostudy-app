@@ -382,7 +382,7 @@ export default function MobileAuth() {
 
                             <div className="text-center">
                                 <button 
-                                    onClick={() => setIsLogin(!isLogin)}
+                                    onClick={() => (isLogin ? navigate('/start') : setIsLogin(true))}
                                     className="text-sm font-bold text-slate-600 hover:text-indigo-600 transition-colors"
                                 >
                                     {isLogin ? (

@@ -296,7 +296,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
 
                     {/* FOOTER */}
                     <div className="px-6 pt-5 pb-2 flex justify-between items-end relative opacity-60">
-                        <p className="text-[9px] font-bold text-slate-400">v2.0.4 &bull; You're all set!</p>
+                        <p className="text-[9px] font-bold text-slate-400">v2.1.0 &bull; You're all set!</p>
                         {/* Decorative mountain graphic */}
                         <svg width="80" height="32" viewBox="0 0 100 40" fill="none" className="absolute bottom-2 right-0 opacity-20">
                             <path d="M50 40L75 15L100 40H50Z" fill="#94a3b8"/>

@@ -13,6 +13,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { motion, AnimatePresence } from 'framer-motion';
 import { isPublicRoute } from '@/lib/routes';
+import { APP_UI } from '@/lib/nativeApp';
 
 // How long (in seconds) users have to save their work after maintenance is enabled.
 const GRACE_PERIOD_S = 30;
@@ -158,6 +159,8 @@ export default function SecurityEnforcer() {
     }, [location.pathname, profile?.role]);
 
     // ── Loading gate ─────────────────────────────────────────────────────────
+    // The app shows its screens right away. If maintenance is on, the overlay comes up as soon as the answer is here.
+    if (!isInitialized && APP_UI) return null;
     if (!isInitialized) {
         return (
             <div className="fixed inset-0 z-[9999] bg-white flex items-center justify-center">

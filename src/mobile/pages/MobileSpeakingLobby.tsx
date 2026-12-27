@@ -101,7 +101,7 @@ export default function MobileSpeakingLobby() {
         await supabase.from('speaking_queue').delete().eq('user_id', user.id);
     };
 
-    if (APP_UI) return <SpeakingLobby searching={isSearching} seconds={searchTime} onFind={handleFindPartner} onCancel={handleCancel} onHistory={() => navigate('/speaking/history')} onBack={() => navigate(-1)} />;
+    if (APP_UI) return <SpeakingLobby searching={isSearching} seconds={searchTime} onFind={handleFindPartner} onCancel={handleCancel} onBack={() => navigate(-1)} />;
 
     return (
         <div className="flex flex-col min-h-screen bg-background pb-10 overflow-hidden">

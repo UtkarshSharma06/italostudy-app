@@ -1,5 +1,3 @@
-import { APP_UI } from '@/lib/nativeApp';
-import { AdviserChat } from '@/app-ui/account';
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -172,8 +170,6 @@ export function AdmissionChat({ applicationId, isConsultant: propIsConsultant }:
             setIsSending(false);
         }
     };
-
-    if (APP_UI) return <AdviserChat list={messages} mine={(m) => isConsultant ? m.is_from_consultant : (!m.is_from_consultant && m.user_id === user?.id)} loading={isLoading} value={newMessage} setValue={setNewMessage} onSend={handleSend} sending={isSending} listRef={scrollRef} />;
 
     return (
         <div className="bg-slate-50/30 dark:bg-slate-950/30 flex flex-col h-full overflow-hidden">

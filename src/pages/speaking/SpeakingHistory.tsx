@@ -1,5 +1,3 @@
-import { APP_UI } from '@/lib/nativeApp';
-import { SpeakingPast } from '@/app-ui/english';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -41,7 +39,6 @@ export default function SpeakingHistory() {
         setIsFetching(false);
     };
 
-    if ((loading || isFetching) && APP_UI) return <SpeakingPast loading items={[]} average="" onBack={() => navigate('/speaking')} onOpen={() => undefined} />;
     if (loading || isFetching) {
         return (
             <Layout>
@@ -55,8 +52,6 @@ export default function SpeakingHistory() {
     const avgBand = evaluations.length > 0
         ? (evaluations.filter(e => e.speaking_scores?.[0]?.overall_score).reduce((acc, curr) => acc + (curr.speaking_scores?.[0]?.overall_score || 0), 0) / (evaluations.filter(e => e.speaking_scores?.[0]?.overall_score).length || 1)).toFixed(1)
         : '0.0';
-
-    if (APP_UI) return <SpeakingPast loading={false} items={evaluations} average={avgBand} onBack={() => navigate('/speaking', { replace: true })} onOpen={(id) => navigate(`/speaking/${id}`)} />;
 
     return (
         <Layout showFooter={false}>

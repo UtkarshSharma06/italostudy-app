@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { format } from 'date-fns';
-import { Bar, Btn, Cta, Empty, Icon, IconBtn, Loading, Nums, Row, Screen, Seg, Sheet, Title } from './kit';
+import { Bar, Btn, Icon, IconBtn, Loading, Nums, Screen, Seg, Title } from './kit';
 
 /* ---- reading, listening and writing tests ---- */
 interface EnglishProps {
@@ -50,29 +49,3 @@ export function EnglishTest(p: EnglishProps) {
     </Screen>
   );
 }
-
-/* ---- past speaking sessions ---- */
-export const SpeakingPast = (p: { loading: boolean; items: any[]; average: string; onBack: () => void; onOpen: (id: string) => void }) => (
-  <Screen bar={<Bar title="Past sessions" onBack={p.onBack} />} foot={!p.loading && !p.items.length && <Cta><Btn onClick={p.onBack}>Find a partner</Btn></Cta>}>
-    {p.loading ? <Loading /> : <div className="au-pg">{p.items.length ? (
-      <>
-        <div className="au-gap"><Nums items={[{ n: p.items.length, t: p.items.length === 1 ? 'session' : 'sessions' }, { n: p.average, t: 'average score' }]} /></div>
-        <div className="au-list is-tall au-below">{p.items.map((s) => <Row key={s.id} icon="mic" title={s.started_at ? format(new Date(s.started_at), 'd MMMM yyyy') : 'Speaking session'} sub={s.started_at ? format(new Date(s.started_at), 'HH:mm') : undefined} right={s.speaking_scores?.[0]?.overall_score?.toFixed(1) || 'No score'} onClick={() => p.onOpen(s.id)} />)}</div>
-      </>
-    ) : <Empty icon="mic" title="No sessions yet">Your calls and their scores appear here.</Empty>}</div>}
-  </Screen>
-);
-
-/* ---- 3D models ---- */
-const SUBJECTS = [{ id: 'biology', label: 'Biology' }, { id: 'chemistry', label: 'Chemistry' }, { id: 'physics', label: 'Physics' }, { id: 'math', label: 'Maths' }];
-interface LabsProps { loading: boolean; model: any; view: ReactNode; subject: string; setSubject: (s: string) => void; topics: Record<string, any[]>; onPick: (id: string) => void; list: boolean; setList: (v: boolean) => void; info: boolean; setInfo: (v: boolean) => void; onBack: () => void }
-export const Labs = (p: LabsProps) => (
-  <Screen bar={<Bar title={p.model?.model_title || '3D models'} onBack={p.onBack}>{p.model && <IconBtn n="info" label="About this model" onClick={() => p.setInfo(true)} />}<IconBtn n="grid" label="All models" onClick={() => p.setList(true)} /></Bar>}>
-    {p.loading ? <Loading /> : p.model ? <div className="au-lab">{p.view}</div> : <div className="au-pg au-mid"><Empty icon="flask" title="No models here yet" action={<Btn soft onClick={() => p.setList(true)}>Pick another subject</Btn>}>They’ll appear when they’re ready.</Empty></div>}
-    <Sheet open={p.info} onClose={() => p.setInfo(false)} title={p.model?.model_title || 'About this model'}><p className="au-body">{p.model?.description || 'No description yet.'}</p>{!!p.model?.concepts?.length && <p className="au-mut au-gap-s">{p.model.concepts.join(', ')}</p>}</Sheet>
-    <Sheet open={p.list} onClose={() => p.setList(false)} title="3D models" full>
-      <Seg small label="Subject" items={SUBJECTS} value={p.subject} onPick={p.setSubject} />
-      {Object.keys(p.topics).length ? Object.entries(p.topics).map(([t, models]) => <section className="au-sec" key={t}><h2>{t}</h2><div className="au-list">{models.map((m) => <Row key={m.id} title={m.model_title || 'Untitled'} onClick={() => { p.onPick(m.id); p.setList(false); }} />)}</div></section>) : <Empty icon="flask" title="No models here yet" />}
-    </Sheet>
-  </Screen>
-);

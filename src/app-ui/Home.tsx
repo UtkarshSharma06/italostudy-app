@@ -18,7 +18,6 @@ interface Props {
   stats: { solved: number; accuracy: number; streak: number; bestStreak: number; totalActiveDays: number; mockSolved: number };
   activeDates: Set<string>;
   nextMock?: { title?: string; start_time: string } | null;
-  lastLesson?: { content?: { title?: string } } | null;
   gettingStarted: GettingStartedState;
   mastery: { subject: string; solved: number; accuracy: number }[];
   ranking: Student[];
@@ -42,7 +41,7 @@ export function AppHome(p: Props) {
   const { plan, underway, week, weeks, weeksLeft, subject, shortSubject, count, days } = today;
 
   const tools: { icon: IconName; label: string; go: () => void; sells?: boolean }[] = [
-    { icon: 'cap', label: 'Lessons', go: () => navigate('/mobile/learning') },
+    { icon: 'play', label: 'Courses', go: () => navigate('/courses') },
     { icon: 'clock', label: 'Mocks', go: () => navigate('/mobile/mock-exams') },
     { icon: 'mark', label: 'Saved', go: () => navigate('/mobile/bookmarks') },
     { icon: 'file', label: 'Resources', go: () => p.openSite('https://italostudy.com/resources'), sells: true },
@@ -102,7 +101,6 @@ export function AppHome(p: Props) {
       </div>
 
       <div className="au-list">
-        {p.lastLesson?.content?.title && <Row icon="play" title={p.lastLesson.content.title} sub="Carry on with this lesson" onClick={() => navigate('/mobile/learning')} />}
         <Row icon="clock" title={p.nextMock?.title || `Full ${today.examName} mock`} onClick={() => navigate('/mobile/mock-exams')}
           sub={p.nextMock ? format(new Date(p.nextMock.start_time), 'EEEE d MMMM, HH:mm') : today.mockLimitReached ? 'See your mock results' : 'Take one when you’re ready'} />
       </div>
@@ -159,7 +157,7 @@ export function AppHome(p: Props) {
       <StudyPlannerWidget examType={p.examType} />
 
       <div className="au-list au-more">
-        <Row icon="q" title="Ask Doubtster" sub="Step-by-step answers and short videos" right={<small>Coming soon</small>} onClick={() => openDoubtsterIntro()} />
+        <Row lead={<img className="au-doubt" src="/doubtster-icon.svg" alt="" />} title="Ask Doubtster" sub="Step-by-step answers and short videos" right={<small>Coming soon</small>} onClick={() => openDoubtsterIntro()} />
         {PURCHASES_ENABLED && <Row icon="blog" title={p.blog?.title || 'ItaloStudy blog'} sub="Latest from the blog" onClick={() => p.openSite(p.blog ? `https://italostudy.com/blog/${p.blog.slug}` : 'https://italostudy.com/blog')} />}
         <Row icon="users" title="Student group" sub="Study with others on WhatsApp" onClick={() => p.openSite('https://chat.whatsapp.com/JZxQCS4A4ZO8k7bOEMYtTz')} />
       </div>

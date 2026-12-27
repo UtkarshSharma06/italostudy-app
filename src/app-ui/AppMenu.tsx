@@ -47,16 +47,12 @@ export function AppMenu({ open, onClose, onSeats, onReport, onHelp, unreadHelp }
     { icon: 'grid', label: 'Practice', path: '/mobile/practice' },
     { icon: 'clock', label: 'Mock exams', path: '/mobile/mock-exams' },
     { icon: 'play', label: 'Courses', path: '/courses' },
-    { icon: 'cap', label: 'Lessons and files', path: '/mobile/learning' },
     { icon: 'file', label: 'Notes and PDFs', path: '/mobile/notes' },
     { icon: 'bag', label: 'Book store', path: '/bookstore', right: books.length ? `${books.length} owned` : undefined, sells: true },
     { icon: 'bars', label: 'Subjects', path: '/mobile/subjects' },
-    { icon: 'cal', label: 'Study plan', path: '/mobile/study-planner' },
     { icon: 'hist', label: 'History', path: '/mobile/history' },
     { icon: 'mark', label: 'Saved questions', path: '/mobile/bookmarks' },
-    { icon: 'pin', label: 'University admission', path: '/mobile/apply-university' },
     { icon: 'link', label: 'Resources', path: 'https://italostudy.com/resources', sells: true },
-    { icon: 'edit', label: 'Past papers', path: 'https://italostudy.com/exams', sells: true },
   ];
 
   return (
@@ -72,7 +68,7 @@ export function AppMenu({ open, onClose, onSeats, onReport, onHelp, unreadHelp }
           <Row key={x.label} icon={x.icon} className="is-slim" title={x.label} plain right={x.right && <small>{x.right}</small>} onClick={() => go(x.path)} />
         ))}
         {onSeats && <Row icon="seat" className="is-slim" title="Free exam seats" plain onClick={then(onSeats)} />}
-        <Row icon="q" className="is-slim" title="Ask Doubtster" plain right={<small>Coming soon</small>} onClick={then(() => openDoubtsterIntro())} />
+        <Row lead={<img className="au-doubt" src="/doubtster-icon.svg" alt="" />} className="is-slim" title="Doubtster" plain right={<small>Coming soon</small>} onClick={then(() => openDoubtsterIntro())} />
       </div>
       <div className="au-group">
         <Row icon="moon" className="is-slim" title="Dark mode" right={<Switch on={theme === 'dark'} label="Dark mode" onChange={(v) => setTheme(v ? 'dark' : 'light')} />} />

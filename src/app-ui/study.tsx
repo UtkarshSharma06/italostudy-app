@@ -1,7 +1,6 @@
-import type { ReactNode } from 'react';
 import { MathText } from '@/components/MathText';
 import { PURCHASES_ENABLED } from '@/lib/nativeApp';
-import { Btn, Chips, Empty, Icon, IconBtn, KV, LinkBtn, Meter, Note, Page, PageBar, Row, Search, Section, Seg, Sheet, Spin, Title } from './kit';
+import { Btn, Chips, Empty, Icon, IconBtn, KV, Meter, Note, Page, PageBar, Row, Search, Section, Seg, Sheet, Spin, Title } from './kit';
 import { Checked, letter, Media, Passage } from './question';
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -114,71 +113,3 @@ export function SavedQuestions(p: SavedProps) {
     </>
   );
 }
-
-/* ---- lessons that are part of the plan ---- */
-export const LessonGroups = ({ items, onOpen }: { items: { id: string; name: string; description?: string }[]; onOpen: (c: any) => void }) => (
-  <Page>
-    {items.length ? <div className="au-list is-tall">{items.map((c) => <Row key={c.id} icon="play" title={c.name} sub={c.description || undefined} onClick={() => onOpen(c)} />)}</div> : <Empty icon="play" title="No lessons yet">They’ll appear here when they’re ready for your exam.</Empty>}
-  </Page>
-);
-interface GroupProps { title: string; units: { id: string; name: string }[]; unit?: { id: string }; locked: boolean; onUnit: (u: any, k: number) => void; loading: boolean; topics: any[]; quiz: Record<string, boolean>; onQuiz: (id: string, level: string) => void; done: Set<string>; onOpen: (c: any) => void; onBack: () => void }
-export function LessonGroup(p: GroupProps) {
-  const item = (c: any) => {
-    const video = c.video_url && c.video_url.trim().length > 5 && c.content_type !== 'doc';
-    return <Row key={c.id} icon={p.done.has(c.id) ? 'ok' : video ? 'play' : 'file'} title={c.title} sub={`${video ? 'Video' : 'Reading'}${p.done.has(c.id) ? ', done' : ''}`} onClick={() => p.onOpen(c)} />;
-  };
-  return (
-    <>
-      <PageBar title={p.title} onBack={p.onBack} asks />
-      <Page>
-        {p.units.length > 1 && <div className="au-gap-s"><Chips scroll label="Topic" items={p.units.map((u, k) => ({ id: u.id, label: p.locked && k > 0 ? <><Icon n="lock" s={14} /> {u.name}</> : u.name }))} value={p.unit?.id || ''} onPick={(id) => { const k = p.units.findIndex((u) => u.id === id); p.onUnit(p.units[k], k); }} /></div>}
-        {p.loading ? <div className="au-load"><Spin /></div> : (
-          <>
-            {p.unit && p.quiz[p.unit.id] && <div className="au-offer"><p><b>Test yourself</b>Questions on this topic</p><Btn small onClick={() => p.onQuiz(p.unit!.id, 'topic')}>Start</Btn></div>}
-            {!p.topics.length && <p className="au-mut au-gap">No lessons here yet.</p>}
-            {p.topics.map((u, k) => (
-              <Section key={k} title={u.name} right={p.quiz[u.id] && <LinkBtn onClick={() => p.onQuiz(u.id, 'unit')}>Test yourself</LinkBtn>}>
-                {!!u.directContent?.length && <div className="au-lines">{u.directContent.map(item)}</div>}
-                {u.subunits?.map((s: any) => (
-                  <div key={s.id}><div className="au-subhead"><h3 className="au-h3">{s.name}</h3>{p.quiz[s.id] && <LinkBtn onClick={() => p.onQuiz(s.id, 'subunit')}>Test yourself</LinkBtn>}</div>{!!s.content?.length && <div className="au-lines">{s.content.map(item)}</div>}</div>
-                ))}
-              </Section>
-            ))}
-          </>
-        )}
-      </Page>
-    </>
-  );
-}
-interface LessonProps { item: any; media: ReactNode; comments: any[]; comment: string; setComment: (s: string) => void; onSend: () => void; onBack: () => void; children?: ReactNode }
-export const LessonPage = (p: LessonProps) => (
-  <>
-    <PageBar onBack={p.onBack} asks />
-    <Page>
-      {p.media}
-      <Title>{p.item?.title}</Title>
-      {p.item?.description && <p className="au-body">{p.item.description}</p>}
-      {p.item?.text_content && <MathText className="au-body" isHtml content={p.item.text_content} />}
-      <Section title="Questions and comments">
-        {p.comments.length ? <div className="au-lines">{p.comments.map((c, k) => <div className="au-topic" key={k}><b>{c.profiles?.display_name || 'Student'}</b><MathText content={c.comment_text} /></div>)}</div> : <p className="au-mut">No comments yet.</p>}
-        <form className="au-say" onSubmit={(e) => { e.preventDefault(); p.onSend(); }}><input type="text" value={p.comment} onChange={(e) => p.setComment(e.target.value)} placeholder="Write a comment" aria-label="Write a comment" /><button type="submit" className="au-ib" aria-label="Send" disabled={!p.comment.trim()}><Icon n="send" /></button></form>
-      </Section>
-    </Page>
-    {p.children}
-  </>
-);
-export const QuizResult = ({ right, total, onBack }: { right: number; total: number; onBack: () => void }) => (
-  <><PageBar title="Quiz" onBack={onBack} asks /><Page><Title sub={`${right} of ${total} right`}>{Math.round((right / total) * 100)}%</Title><div className="au-gap"><Btn onClick={onBack}>Back to the lessons</Btn></div></Page></>
-);
-export const Quiz = ({ q, at, total, onPick, onBack }: { q: any; at: number; total: number; onPick: (k: number) => void; onBack: () => void }) => (
-  <>
-    <PageBar title={`Question ${at + 1} of ${total}`} onBack={onBack} asks />
-    <Page className="au-q">
-      <MathText className="au-qt" content={q?.question_text} />
-      <div className="au-ans">{q?.options?.map((o: string, k: number) => <button type="button" key={`${at}-${k}`} onClick={() => onPick(k)}><i>{letter(k)}</i><MathText content={o} /></button>)}</div>
-    </Page>
-  </>
-);
-export const FileCard = ({ title, note, onOpen, children }: { title: string; note?: string; onOpen?: () => void; children?: ReactNode }) => (
-  <div className="au-gap-s">{children}{onOpen && <div className="au-list"><Row icon="link" title={title} sub={note} onClick={onOpen} /></div>}</div>
-);

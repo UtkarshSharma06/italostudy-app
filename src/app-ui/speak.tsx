@@ -3,7 +3,7 @@ import { Btn, Bar, Cta, Empty, Icon, IconBtn, Row, Screen, Sheet, Title, cx } fr
 
 /* ---- finding a partner ---- */
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-export const SpeakingLobby = (p: { searching: boolean; seconds: number; onFind: () => void; onCancel: () => void; onHistory: () => void; onBack: () => void }) => (
+export const SpeakingLobby = (p: { searching: boolean; seconds: number; onFind: () => void; onCancel: () => void; onBack: () => void }) => (
   <Screen bar={<Bar title="Speaking" onBack={p.onBack} />} foot={<Cta note={p.searching ? 'Keep this page open while we look.' : undefined}>{p.searching ? <Btn soft onClick={p.onCancel}>Stop looking</Btn> : <Btn onClick={p.onFind}>Find a partner</Btn>}</Cta>}>
     <div className="au-pg">
       {p.searching ? <div role="status"><Empty icon="search" title="Looking for a partner">{clock(p.seconds)}</Empty></div> : (
@@ -12,7 +12,6 @@ export const SpeakingLobby = (p: { searching: boolean; seconds: number; onFind: 
           <div className="au-list is-tall">
             <Row icon="users" title="Two roles" sub="One asks and gives scores, the other answers. Then you swap." />
             <Row icon="mic" title="Camera and microphone" sub="The app asks for them when the call starts" />
-            <Row icon="clock" title="Past sessions" onClick={p.onHistory} />
           </div>
         </>
       )}

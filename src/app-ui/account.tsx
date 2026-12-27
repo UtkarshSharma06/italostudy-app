@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { PURCHASES_ENABLED } from '@/lib/nativeApp';
-import { Avatar, Bar, Btn, Chips, Cta, Empty, Field, Icon, IconBtn, KV, LinkBtn, Loading, Message, Page, PageBar, Row, Ruler, Screen, Section, Sheet, Spin, Switch, Title } from './kit';
+import { Avatar, Bar, Btn, Chips, Empty, Field, Icon, IconBtn, KV, LinkBtn, Loading, Message, Page, PageBar, Row, Screen, Section, Sheet, Spin, Switch, Title } from './kit';
 
-const day = (d: string | number | Date) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /* ---- settings ---- */
 interface SettingsProps {
@@ -103,58 +102,11 @@ export const Billing = (p: BillingProps) => (
 );
 
 /* ---- profile ---- */
-/* ---- university admission ---- */
-const APP_STATUS: Record<string, string> = { draft: 'Not sent yet', submitted: 'Sent', pending: 'Received', processing: 'Being checked', under_review: 'Being checked', documents_required: 'Documents needed', accepted: 'Accepted', approved: 'Accepted', rejected: 'Not accepted' };
-export const appStatus = (s?: string) => APP_STATUS[s || 'pending'] || (s || '').replace(/_/g, ' ');
-type AdmissionTab = 'applications' | 'messages' | 'offers' | 'meetings';
-interface AdmissionProps { tab: AdmissionTab; setTab: (t: AdmissionTab) => void; unread: number; apps: any[]; offers: any[]; onApp: (a: any) => void; onNew: () => void; starting: boolean; onMeeting: (url: string) => void; chat: ReactNode; onBack: () => void }
-export function Admission(p: AdmissionProps) {
-  const meetings = p.apps.filter((a) => a.meeting_link);
-  return (
-    <>
-      <PageBar title="University admission" onBack={p.onBack} />
-      <Page>
-        <div className="au-gap-s"><Chips scroll label="Show" items={[{ id: 'applications', label: 'Applications' }, { id: 'messages', label: p.unread ? `Chat ${p.unread}` : 'Chat' }, { id: 'offers', label: p.offers.length ? `Offers ${p.offers.length}` : 'Offers' }, { id: 'meetings', label: meetings.length ? `Meetings ${meetings.length}` : 'Meetings' }]} value={p.tab} onPick={p.setTab} /></div>
-        {p.tab === 'applications' && <>{p.apps.length ? <div className="au-list is-tall au-below">{p.apps.map((a) => { const i = a.application_data?.program_info || {}; return <Row key={a.id} icon="cap" title={i.major || 'Course not chosen yet'} sub={[i.preferred_country, i.degree_level].filter(Boolean).join(', ') || `Started ${day(a.created_at)}`} right={appStatus(a.status)} onClick={() => p.onApp(a)} />; })}</div> : <Empty icon="cap" title="No application yet">An adviser helps you choose a university and checks your documents.</Empty>}{p.apps.length < 2 && <div className="au-gap-s"><Btn busy={p.starting} onClick={p.onNew}>{p.apps.length ? 'Start another application' : 'Start an application'}</Btn></div>}</>}
-        {p.tab === 'messages' && (p.apps.length ? p.chat : <Empty icon="chat" title="No chat yet">Start an application first. Then you can write to your adviser here.</Empty>)}
-        {p.tab === 'offers' && (p.offers.length ? <div className="au-lines au-below">{p.offers.map((o) => <div className="au-topic" key={o.id}><b>{o.title || 'University offer'}</b><p>{o.content}</p></div>)}</div> : <Empty icon="mail" title="No offers yet">Offers from universities appear here.</Empty>)}
-        {p.tab === 'meetings' && (meetings.length ? <div className="au-list is-tall au-below">{meetings.map((a) => <Row key={a.id} icon="cal" title="Meeting with your adviser" sub="On Zoom" right="Join" onClick={() => p.onMeeting(a.meeting_link)} />)}</div> : <Empty icon="cal" title="No meetings planned">Your adviser adds the link here.</Empty>)}
-      </Page>
-    </>
-  );
-}
-interface StatusProps { status: string; updated: string; docs: { id: string; document_type: string; file_name: string }[]; upload?: ReactNode; review: ReactNode; onEdit: () => void; onBack: () => void }
-export const ApplicationStatus = (p: StatusProps) => (
-  <>
-    <PageBar title="Application" onBack={p.onBack} asks />
-    <Page>
-      <Title sub={`Updated on ${day(p.updated)}`}>{appStatus(p.status)}</Title>
-      {p.upload && <Section title="Send the missing documents">{p.upload}</Section>}
-      <Section title="Documents">{p.docs.length ? <div className="au-lines">{p.docs.map((d) => <Row key={d.id} icon="file" title={d.file_name} sub={d.document_type.replace(/_/g, ' ')} />)}</div> : <p className="au-mut">No documents sent yet.</p>}</Section>
-      <Section title="What you sent" right={<LinkBtn onClick={p.onEdit}>Edit</LinkBtn>}>{p.review}</Section>
-    </Page>
-  </>
-);
-interface AdviserProps { list: { id: string; message: string; created_at: string }[]; mine: (m: any) => boolean; loading: boolean; value: string; setValue: (v: string) => void; onSend: (e?: any) => void; sending: boolean; listRef: React.RefObject<HTMLDivElement> }
-export const AdviserChat = (p: AdviserProps) => (
-  <div className="au-adviser">
-    <div ref={p.listRef}>{p.loading ? <div className="au-load"><Spin /></div> : p.list.length ? p.list.map((m) => <div key={m.id} className={`au-m ${p.mine(m) ? 'is-mine' : ''}`}><div><p>{m.message}</p><em>{new Date(m.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</em></div></div>) : <p className="au-mut au-chat-0">Write to your adviser here. Answers come in this chat.</p>}</div>
-    <form className="au-say" onSubmit={p.onSend}><input value={p.value} onChange={(e) => p.setValue(e.target.value)} placeholder="Message" aria-label="Message" disabled={p.sending} /><button type="submit" className="au-ib" aria-label="Send" disabled={!p.value.trim() || p.sending}><Icon n="send" /></button></form>
-  </div>
-);
 /** A part of the app that needs a paid plan. */
 export const NeedsPlan = ({ title, children, onPlans, onBack }: { title: string; children: ReactNode; onPlans: () => void; onBack: () => void }) => (
   <><PageBar onBack={onBack} /><Page><Empty icon="lock" title={title} action={PURCHASES_ENABLED ? <Btn onClick={onPlans}>See plans</Btn> : undefined}>{PURCHASES_ENABLED ? children : 'It isn’t in the plan on your account.'}</Empty></Page></>
 );
 
-/* ---- the application form ---- */
-const FORM = ['About you', 'Your address', 'Your studies', 'Test results', 'Course', 'Check and send'];
-export const ApplicationForm = (p: { at: number; saving: boolean; onBack: () => void; onPrev: () => void; onNext: () => void; children: ReactNode }) => (
-  <Screen key={p.at} bar={<Bar title={`Step ${p.at + 1} of ${FORM.length}`} onBack={p.onBack} asks><span role="status">{p.saving ? 'Saving' : 'Saved'}</span></Bar>}
-    foot={<Cta two={p.at > 0}>{p.at > 0 && <Btn soft onClick={p.onPrev}>Back</Btn>}<Btn onClick={p.onNext}>{p.at === FORM.length - 1 ? 'Send application' : 'Continue'}</Btn></Cta>}>
-    <div className="au-pg"><Ruler n={36} at={Math.round(((p.at + 1) / FORM.length) * 36)} tall={18} /><div className="au-gap"><Title>{FORM[p.at]}</Title></div><div className="au-old">{p.children}</div></div>
-  </Screen>
-);
 export const Profile = (p: { state: 'loading' | 'missing' | 'ready'; name?: string; username?: string; avatar?: string; since?: string; onBack: () => void; children?: ReactNode }) => (p.state === 'missing'
   ? <Message icon="user" title="We can’t find this student" bar={<Bar onBack={p.onBack} />}>The profile may have been removed.</Message>
   : <Screen bar={<Bar onBack={p.onBack} />}>{p.state === 'loading' ? <Loading /> : <><div className="au-pg au-me"><Avatar name={p.name} src={p.avatar} size={88} /><h1>{p.name}</h1><p>@{p.username}{p.since && `, joined ${new Date(p.since).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`}</p></div>{p.children}</>}</Screen>);

@@ -1,5 +1,3 @@
-import { APP_UI } from '@/lib/nativeApp';
-import { NeedsPlan } from '@/app-ui/account';
 import { useNavigate } from 'react-router-dom';
 import {
     GraduationCap, MessageSquare, Sparkles, Zap,
@@ -11,8 +9,6 @@ import { usePricing } from '@/context/PricingContext';
 export default function MobileConciergeUpgrade() {
     const navigate = useNavigate();
     const { openPricingModal } = usePricing();
-
-    if (APP_UI) return <NeedsPlan title="Admission help comes with Global" onPlans={openPricingModal} onBack={() => navigate('/mobile/dashboard')}>An adviser helps you choose a university, checks your documents and answers your questions.</NeedsPlan>;
 
     const perks = [
         {

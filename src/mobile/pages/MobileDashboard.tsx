@@ -119,7 +119,7 @@ const MobileDashboard: React.FC = () => {
     const { activeTest, refreshActiveTest } = useActiveTest();
     const navigate = useNavigate();
     const { t } = useTranslation();
-    const { isExplorer, isGlobal, isElite, isSubscriptionExpired } = usePlanAccess();
+    const { isExplorer, isGlobal, isElite, isSubscriptionExpired, shouldBlockAccess } = usePlanAccess();
     const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
     const [isTrackerModalOpen, setIsTrackerModalOpen] = useState(false);
     const [showReviewModal, setShowReviewModal] = useState(false);
@@ -152,6 +152,7 @@ const MobileDashboard: React.FC = () => {
 
     const checkReviewEligibility = async () => {
         if (!user || !profile) return;
+        if (shouldBlockAccess) return; // the renew screen is up
 
         const thirtyDaysInMs = 30 * 24 * 60 * 60 * 1000;
         const now = new Date().getTime();
@@ -821,7 +822,7 @@ const MobileDashboard: React.FC = () => {
             <MobileLayout isLoading={isLoading}>
                 <AppHome
                     examName={activeExam?.name} examType={activeExam?.id} stats={stats} activeDates={activeDates} nextMock={upcomingSession}
-                    lastLesson={lastProgress} gettingStarted={gettingStarted} mastery={subjectMastery}
+                    gettingStarted={gettingStarted} mastery={subjectMastery}
                     ranking={rankingView === 'all-time' ? topStudents : liveRankings} rankingView={rankingView} setRankingView={setRankingView} isWeekly={isWeeklyData}
                     blog={latestBlogPost} openSite={openExternalUrl} reports={resolvedReports} dismissReports={dismissAllReports}
                     openTest={activeTest && !isTestNotificationDismissed ? {

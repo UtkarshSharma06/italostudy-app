@@ -143,18 +143,18 @@ const MobileResults = lazy(() => import("./mobile/pages/MobileResults"));
 const MobileStartTest = lazy(() => import("./mobile/pages/MobileStartTest"));
 const MobilePricing = lazy(() => import("./mobile/pages/MobilePricing"));
 const MobileSubjects = lazy(() => import("./mobile/pages/MobileSubjects"));
-const MobileLearning = lazy(() => import("./mobile/pages/MobileLearning"));
+// Not in the app: students can't reach these on a computer either.
+const MobileLearning = APP_UI ? () => null : lazy(() => import("./mobile/pages/MobileLearning"));
 const MobileCommunity = lazy(() => import("./mobile/pages/MobileCommunity"));
 const MobileCommunityUpgrade = lazy(() => import("./mobile/pages/MobileCommunityUpgrade"));
 const MobileSettings = lazy(() => import("./mobile/pages/MobileSettings"));
 const MobileTest = lazy(() => import("./mobile/pages/MobileTest"));
 const MobileHistory = lazy(() => import("./mobile/pages/MobileHistory"));
 const MobileMockExams = lazy(() => import("./mobile/pages/MobileMockExams"));
-const MobileLabs = lazy(() => import("./mobile/pages/MobileLabs"));
-const MobileConcierge = lazy(() => import("./mobile/pages/MobileConcierge"));
-const MobileConciergeApply = lazy(() => import("./mobile/pages/MobileConciergeApply"));
-const MobileConciergeUpgrade = lazy(() => import("./mobile/pages/MobileConciergeUpgrade"));
-const MobileStudentApplicationStatus = lazy(() => import("./mobile/pages/MobileStudentApplicationStatus"));
+const MobileLabs = APP_UI ? () => null : lazy(() => import("./mobile/pages/MobileLabs"));
+const MobileConcierge = APP_UI ? () => null : lazy(() => import("./mobile/pages/MobileConcierge"));
+const MobileConciergeUpgrade = APP_UI ? () => null : lazy(() => import("./mobile/pages/MobileConciergeUpgrade"));
+const MobileStudentApplicationStatus = APP_UI ? () => null : lazy(() => import("./mobile/pages/MobileStudentApplicationStatus"));
 
 const MobileMockWaitingRoom = lazy(() => import("./mobile/pages/MobileMockWaitingRoom"));
 const MobileSectionedTest = lazy(() => import("./mobile/pages/MobileSectionedTest"));
@@ -464,7 +464,7 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       <Route path="/mobile/community" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileCommunity /></ProtectedRoute>} />
       <Route path="/mobile/community/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{PURCHASES_ENABLED ? <MobileCommunityUpgrade /> : <PlanUnavailablePage />}</ProtectedRoute>} />
       <Route path="/mobile/subjects" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSubjects /></ProtectedRoute>} />
-      <Route path="/mobile/learning" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLearning /></ProtectedRoute>} />
+      {!APP_UI && <Route path="/mobile/learning" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLearning /></ProtectedRoute>} />}
       <Route path="/mobile/mock-exams" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockExams /></ProtectedRoute>} />
       <Route path="/mobile/history" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileHistory /></ProtectedRoute>} />
       <Route path="/mobile/bookmarks" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileBookmarks /></ProtectedRoute>} />
@@ -474,16 +474,16 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       <Route path="/mobile/doubtster" element={<Navigate to="/mobile/dashboard" replace />} />
 
       {/* Consultant & University (Mobile Native) */}
-      <Route path="/mobile/apply-university" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileConcierge /></ProtectedRoute>} />
-      <Route path="/mobile/apply-university/status/:id" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStudentApplicationStatus /></ProtectedRoute>} />
-      <Route path="/mobile/apply-university/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{PURCHASES_ENABLED ? <MobileConciergeUpgrade /> : <PlanUnavailablePage />}</ProtectedRoute>} />
+      {!APP_UI && <Route path="/mobile/apply-university" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileConcierge /></ProtectedRoute>} />}
+      {!APP_UI && <Route path="/mobile/apply-university/status/:id" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStudentApplicationStatus /></ProtectedRoute>} />}
+      {!APP_UI && <Route path="/mobile/apply-university/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileConciergeUpgrade /></ProtectedRoute>} />}
       
       {/* Mobile Store native routes (Externalized) */}
       <Route path="/mobile/store" element={!PURCHASES_ENABLED ? <PlanUnavailablePage /> : IS_NATIVE_APP ? <OpenOnTop site="https://store.italostudy.com" /> : <HardRedirectToStore />} />
       <Route path="/mobile/store/*" element={!PURCHASES_ENABLED ? <PlanUnavailablePage /> : IS_NATIVE_APP ? <OpenOnTop site="https://store.italostudy.com" /> : <HardRedirectToStore />} />
 
       {/* Immersive Mobile Experiences */}
-      <Route path="/mobile/labs" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLabs /></ProtectedRoute>} />
+      {!APP_UI && <Route path="/mobile/labs" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLabs /></ProtectedRoute>} />}
       <Route path="/mobile/test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileTest /></ProtectedRoute>} />
       <Route path="/mobile/sectioned-test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSectionedTest /></ProtectedRoute>} />
       <Route path="/mobile/results/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileResults /></ProtectedRoute>} />
@@ -527,8 +527,6 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       <Route path="/labs" element={<Navigate to="/mobile/labs" replace />} />
       <Route path="/apply-university" element={<Navigate to="/mobile/apply-university" replace />} />
       {/* Pages the app has and the mobile website doesn't */}
-      {APP_UI && <Route path="/apply-university/apply/:id" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileConciergeApply /></ProtectedRoute>} />}
-      {APP_UI && <Route path="/speaking/history" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><SpeakingHistory /></ProtectedRoute>} />}
       <Route path="/apply-university/status/:id" element={<DynamicRedirect to="/mobile/apply-university/status/:id" />} />
       <Route path="/apply-university/upgrade" element={<Navigate to="/mobile/apply-university/upgrade" replace />} />
       <Route path="/community/upgrade" element={<Navigate to="/mobile/community/upgrade" replace />} />
@@ -806,6 +804,7 @@ const AuthBridge = ({ isNative, isMobile }: any) => {
               <GlobalActivityTracker />
               <PlanGuard />
               <ToasterProvider />
+              <PlanGuard />
               <Suspense fallback={null}><SecurityEnforcer /></Suspense>
               <DeepLinkHandler />
               <NativeBackButton />
@@ -821,6 +820,7 @@ const AuthBridge = ({ isNative, isMobile }: any) => {
               <GlobalActivityTracker />
               <PlanGuard />
               <ToasterProvider />
+              <PlanGuard />
               <Suspense fallback={null}><SecurityEnforcer /></Suspense>
               <MobileRouter user={user} isNative={isNative} authLoading={authLoading} />
               {(isPricingModalOpen || isCheckoutOpen) && (
@@ -835,6 +835,7 @@ const AuthBridge = ({ isNative, isMobile }: any) => {
             <GlobalActivityTracker />
             <PlanGuard />
             <ToasterProvider />
+            <PlanGuard />
             <Suspense fallback={null}><SecurityEnforcer /></Suspense>
             <WebRouter user={user} authLoading={authLoading} />
             {(isPricingModalOpen || isCheckoutOpen) && (

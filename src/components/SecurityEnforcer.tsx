@@ -158,6 +158,8 @@ export default function SecurityEnforcer() {
     }, [location.pathname, profile?.role]);
 
     // ── Loading gate ─────────────────────────────────────────────────────────
+    // Maintenance never blocks logging in or choosing a new password, so those pages don't wait for the server's answer.
+    if (!isInitialized && /^\/(mobile\/)?(auth|reset-password)\/?$/.test(location.pathname)) return null;
     if (!isInitialized) {
         return (
             <div className="fixed inset-0 z-[9999] bg-white flex items-center justify-center">

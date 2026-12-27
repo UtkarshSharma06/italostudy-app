@@ -1,4 +1,5 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PlusCard } from '@/app-ui/courses';
 import { ArrowRight, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePricing } from '@/context/PricingContext';
@@ -60,6 +61,8 @@ export default function GlobalPlusUpsell({
       openPricingModal();
     }
   };
+
+  if (APP_UI) return <PlusCard name={planName} price={priceLabel} onClick={handleClick} onClose={onDismiss}>{subtitle || 'Every course and book for one year'}</PlusCard>;
 
   if (variant === 'banner') {
     return (

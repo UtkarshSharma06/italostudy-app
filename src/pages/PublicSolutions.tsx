@@ -1,4 +1,7 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { Btn, Cta, IconBtn, Message, Preparing } from '@/app-ui/kit';
+import { Locked } from '@/app-ui/dialogs';
+import { SolutionScreen } from '@/app-ui/question';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -156,6 +159,7 @@ export default function PublicSolutions() {
         if (passageRef.current) passageRef.current.scrollTo(0, 0);
     }, [currentIndex]);
 
+    if (isLoading && APP_UI) return <Preparing title="Opening the solutions" />;
     if (isLoading) {
         return (
             <div className="h-screen bg-slate-50 flex items-center justify-center">
@@ -169,6 +173,7 @@ export default function PublicSolutions() {
         );
     }
 
+    if (APP_UI && (!session || questions.length === 0)) return <Message icon="file" title="No solutions here" foot={<Cta><Btn onClick={() => navigate('/')}>Back to home</Btn></Cta>}>They may have been taken down.</Message>;
     if (!session || questions.length === 0) {
         return (
             <div className="h-screen flex items-center justify-center bg-white p-6">
@@ -181,6 +186,28 @@ export default function PublicSolutions() {
                     <Button onClick={() => navigate('/')} variant="outline" className="rounded-2xl h-12 px-8">Return to Homepage</Button>
                 </div>
             </div>
+        );
+    }
+
+    if (APP_UI) {
+        const included = Boolean(user && profile && (profile.selected_plan === 'global' || profile.selected_plan === 'premium'));
+        return (
+            <SolutionScreen
+                title={`Question ${currentIndex + 1}`} onClose={() => navigate(-1)} q={currentQuestion}
+                explanation={included ? (currentQuestion.explanation || 'We haven’t written an explanation for this question yet.') : null}
+                lock={<Locked action={{ label: 'See plans', run: openPricingModal }}>{PURCHASES_ENABLED ? 'Step-by-step explanations come with a paid plan.' : 'Explanations aren’t in your plan.'}</Locked>}
+                barEnd={<IconBtn n="share" label="Share" onClick={handleShare} />}
+                first={currentIndex === 0} last={currentIndex === questions.length - 1} onBack={() => setCurrentIndex(prev => prev - 1)} onNext={() => setCurrentIndex(prev => prev + 1)}
+                list={
+                    <>
+                        <p className="au-mut">{session.title}</p>
+                        <div className="au-pal" style={{ margin: '16px 0 22px' }}>
+                            {questions.map((_, i) => <button key={i} type="button" className={i === currentIndex ? 'on' : ''} onClick={() => setCurrentIndex(i)} aria-label={`Question ${i + 1}`}>{i + 1}</button>)}
+                        </div>
+                        <Btn onClick={handleAttemptMock}>Take this mock</Btn>
+                    </>
+                }
+            />
         );
     }
 

@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { HelmetProvider } from 'react-helmet-async';
 import App from "./App.tsx";
-import { IS_NATIVE_APP, openPlainAddressInApp } from "./lib/nativeApp";
+import { APP_UI, IS_NATIVE_APP, openPlainAddressInApp } from "./lib/nativeApp";
 import "./index.css";
 
 openPlainAddressInApp();
@@ -10,11 +10,18 @@ openPlainAddressInApp();
 // This prevents 134KB of inline translation data from blocking First Contentful Paint.
 import("./i18n.ts");
 
-createRoot(document.getElementById("root")!).render(
+const mount = () => createRoot(document.getElementById("root")!).render(
     <HelmetProvider>
         <App />
     </HelmetProvider>
 );
+if (APP_UI) {
+    // The Android app has its own look. It waits for the styles so the first screen is never drawn without them.
+    document.documentElement.classList.add("au-app");
+    Promise.all([import("./components/flight/fonts.css"), import("./app-ui/app.css")]).finally(mount);
+} else {
+    mount();
+}
 
 // Remove the inline pre-JS skeleton after React's first paint.
 // Double-rAF ensures the skeleton is removed AFTER React has committed
@@ -34,8 +41,9 @@ if (IS_NATIVE_APP) {
     // The app keeps its logo up until there is a real screen behind it, not another loading state.
     const startedAt = Date.now();
     const waitForScreen = () => {
-        const root = document.getElementById("root")!;
-        const ready = root.innerText.trim() && !root.querySelector("[data-app-loading]");
+        // Checkout and plans cover the whole screen from outside #root.
+        const screens = [document.getElementById("root")!, ...document.querySelectorAll<HTMLElement>(".au-over-all")];
+        const ready = screens.some((el) => el.innerText.trim()) && !screens.some((el) => el.querySelector("[data-app-loading]"));
         if (ready || Date.now() - startedAt > 12000) removePreSkeleton();
         else setTimeout(waitForScreen, 50);
     };

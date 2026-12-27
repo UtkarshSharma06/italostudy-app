@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { ChatMessage } from '@/app-ui/chat';
 import { format } from "date-fns";
 import { useState, useRef, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -220,6 +222,19 @@ export function MessageItem({ message, onReply, onDelete, onBan, onRestrict, onR
         if (curr.user_id === user?.id) acc[curr.emoji].hasReacted = true;
         return acc;
     }, {});
+
+    if (APP_UI) {
+        if (message.is_deleted) return <p className={`au-gone ${isOwn ? 'is-mine' : ''}`}>Message deleted</p>;
+        if (message.recipient_id) return <p className="au-day">{message.content?.includes('Welcome to community') ? 'Welcome to the chat' : message.content}</p>;
+        return (
+            <ChatMessage m={message} own={isOwn} text={message.content && renderContent(message.content, isOwn, searchQuery)} time={format(new Date(message.created_at), 'HH:mm')} rootRef={messageRef}
+                press={{ onMouseDown: startLongPress, onMouseUp: endLongPress, onMouseLeave: cancelLongPress, onTouchStart: startLongPress, onTouchEnd: endLongPress, onTouchMove: cancelLongPress }}
+                reactions={groupedReactions} onReact={handleReaction} open={isSheetOpen} setOpen={setIsSheetOpen} onReply={() => onReply(message)} onCopy={handleCopy}
+                onPin={isAdmin && onPin ? () => onPin(message.id) : undefined} pinned={isPinned} onDelete={isOwn || isAdmin ? () => onDelete(message.id) : undefined}
+                onReport={onReport && !isOwn ? () => onReport(message) : undefined} onBlock={onBlock && !isOwn ? () => onBlock(message) : undefined}
+                onImage={(url) => onImageClick?.(url)} onOriginal={() => message.reply_to && onScrollToMessage?.(message.reply_to.id)} />
+        );
+    }
 
     if (message.is_deleted) {
         return (

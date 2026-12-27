@@ -1,4 +1,6 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { Preparing, Message, Btn, Cta } from '@/app-ui/kit';
+import { ResultScreen, Solutions } from '@/app-ui/practice';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -582,6 +584,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
     }
   };
 
+  if (loading && APP_UI) return <Preparing title="Opening your result" />;
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -589,6 +592,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
       </div>
     );
   }
+  if (!test && APP_UI) return <Message icon="file" title="We can’t find this result" foot={<Cta><Btn onClick={() => navigate('/mobile/history')}>See my history</Btn></Cta>} />;
   if (!test) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -795,6 +799,70 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
   })();
 
 
+
+  const upgradeModal = (
+    <UpgradeModal
+      isOpen={isUpgradeModalOpen}
+      onClose={() => setIsUpgradeModalOpen(false)}
+      title="Unlock Expert Explanations"
+      description="Upgrade to PRO to access detailed, step-by-step logic explanations for every question."
+      feature="Deep Logic Explanations"
+    />
+  );
+  const reviewModal = (
+    <TrustpilotReviewModal
+      isOpen={showReviewModal}
+      onClose={() => { setShowReviewModal(false); localStorage.setItem('trustpilot_last_prompt', Date.now().toString()); }}
+      onSuccess={() => setShowReviewModal(false)}
+    />
+  );
+
+  if (APP_UI) {
+    if (showSolutions) {
+      return (
+        <SolutionsViewer
+          questions={questions} bookmarkedIds={bookmarkedIds} canViewExplanations={canViewExplanations} isPremium={hasPremiumAccess}
+          onClose={() => setShowSolutions(false)} onBookmark={handleBookmark} onReport={handleReport} onUpgrade={openPricingModal}
+        />
+      );
+    }
+    const pointsOf = (right: number, wrong: number, fallback: number) => testConfig ? Number((right * testConfig.scoring.correct + wrong * testConfig.scoring.incorrect).toFixed(1)) : fallback;
+    const byTopic = new Map<string, { right: number; total: number }>();
+    questions.forEach(q => {
+      const name = q.topic || q.section_name || q.subject || 'General';
+      const t = byTopic.get(name) || { right: 0, total: 0 };
+      byTopic.set(name, { right: t.right + (q.user_answer === q.correct_index ? 1 : 0), total: t.total + 1 });
+    });
+    const shortDate = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+    const myRankShown = rankings?.leaderboard?.some((e: any) => e.user_id === user?.id);
+    return (
+      <ResultScreen
+        title={sessionTitle || test.subject || 'Result'}
+        mode={isMock ? (isSessionLive ? 'Live mock' : test.is_ranked ? 'Taken live' : 'Practice mock') : 'Taken'} date={test.completed_at ? shortDate(test.completed_at) : undefined}
+        score={marksObtained as number} max={maxMarks} isMock={Boolean(isMock)}
+        totals={{ right: test.correct_answers, wrong: test.wrong_answers, skipped: test.skipped_answers, total: totalQs, accuracy, lost: marksLost, seconds: test.time_taken_seconds }}
+        marks={questions.map(q => q.user_answer === null ? 'skip' : q.user_answer === q.correct_index ? 'right' : 'wrong')}
+        rank={rankings?.user_rank} people={rankings?.total_participants}
+        percentile={rankings?.user_rank && rankings.total_participants ? (((rankings.total_participants - rankings.user_rank + 1) / rankings.total_participants) * 100).toFixed(1) : null}
+        attempts={userAttempts.map((a, i) => ({ id: a.id, label: `${userAttempts.length - i}, ${a.is_ranked ? 'live' : 'practice'}, ${shortDate(a.completed_at)}` }))}
+        attempt={effectiveTestId!} onAttempt={(id) => navigate(`/results/${id}`)}
+        sections={sectionPerf} topics={[...byTopic].map(([name, t]) => ({ name, ...t }))} showDetail={hasPremiumAccess}
+        onUpgrade={openPricingModal} onDetail={() => navigate(`/mobile/detailed-analysis/${effectiveTestId}`)}
+        you="You"
+        best={topperEntry ? { score: pointsOf(topperEntry.correct_answers || 0, topperEntry.wrong_answers || 0, topperEntry.score), correct: topperEntry.correct_answers || 0, wrong: topperEntry.wrong_answers || 0, skipped: topperEntry.skipped_answers || 0 } : null}
+        average={avgData ? { score: pointsOf(avgData.correct, avgData.incorrect, avgData.score), correct: avgData.correct, wrong: avgData.incorrect, skipped: avgData.skipped } : null}
+        board={(rankings?.leaderboard || []).map((e: any) => ({ id: e.user_id, name: e.display_name || 'Student', score: pointsOf(e.correct_answers || 0, e.wrong_answers || 0, e.score), right: e.correct_answers || 0, rank: e.rank, me: e.user_id === user?.id }))}
+        me={!myRankShown && rankings?.user_rank ? { name: 'You', rank: rankings.user_rank } : null}
+        tab={activeTab} setTab={setActiveTab}
+        onDownload={handleDownloadReport} onSolutions={() => setShowSolutions(true)} onBack={() => navigate('/mobile/dashboard')}
+        onAgain={isPractice ? () => navigate(`/mobile/start-test?subject=${encodeURIComponent(test.subject)}&count=${test.total_questions}`) : undefined}
+        videos={<ResultShowcase placement={isMock ? 'mock_result' : 'practice_result'} examName={test.exam_type || ''} userId={user?.id} subject={isPractice ? (test.subject || undefined) : undefined} topic={isPractice ? (test.topic || undefined) : undefined} />}
+      >
+        {upgradeModal}
+        {reviewModal}
+      </ResultScreen>
+    );
+  }
 
   return (
     <>
@@ -1402,18 +1470,8 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
         )
       }
 
-      <UpgradeModal
-        isOpen={isUpgradeModalOpen}
-        onClose={() => setIsUpgradeModalOpen(false)}
-        title="Unlock Expert Explanations"
-        description="Upgrade to PRO to access detailed, step-by-step logic explanations for every question."
-        feature="Deep Logic Explanations"
-      />
-      <TrustpilotReviewModal
-        isOpen={showReviewModal}
-        onClose={() => { setShowReviewModal(false); localStorage.setItem('trustpilot_last_prompt', Date.now().toString()); }}
-        onSuccess={() => setShowReviewModal(false)}
-      />
+      {upgradeModal}
+      {reviewModal}
       </>
     );
   }

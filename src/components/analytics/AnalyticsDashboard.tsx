@@ -1,4 +1,6 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { Progress } from '@/app-ui/progress';
+import { IconBtn } from '@/app-ui/kit';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import {
@@ -658,6 +660,28 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
             };
         });
     }, [selectedSubject, advancedData.topicMastery, examObj]);
+
+    if (APP_UI) {
+        const view = (
+            <Progress embedded={hideLayout}
+                name={isSelfView ? undefined : targetProfile?.display_name || targetProfile?.full_name || 'Student'} locked={shouldShowBlur} upgrade={openPricingModal}
+                report={hideLayout ? null : (authPlan === 'global' || authPlan === 'elite' || authIsAdmin) ? (
+                    <ReportDownloadDialog
+                        userData={{
+                            name: targetProfile?.display_name || targetProfile?.full_name || authProfile?.display_name || 'Student', exam: effectiveExamId || 'General',
+                            stats: { ...stats, rank, points }, subjectData, mockHistory: advancedData.mockHistory, topicMastery: advancedData.topicMastery,
+                        }}
+                        syllabus={examObj?.syllabus} trigger={<IconBtn n="down" label="Download a report" />}
+                    />
+                ) : <IconBtn n="down" label="Download a report" onClick={openPricingModal} />}
+                stats={displayStats} rank={displayRank} points={displayPoints} days={velocityData} span={timeframe} setSpan={setTimeframe}
+                subjects={displaySubjectData} subject={selectedSubject} setSubject={setSelectedSubject} topics={filteredTopics}
+                mocks={allMockStats} scores={mockTrendData} unit={effectiveExamId === 'imat-prep' ? 'pts' : '%'} stages={fatigueData}
+                answers={allMockQuestionsSorted.map(q => ({ time_spent: q.time_spent_seconds || 0, is_correct: q.user_answer !== null && q.user_answer !== undefined && Number(q.user_answer) === Number(q.correct_index) }))}
+            />
+        );
+        return hideLayout ? view : <MobileLayout isLoading={isLoading}>{view}</MobileLayout>;
+    }
 
     const pageContent = (
         <div className={cn(

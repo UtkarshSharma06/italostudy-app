@@ -1,4 +1,5 @@
-import { PURCHASES_ENABLED, RAZORPAY_APP_OPTIONS } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED, RAZORPAY_APP_OPTIONS } from '@/lib/nativeApp';
+import { Checkout, PayForm, short, SwitchToPlus } from '@/app-ui/pay';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, ArrowLeft, ArrowRight, Check, Zap } from 'lucide-react';
@@ -1058,6 +1059,35 @@ export default function CheckoutModal({
             setIsProcessing(false);
         }
     };
+
+    if (APP_UI) {
+        if (!isOpen) return null;
+        const total = short(formatPrice(calculateTotal(), targetCurrency));
+        const off = amountInTargetCurrency - calculateTotal();
+        const length = `${actualDurationValue} ${actualDurationValue === 1 ? actualDurationUnit.replace(/s$/, '') : actualDurationUnit}`;
+        return (
+            <Checkout
+                popup onBack={onClose} title={planName} text={isCurrentPlus ? `${length}, one payment` : `Renews every ${actualDurationValue === 1 ? actualDurationUnit.replace(/s$/, '') : length} until you cancel`}
+                loading={isLoadingGateways} method={selectedGateway} setMethod={setSelectedGateway}
+                methods={[
+                    targetCurrency === 'INR' && gateways.razorpay?.enabled && { id: 'razorpay', name: 'UPI, card or bank', text: 'Google Pay, Visa, Mastercard' },
+                    targetCurrency !== 'INR' && gateways.dodo?.enabled && { id: 'dodo', name: 'Card', text: 'Visa, Mastercard, Apple Pay, Google Pay' },
+                    targetCurrency !== 'INR' && gateways.paypal?.enabled && { id: 'paypal', name: 'PayPal', text: 'With your PayPal account' },
+                ].filter(Boolean) as any}
+                code={couponCode} setCode={setCouponCode} applied={discount ? couponCode : null} onApply={handleValidateCoupon} onRemove={() => { setDiscount(null); setCouponCode(''); }} checking={isValidating}
+                lines={off > 0 ? [{ k: 'Price', v: formatPrice(amountInTargetCurrency, targetCurrency) }, { k: 'Discount', v: `−${formatPrice(off, targetCurrency)}`, tone: 'right' }] : []} total={total}
+                paypal={<div id="paypal-button-container" hidden={selectedGateway !== 'paypal'} />}
+                busy={isProcessing}
+                onPay={() => {
+                    if (selectedGateway === 'razorpay') handleRazorpay();
+                    else if (selectedGateway === 'dodo') handleDodoPayment();
+                    else if (selectedGateway === 'paypal') handlePayPal();
+                }}
+                offer={!isCurrentPlus && plusPlan && <SwitchToPlus name={plusPlan.name || 'Global Plus'} price={short(plusPriceLabel)} onClick={handleSwitchToPlus} />}
+                form={dodoInlineOpen && <PayForm onBack={resetDodoInline} ready={dodoFrameReady} error={dodoError} onRetry={handleDodoPayment}><div id="app-dodo-checkout-frame" /></PayForm>}
+            />
+        );
+    }
 
     return (
         <>

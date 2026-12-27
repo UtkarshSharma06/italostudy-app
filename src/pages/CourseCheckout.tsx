@@ -1,4 +1,6 @@
-import { RAZORPAY_APP_OPTIONS } from '@/lib/nativeApp';
+import { APP_UI, RAZORPAY_APP_OPTIONS } from '@/lib/nativeApp';
+import { Checkout } from '@/app-ui/pay';
+import { Loading } from '@/app-ui/kit';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
@@ -295,6 +297,7 @@ export default function CourseCheckout() {
         }
     };
 
+    if ((isLoading || !course) && APP_UI) return <Loading />;
     if (isLoading || !course) {
         return (
             <Layout showFooter={false}>
@@ -331,6 +334,25 @@ export default function CourseCheckout() {
             const ratio = originalEur > 0 ? (appliedCoupon.discount_value / originalEur) : 0;
             finalLocal.amount = Math.max(0, finalLocal.amount * (1 - ratio));
         }
+    }
+
+    if (APP_UI) {
+        const off = originalLocal.amount - finalLocal.amount;
+        return (
+            <Checkout
+                onBack={() => navigate(`/courses/${course.id}`)} img={course.thumbnail_url} title={course.title} text="One payment, it doesn’t renew"
+                method={selectedGateway} setMethod={setSelectedGateway}
+                methods={[
+                    isIndia && gateways.razorpay?.enabled && { id: 'razorpay', name: 'UPI, card or bank', text: 'Google Pay, Visa, Mastercard' },
+                    !isIndia && gateways.dodo?.enabled && { id: 'dodo', name: 'Card', text: 'Visa, Mastercard, Apple Pay, Google Pay' },
+                    gateways.paypal?.enabled && { id: 'paypal', name: 'PayPal', text: 'With your PayPal account' },
+                ].filter(Boolean) as any}
+                code={couponInput} setCode={(c) => setCouponInput(c.toUpperCase())} applied={appliedCoupon?.code || null} onApply={handleApplyCoupon} onRemove={() => setAppliedCoupon(null)} checking={isApplyingCoupon}
+                lines={off > 0 ? [{ k: 'Price', v: formatPrice(originalLocal.amount, originalLocal.currency) }, { k: preRegDiscountApplied ? `Discount, with ${course.pre_register_discount_percent}% for registering early` : 'Discount', v: `−${formatPrice(off, finalLocal.currency)}`, tone: 'right' }] : []}
+                total={formatPrice(finalLocal.amount, finalLocal.currency)} note="30-day money-back guarantee" busy={isProcessing} onPay={handleProceed}
+                payInstead={selectedGateway === 'paypal' && <div id="paypal-checkout-container" />}
+            />
+        );
     }
 
     const displayOriginalAmount = hasDiscount ? originalLocal.amount : (originalLocal.amount > 0 ? Math.round(originalLocal.amount * 1.8) : 0);

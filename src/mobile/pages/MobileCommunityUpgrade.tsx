@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { NeedsPlan } from '@/app-ui/account';
 import { useNavigate } from 'react-router-dom';
 import {
     Users, MessageSquare, Sparkles, Zap,
@@ -10,6 +12,8 @@ import MobileLayout from '../components/MobileLayout';
 export default function MobileCommunityUpgrade() {
     const navigate = useNavigate();
     const { openPricingModal } = usePricing();
+
+    if (APP_UI) return <NeedsPlan title="The chat comes with Global" onPlans={openPricingModal} onBack={() => navigate('/mobile/dashboard')}>Study with other students preparing for the same exam.</NeedsPlan>;
 
     const perks = [
         { icon: Users, title: "Study Groups", desc: "Collaborate with subject peers.", color: "bg-blue-600" },

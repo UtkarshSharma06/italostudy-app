@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { clock } from '@/app-ui/question';
 import { useEffect, useState, useRef } from 'react';
 import { Clock, AlertCircle } from 'lucide-react';
 
@@ -89,6 +91,8 @@ export function SectionTimer({
     const minutes = Math.floor(secondsLeft / 60);
     const seconds = secondsLeft % 60;
     const isWarning = secondsLeft > 0 && secondsLeft <= (warningMinutes * 60);
+
+    if (APP_UI) return <span className={isWarning ? 'low' : undefined}>{clock(secondsLeft)}</span>;
 
     return (
         <div className={`flex items-center gap-2 px-4 py-2 rounded-full border-2 ${isWarning

@@ -1,4 +1,5 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { planItem, PlansPopup } from '@/app-ui/pay';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
@@ -621,6 +622,45 @@ export default function PricingModal() {
       : totalCardCount > 3
         ? 'hub-pcards cols-multi'
         : 'hub-pcards';
+
+  const checkout = (
+    <CheckoutModal
+      isOpen={isCheckoutOpen}
+      onClose={closeCheckout}
+      planId={selectedPlan}
+      planName={checkoutPlanMeta?.name || selectedPlan}
+      amount={activeCheckoutCycle?.price || 0}
+      currency="EUR"
+      regionalPrices={activeCheckoutCycle?.regionalPrices || checkoutPlanMeta?.regionalPrices}
+      billingCycle={activeCheckoutCycle?.name || 'Monthly'}
+      durationValue={activeCheckoutCycle?.durationValue || (activeCheckoutCycle as any)?.duration_value}
+      durationUnit={activeCheckoutCycle?.durationUnit || (activeCheckoutCycle as any)?.duration_unit}
+      isOneTime={Boolean((activeCheckoutCycle as any)?.isOneTime || selectedPlan === 'global_plus')}
+    />
+  );
+
+  if (APP_UI) {
+    const money = { formatPrice, getRegionalPrice, mode: config?.mode, comparison: config?.comparison };
+    const leave = isPaidPlan ? 'To cancel your plan, open Settings, then Plan and billing.' : undefined;
+    return (
+      <>
+        {isPricingModalOpen && (
+          <PlansPopup
+            loading={isLoading} busy={isUpdating} onClose={closePricingModal} first={selectedPlan}
+            items={[
+              { ...planItem(explorerPlan || { id: 'explorer' }, null, money), current: isCurrentExplorer, off: leave },
+              ...(paidPlans.length ? paidPlans : [{ id: 'global', name: 'Global' }]).map((p: any) => ({ ...planItem(p, resolvePlanCycle(p), money), current: Boolean(user && profile?.selected_plan === p.id) })),
+            ]}
+            cycles={orderedCycles.map((c) => ({ id: c.id, label: c.durationUnit === 'months' && c.durationValue > 1 ? `${c.durationValue} months` : c.name.replace(/\s*Plan$/i, '') }))} cycle={currentCycle?.id}
+            setCycle={(id) => { setSelectedPlan(globalPlan?.id || 'global'); setSelectedCycleId(id); setSelectedCheckoutCycle(null); }}
+            onBuy={(id) => handlePlanSelect(id, id === 'explorer' ? undefined : resolvePlanCycle(paidPlans.find((p) => p.id === id)))}
+            onCourses={() => { closePricingModal(); navigate('/courses'); }}
+          />
+        )}
+        {checkout}
+      </>
+    );
+  }
 
   return (
     <>
@@ -1717,19 +1757,7 @@ export default function PricingModal() {
         </div>
       )}
 
-      <CheckoutModal
-        isOpen={isCheckoutOpen}
-        onClose={closeCheckout}
-        planId={selectedPlan}
-        planName={checkoutPlanMeta?.name || selectedPlan}
-        amount={activeCheckoutCycle?.price || 0}
-        currency="EUR"
-        regionalPrices={activeCheckoutCycle?.regionalPrices || checkoutPlanMeta?.regionalPrices}
-        billingCycle={activeCheckoutCycle?.name || 'Monthly'}
-        durationValue={activeCheckoutCycle?.durationValue || (activeCheckoutCycle as any)?.duration_value}
-        durationUnit={activeCheckoutCycle?.durationUnit || (activeCheckoutCycle as any)?.duration_unit}
-        isOneTime={Boolean((activeCheckoutCycle as any)?.isOneTime || selectedPlan === 'global_plus')}
-      />
+      {checkout}
     </>
   );
 }

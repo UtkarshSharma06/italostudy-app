@@ -111,7 +111,6 @@ const PLAY = 'M8 5.3v13.4c0 .9 1 1.5 1.8 1l10.4-6.7a1.2 1.2 0 0 0 0-2L9.8 4.3A1.
 const PAUSE = 'M7.3 4.5h1.9c.8 0 1.3.5 1.3 1.3v12.4c0 .8-.5 1.3-1.3 1.3H7.3c-.8 0-1.3-.5-1.3-1.3V5.8c0-.8.5-1.3 1.3-1.3Zm7.5 0h1.9c.8 0 1.3.5 1.3 1.3v12.4c0 .8-.5 1.3-1.3 1.3h-1.9c-.8 0-1.3-.5-1.3-1.3V5.8c0-.8.5-1.3 1.3-1.3Z';
 const CHECK = 'M5 12.5l4.5 4.5L19 7.5';
 const LOCK = 'M6.5 11h11a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18.5v-6A1.5 1.5 0 0 1 6.5 11ZM8 11V8a4 4 0 0 1 8 0v3';
-const PLANE = 'M21.5 12c0 .9-1.1 1.6-2.5 1.6h-4.6L10 21H7.7l2.2-7.4H5.7L4 15.9H2.2L3.4 12 2.2 8.1H4l1.7 2.3h4.2L7.7 3H10l4.4 7.4H19c1.4 0 2.5.7 2.5 1.6Z';
 
 const Ten = ({ back }: { back?: boolean }) => (
   <svg width="38" height="38" viewBox="0 0 38 38" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -343,9 +342,8 @@ export default function LessonPlayer({ lessons, currentId, heading, onSelect, on
               <span>{clock(at)}</span><span>{clock(length)}</span>
             </div>
             <div className="lp-row">
-              {/* The route: flown part solid, the rest dotted, with the plane where you are. */}
               <div className={`lp-route ${drag !== null ? 'is-drag' : ''}`} style={{ '--at': `${pct}%`, '--loaded': `${loaded * 100}%` } as React.CSSProperties}>
-                <i /><s /><span><I d={PLANE} fill size={26} /></span>
+                <i /><s /><span />
                 <input type="range" min={0} max={Math.max(1, Math.floor(length))} step={1} value={Math.floor(at)} aria-label="Position in the lesson" aria-valuetext={`${clock(at)} of ${clock(length)}`}
                   onChange={(e) => { setDrag(Number(e.target.value)); show(); }}
                   onPointerUp={() => { if (drag !== null) seek(drag); setDrag(null); }}
@@ -397,7 +395,7 @@ export default function LessonPlayer({ lessons, currentId, heading, onSelect, on
                     <button type="button" className={on ? 'is-on' : ''} aria-current={on || undefined} onClick={() => !on && open(l)}>
                       <span className="lp-thumb">
                         {(l.poster || l.videoId) && <img src={l.poster || `https://i.ytimg.com/vi/${l.videoId}/mqdefault.jpg`} alt="" loading="lazy" onError={(e) => { e.currentTarget.hidden = true; }} />}
-                        {l.locked ? <em><I d={LOCK} size={18} /></em> : on ? <em><I d={PLANE} fill size={20} /></em> : null}
+                        {l.locked ? <em><I d={LOCK} size={18} /></em> : on ? <em><I d={PLAY} fill size={20} /></em> : null}
                         {place > 0 && <u style={{ width: `${place}%` }} />}
                       </span>
                       <span className="lp-name">

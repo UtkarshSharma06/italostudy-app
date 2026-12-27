@@ -1,3 +1,6 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Chapters } from '@/app-ui/courses';
+import { Loading } from '@/app-ui/kit';
 /**
  * CourseSubjectView — shows a subject's chapters as PW-style cards.
  * Mobile-native: wraps in MobileLayout for header + bottom dock.
@@ -71,6 +74,10 @@ export default function CourseSubjectView({ isMobileLayout }: { isMobileLayout?:
     };
 
     // Loading state
+    if (APP_UI) {
+        if (isLoading || accessLoading) return <Loading />;
+        return <Chapters title={subjectTitle} loading={isLoading} chapters={chapters} onOpen={handleChapterClick} onBack={() => navigate(`/courses/${courseId}`)} />;
+    }
     if (isLoading || accessLoading) {
         const loader = (
             <div className="flex flex-col items-center justify-center min-h-screen gap-4">

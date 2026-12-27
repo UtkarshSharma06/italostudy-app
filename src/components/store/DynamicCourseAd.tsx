@@ -1,9 +1,10 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { GraduationCap, ChevronLeft, ChevronRight, Bell, CheckCircle2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Strip } from '@/app-ui/widgets';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useAuth } from '@/lib/auth';
 import { usePricing } from '@/context/PricingContext';
@@ -217,6 +218,21 @@ export const DynamicCourseAd = ({
 
     if (isLoading) return null;
     if (!adCourses || adCourses.length === 0) return null;
+
+    if (APP_UI) {
+        return (
+            <Strip wide title="Recommended courses" onAll={() => navigate('/courses')} cards={adCourses.map((course: any) => {
+                const owned = enrolledCourseIds.has(course.id) || getPlanCourseEntitlement(profile, config, course.id).covered;
+                const price = course.discount_price_eur > 0 && course.discount_price_eur < course.price_eur ? course.discount_price_eur : course.price_eur;
+                return {
+                    key: course.id, img: course.thumbnail_url, title: course.title, onClick: () => navigate(`/courses/${course.id}`),
+                    sub: owned ? 'Yours' : isComingSoon(course.launch_date)
+                        ? (preRegistered[course.id] ? 'You’re on the list' : <button type="button" className="au-link" disabled={preRegistering[course.id]} onClick={(e) => handlePreRegister(e, course.id)}>Tell me when it opens</button>)
+                        : price != null ? formatPrice(price) : 'Free',
+                };
+            })} />
+        );
+    }
 
     const hasOverflow = canScrollLeft || canScrollRight;
 

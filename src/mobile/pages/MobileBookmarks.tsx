@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { SavedQuestions } from '@/app-ui/study';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -268,6 +270,16 @@ export default function MobileBookmarks() {
             return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
         }
     });
+
+    if (APP_UI) {
+        return (
+            <MobileLayout isLoading={loading}>
+                <SavedQuestions list={filteredBookmarks} total={bookmarks.length} reported={bookmarks.filter(b => b.is_reported_by_user).length} tab={activeTab} setTab={setActiveTab}
+                    search={searchQuery} setSearch={setSearchQuery} subjects={uniqueSubjectsList} subject={filterSubject} setSubject={setFilterSubject} status={filterStatus} setStatus={setFilterStatus} sort={sortOrder} setSort={setSortOrder}
+                    open={selectedBookmark} setOpen={(b) => { if (b) Haptics.impact({ style: ImpactStyle.Light }).catch(() => { }); setSelectedBookmark(b); }} onRemove={removeBookmark} onStart={() => navigate('/practice')} />
+            </MobileLayout>
+        );
+    }
 
     return (
         <MobileLayout isLoading={loading} hideHeader={true}>

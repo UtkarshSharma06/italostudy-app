@@ -1,3 +1,6 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Preparing } from '@/app-ui/kit';
+import { BeforeMock } from '@/app-ui/mocks';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -93,12 +96,20 @@ export default function MobileMockGuidelines() {
         skipped: 0
     };
 
+    if (loading && APP_UI) return <Preparing title="Opening your mock" />;
     if (loading) {
         return (
             <div className="min-h-screen flex flex-col items-center justify-center bg-background gap-4">
                 <Loader2 className="w-8 h-8 animate-spin text-primary opacity-20" />
                 <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Initialising Exam...</p>
             </div>
+        );
+    }
+
+    if (APP_UI) {
+        return (
+            <BeforeMock title={session?.title} minutes={(session?.duration && session.duration !== 120) ? session.duration : (examConfig?.durationMinutes || '–')} questions={examConfig?.totalQuestions || '–'}
+                sections={examConfig?.sections?.length} scoring={scoring} ok={isAccepted} setOk={setIsAccepted} onStart={handleStart} onBack={() => navigate(-1)} />
         );
     }
 
@@ -225,7 +236,7 @@ export default function MobileMockGuidelines() {
                                         <div className="w-6 h-6 rounded bg-violet-100 flex items-center justify-center">
                                             <Scan className="w-3.5 h-3.5 text-violet-600" />
                                         </div>
-                                        <span className="text-[9px] font-black uppercase text-violet-900 tracking-widest">Proctored Mode</span>
+                                        <span className="text-[9px] font-black uppercase text-violet-900 tracking-widest">AI Proctored Mode</span>
                                     </div>
                                     <span className="text-[8px] font-black uppercase text-violet-700 bg-violet-100 px-2 py-0.5 rounded shadow-sm">Restricted</span>
                                 </div>

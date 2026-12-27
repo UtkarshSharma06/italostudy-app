@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Profile } from '@/app-ui/account';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -110,6 +112,16 @@ export default function StudentProfile({ hideLayout = false }: { hideLayout?: bo
             setLoading(false);
         }
     };
+
+    if (APP_UI && hideLayout) {
+        const name = profileData?.display_name;
+        return (
+            <Profile state={loading ? 'loading' : profileData ? 'ready' : 'missing'} name={name} avatar={profileData?.avatar_url || undefined} since={profileData?.created_at} onBack={() => navigate(-1)}
+                username={profileData?.username || username || name?.toLowerCase().replace(/\s+/g, '')}>
+                <AnalyticsDashboard userId={id} hideLayout={true} />
+            </Profile>
+        );
+    }
 
     if (loading) {
         return (

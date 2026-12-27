@@ -1,4 +1,5 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { HistoryList } from '@/app-ui/mocks';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -262,6 +263,20 @@ export default function MobileHistory() {
         : 0;
     
     const totalMocks = tests.filter(t => t.is_full_mock || t.type === 'mock' || t.type === 'Full Mock').length;
+
+    if (APP_UI) {
+        return (
+            <MobileLayout isLoading={isLoading}>
+                <HistoryList
+                    tabs={isIELTS ? ['writing', 'reading', 'listening', 'speaking', 'mock'] : ['practice', 'mock']} tab={activeTab} setTab={(tab) => { setActiveTab(tab); setSelectedSubject('All Subjects'); setPage(0); }}
+                    subjects={activeTab === 'practice' && !isIELTS ? uniqueSubjects : []} subject={selectedSubject} setSubject={(sub) => { setSelectedSubject(sub); setPage(0); }}
+                    stats={{ done: totalCompleted, score: avgScore, time: totalTimeStr, mocks: totalMocks }} tests={pagedTests}
+                    onOpen={(test) => navigate(test.is_full_mock ? `/mobile/mock-results/${test.id}` : (test.is_manual ? `/mobile/${test.type.toLowerCase()}/results/${test.id}` : `/mobile/results/${test.id}`))}
+                    page={page} pages={totalPages} setPage={setPage} limited={profile?.selected_plan === 'explorer'} upgrade={openPricingModal}
+                />
+            </MobileLayout>
+        );
+    }
 
     return (
         <MobileLayout isLoading={isLoading}>

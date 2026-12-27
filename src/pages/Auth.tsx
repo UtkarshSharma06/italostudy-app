@@ -1,7 +1,6 @@
 import { useState, useEffect, memo } from 'react';
 import { useNavigate, useSearchParams, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
-import { checkIpStatus } from '@/lib/ipStatus';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -90,18 +89,38 @@ export default function Auth() {
     }, [searchParams]);
 
     const checkIPStatus = async () => {
-        const status = await checkIpStatus();
-        if (status.isBanned) navigate('/auth?banned=true', { replace: true });
-        return status;
-    };
+        try {
+            let ip = null;
+            let country = null;
 
-    // New students set up at /start. A return_url means they came for one page, so they sign up right here.
-    const joinUs = () => {
-        setErrors({});
-        if (!isLogin || searchParams.get('return_url')) return setIsLogin(!isLogin);
-        const from = (location.state as any)?.from?.pathname;
-        if (from && !/^\/(mobile\/)?(dashboard|onboarding)?$/.test(from)) sessionStorage.setItem('post_login_redirect', from);
-        navigate('/start');
+            try {
+                // Try localhost-friendly API first
+                const geoResponse = await fetch('https://api.country.is/');
+                const geoData = await geoResponse.json();
+                ip = geoData.ip;
+                country = geoData.country; // This is a 2-letter code like 'PK'
+            } catch (fallbackError) {
+                // Original API as backup (for production)
+                const backupResponse = await fetch('https://ipapi.co/json/');
+                const backupData = await backupResponse.json();
+                ip = backupData.ip;
+                country = backupData.country_name;
+            }
+
+            if (!ip) return { isBanned: false, ip: null, country: null };
+
+            const { data: isBanned } = await (supabase as any).rpc('check_ip_banned', { check_ip: ip });
+
+            if (isBanned) {
+                navigate('/auth?banned=true', { replace: true });
+                return { isBanned: true, ip, country };
+            }
+
+            return { isBanned: false, ip, country };
+        } catch (error) {
+            console.error("IP Check Failed", error);
+            return { isBanned: false, ip: null, country: null };
+        }
     };
 
     useEffect(() => {
@@ -662,7 +681,7 @@ export default function Auth() {
                             <p className="mt-6 text-center text-slate-500 text-sm">
                                 {isLogin ? "New to Italostudy? " : "Already have an account? "}
                                 <button
-                                    onClick={joinUs}
+                                    onClick={() => { setIsLogin(!isLogin); setErrors({}); }}
                                     className="text-primary font-bold hover:underline decoration-2 underline-offset-4"
                                 >
                                     {isLogin ? 'Join us' : 'Sign in'}

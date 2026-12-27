@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -5,6 +7,8 @@ import DetailedAnalysis from '../../pages/DetailedAnalysis';
 
 const MobileDetailedAnalysis = () => {
     const navigate = useNavigate();
+
+    if (APP_UI) return <DetailedAnalysis hideLayout={true} />;
 
     return (
         <div className="flex flex-col h-screen bg-background overflow-hidden">

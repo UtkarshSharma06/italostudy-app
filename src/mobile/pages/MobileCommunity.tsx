@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Loading } from '@/app-ui/kit';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -37,6 +39,7 @@ export default function MobileCommunity() {
         }
     };
 
+    if ((isLoading || !activeCommunityId) && APP_UI) return <Loading />;
     if (isLoading || !activeCommunityId) {
         return (
             <div className="h-full w-full flex items-center justify-center bg-background">
@@ -45,6 +48,7 @@ export default function MobileCommunity() {
         );
     }
 
+    if (APP_UI) return <ChatInterface communityId={activeCommunityId} />;
     return (
         <div className="fixed inset-0 z-[100] bg-background flex flex-col overflow-hidden">
             <ChatInterface

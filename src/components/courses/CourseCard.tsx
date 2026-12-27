@@ -1,4 +1,5 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { CourseRow } from '@/app-ui/courses';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Calendar, ChevronRight, CheckCircle, Clock, Play, FileText, Star, Bookmark, MonitorPlay, FileCheck } from 'lucide-react';
@@ -111,6 +112,17 @@ export default function CourseCard({ course, index = 0, variant = 'default' }: C
         
         navigate(`/courses/${course.id}`);
     };
+
+    if (APP_UI) {
+        const facts = isEnrolled
+            ? (course.expires_at && !isNaN(Date.parse(course.expires_at)) ? `Until ${new Date(course.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Full access')
+            : [course.exam_model_name, isComingSoon ? undefined : `${formatExpiry(course.expiry_days).replace('yr', ' year').replace('mo', ' months').replace(/(\d)d$/, '$1 days')} access`].filter(Boolean).join(', ');
+        return (
+            <CourseRow title={course.title} img={course.thumbnail_url || course.banner_url} facts={facts} progress={isEnrolled && variant === 'batch' ? course.progress_percentage || 0 : undefined}
+                right={isEnrolled ? (variant === 'batch' ? null : 'Open') : isComingSoon ? 'Soon' : course.is_free ? 'Free' : PURCHASES_ENABLED ? formatPrice(finalLocal.amount, finalLocal.currency) : null}
+                saved={isWishlisted} onSave={toggleWishlist} onOpen={() => (variant === 'batch' ? handleResume({ stopPropagation: () => { } } as React.MouseEvent) : navigate(`/courses/${course.id}`))} />
+        );
+    }
 
     // --- BATCH VARIANT ---
     if (variant === 'batch') {

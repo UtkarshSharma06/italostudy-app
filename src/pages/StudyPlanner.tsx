@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { CurrentPlan, PlanSetup } from '@/app-ui/planner';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -340,6 +342,24 @@ export default function StudyPlanner() {
         return true;
     }, [step, examDate, exam]);
 
+    const deletePlan = () => {
+        if (window.confirm(APP_UI ? "Make a new plan? This one is deleted. Your results stay." : "Are you sure? This will permanently erase your current progress and adaptive settings.")) {
+            localStorage.removeItem(`study_plan_${activeExam?.id || 'imat'}_${user?.id}`);
+            setExistingPlan(null);
+            window.location.reload();
+        }
+    };
+
+    if (APP_UI) {
+        if (existingPlan) return <Layout><CurrentPlan plan={existingPlan} start={startDate} total={totalDaysPreview} daysLeft={daysLeft} phase={phase.label} split={weeklyPlan} onDelete={deletePlan} onBack={() => navigate('/dashboard')} onPractise={() => navigate('/practice')} /></Layout>;
+        return (
+            <PlanSetup step={step} onBack={step === 'exam' ? () => navigate('/dashboard') : prevStep} onNext={nextStep} ready={canProceed} onSave={handleSave} saving={saving}
+                exam={exam} setExam={setExam} activeExam={activeExam?.id} date={examDate} setDate={setExamDate} daysLeft={daysLeft} start={startDate} total={totalDaysPreview}
+                hours={hoursPerDay} setHours={setHoursPerDay} bestHours={recommendedHours} split={weeklyPlan}
+                subjects={subjects} levels={levels} setLevel={(s, level) => setLevels(prev => ({ ...prev, [s]: level }))} stats={masteryData} advice={getRecommendation} onFill={autoFillMastery} target={targetScore} setTarget={setTargetScore} />
+        );
+    }
+
     const slideVariants = {
         enter: { opacity: 0, x: 40 },
         center: { opacity: 1, x: 0 },
@@ -375,13 +395,7 @@ export default function StudyPlanner() {
                                 </Button>
                                 <Button 
                                     variant="outline"
-                                    onClick={() => {
-                                        if (window.confirm("Are you sure? This will permanently erase your current progress and adaptive settings.")) {
-                                            localStorage.removeItem(`study_plan_${activeExam?.id || 'imat'}_${user?.id}`);
-                                            setExistingPlan(null);
-                                            window.location.reload();
-                                        }
-                                    }}
+                                    onClick={deletePlan}
                                     className="h-12 px-8 rounded-2xl border-2 border-rose-100 dark:border-rose-900/30 text-rose-600 dark:text-rose-400 font-black text-xs uppercase tracking-widest hover:bg-rose-50 dark:hover:bg-rose-900/10"
                                 >
                                     <Trash2 className="w-4 h-4 mr-2" /> Delete & Reset

@@ -1,4 +1,5 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { Solutions } from '@/app-ui/practice';
 import { useState, useMemo } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Bookmark, AlertTriangle, CheckCircle2, XCircle, MinusCircle, Layout as LayoutIcon, Columns, Target, Brain, Menu, X, Zap, Lock, Sparkles, Star, BookOpen, BarChart2, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -74,6 +75,14 @@ export default function SolutionsViewer({
   const totalSkipped = questions.filter(q => q.user_answer === null).length;
 
   if (!questions.length) return null;
+
+  if (APP_UI) {
+    return (
+      <Solutions questions={questions} shown={filteredQuestions} index={currentIndex} setIndex={setCurrentIndex} filter={filter} setFilter={setFilter}
+        right={totalCorrect} wrong={totalIncorrect} skipped={totalSkipped} canExplain={canViewExplanations} saved={(id) => bookmarkedIds.has(id)}
+        onSave={onBookmark} onReport={onReport} onUpgrade={onUpgrade} onClose={onClose} />
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[150] bg-white dark:bg-slate-950 flex flex-col font-sans overflow-hidden">

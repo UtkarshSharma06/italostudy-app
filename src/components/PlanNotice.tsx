@@ -1,3 +1,6 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { PlanSheet } from '@/app-ui/dialogs';
+import { Btn, Message } from '@/app-ui/kit';
 import { useNavigate } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -14,6 +17,7 @@ interface PlanNoticeProps {
 
 /** Shown in the app where the website would offer an upgrade. No price, no link. */
 export function PlanNotice({ isOpen, onClose, title = DEFAULT_TITLE, text = DEFAULT_TEXT }: PlanNoticeProps) {
+    if (APP_UI) return <PlanSheet open={isOpen} onClose={onClose} title={title}>{text}</PlanSheet>;
     return (
         <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
             <DialogContent className="z-[200] w-[88%] max-w-[360px] rounded-3xl border-none bg-white p-7 text-left dark:bg-slate-900">
@@ -37,6 +41,9 @@ export function PlanNotice({ isOpen, onClose, title = DEFAULT_TITLE, text = DEFA
 /** Full-page version, used in place of the pricing and checkout routes. */
 export function PlanUnavailablePage() {
     const navigate = useNavigate();
+    if (APP_UI) {
+        return <Message icon="lock" title={DEFAULT_TITLE} foot={<div className="au-cta"><div><Btn onClick={() => navigate('/mobile/dashboard', { replace: true })}>Back to home</Btn></div></div>}>{DEFAULT_TEXT}</Message>;
+    }
     return (
         <div className="flex min-h-screen flex-col items-start justify-center bg-white px-8 dark:bg-slate-950">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#6b2fe0]/10 text-[#6b2fe0] dark:bg-[#a78bfa]/15 dark:text-[#a78bfa]">

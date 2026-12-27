@@ -4,6 +4,13 @@ import { Capacitor } from '@capacitor/core';
 export const IS_NATIVE_APP = Capacitor.isNativePlatform();
 
 /**
+ * The app has its own look (src/app-ui). This is decided when the build is made, not on the phone, so the
+ * website's files don't contain the app's screens at all. The pages keep one copy of their logic: they load
+ * data and handle taps as before, and only the last step, what gets drawn, differs in the app.
+ */
+export const APP_UI = import.meta.env.MODE === 'android' || import.meta.env.MODE === 'android-full';
+
+/**
  * There are two Android builds of the same code:
  *
  * - `npm run build:android` is for Google Play. It sells nothing: students use whatever plan is

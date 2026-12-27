@@ -9,7 +9,7 @@ const APP_START_SCREEN = `<div id="app-sk" role="status" aria-label="Loading">
     </div>
     <style>
       #app-sk{position:fixed;inset:0;z-index:99999;background:#fff;display:flex;align-items:center;justify-content:center}
-      #app-sk .sk-dark,.dark #app-sk .sk-light{display:none}.dark #app-sk{background:#020617}.dark #app-sk .sk-dark{display:block}
+      #app-sk .sk-dark,.dark #app-sk .sk-light{display:none}.dark #app-sk{background:#0e0b18}.dark #app-sk .sk-dark{display:block}
       #app-sk i{position:absolute;top:calc(50% + 85px);width:96px;height:4px;border-radius:4px;overflow:hidden;background:#6b2fe026;opacity:0;animation:sk-show .3s .7s forwards}
       #app-sk b{display:block;width:50%;height:100%;border-radius:4px;background:#7a63ff;animation:sk-run 1.1s ease-in-out infinite}
       @keyframes sk-show{to{opacity:1}}@keyframes sk-run{from{transform:translateX(-110%)}to{transform:translateX(210%)}}

@@ -1,4 +1,5 @@
-import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { Account, Security, Settings } from '@/app-ui/account';
 import { clearBlockedUsers, getBlockedUsers } from '@/lib/blockedUsers';
 import { DeleteAccountDialog } from '@/mobile/components/DeleteAccountDialog';
 import { Browser } from '@capacitor/browser';
@@ -163,6 +164,8 @@ export default function MobileSettings() {
         if (location.state?.section) {
             if (location.state.section === 'security') {
                 setActiveView('security');
+            } else if (APP_UI && location.state.section === 'account') {
+                setActiveView('account');
             } else if (PURCHASES_ENABLED && location.state.section === 'subscription') {
                 openPricingModal();
             } else if (PURCHASES_ENABLED && location.state.section === 'payment') {
@@ -422,6 +425,9 @@ export default function MobileSettings() {
         toast({ title: "Everyone unblocked", description: "You'll see their chat messages again." });
     };
 
+    const openHelp = () => window.open(PURCHASES_ENABLED ? 'https://italostudy.com/contact' : 'mailto:info@italostudy.com', '_blank');
+    const openPrivacy = () => Browser.open({ url: 'https://italostudy.com/privacy' });
+
     // Rows only the Android and iOS apps show.
     const nativeItems = IS_NATIVE_APP ? [
         {
@@ -434,7 +440,7 @@ export default function MobileSettings() {
         {
             icon: FileText,
             label: 'Privacy policy',
-            onClick: () => Browser.open({ url: 'https://italostudy.com/privacy' }),
+            onClick: openPrivacy,
             iconClass: "bg-slate-600"
         },
         {
@@ -504,7 +510,7 @@ export default function MobileSettings() {
                     icon: HelpCircle,
                     label: t('settings.help'),
                     sub: t('settings.help_sub'),
-                    onClick: () => window.open(PURCHASES_ENABLED ? 'https://italostudy.com/contact' : 'mailto:info@italostudy.com', '_blank'),
+                    onClick: openHelp,
                     iconClass: "bg-teal-600"
                 },
                 {
@@ -517,6 +523,58 @@ export default function MobileSettings() {
             ]
         }
     ];
+
+    const cropper = isCropperOpen && selectedImage && (
+        <ImageCropper
+            image={selectedImage}
+            circular={true}
+            onCropComplete={handleCropComplete}
+            onCancel={() => {
+                setIsCropperOpen(false);
+                setSelectedImage(null);
+            }}
+        />
+    );
+
+    if (APP_UI && activeView === 'account') {
+        return (
+            <MobileLayout isLoading={!profile}>
+                <Account
+                    avatar={getOptimizedImageUrl(avatarUrl || profile?.avatar_url, 160)} uploading={isUploading} onPhoto={() => fileInputRef.current?.click()} name={displayName} setName={setDisplayName} username={username} setUsername={setUsername} email={user?.email}
+                    countries={countries} country={countryCode} setCountry={(c) => { setCountryDial(c.dial); setCountryCode(c.code.toLowerCase()); setPhoneLimit(c.len || 10); }} dial={countryDial} phone={phoneNumber}
+                    setPhone={(v) => { const val = v.replace(/\D/g, ''); if (val.length <= phoneLimit) setPhoneNumber(val); }} onSave={handleUpdateProfile} saving={isSavingProfile} onBack={() => setActiveView('main')}
+                >
+                    <input type="file" ref={fileInputRef} onChange={handleFileSelect} hidden accept="image/*" />
+                    {cropper}
+                </Account>
+            </MobileLayout>
+        );
+    }
+    if (APP_UI && activeView === 'security') {
+        return (
+            <MobileLayout isLoading={!profile}>
+                <Security
+                    factors={factors} onAdd={handleEnrollMFA} onVerify={(f) => { setEnrollmentData(f); setIsEnrollDialogOpen(true); }} onRemove={handleUnenrollMFA} google={isGoogleUser} password={password} setPassword={setPassword} again={confirmPassword} setAgain={setConfirmPassword}
+                    onSave={handleUpdatePassword} saving={loading} onBack={() => setActiveView('main')} open={isEnrollDialogOpen} onClose={() => setIsEnrollDialogOpen(false)} qr={enrollmentData?.totp?.qr_code} secret={enrollmentData?.totp?.secret} code={verificationCode} setCode={setVerificationCode} onCode={handleVerifyMFA} checking={isVerifyingMFA}
+                />
+            </MobileLayout>
+        );
+    }
+    if (APP_UI) {
+        const plan = profile?.selected_plan || 'explorer';
+        return (
+            <MobileLayout isLoading={!profile}>
+                <Settings
+                    name={displayName || profile?.display_name || 'Student'} email={user?.email} avatar={getOptimizedImageUrl(avatarUrl || profile?.avatar_url, 128)} plan={({ elite: 'Global', pro: 'Exam Prep', free: 'Explorer', global_plus: 'Global Plus' } as Record<string, string>)[plan] || plan.charAt(0).toUpperCase() + plan.slice(1)} secured={isMFAEnabled} dark={theme === 'dark'} onDark={toggleTheme}
+                    onAccount={() => setActiveView('account')} onSecurity={() => setActiveView('security')} onBilling={PURCHASES_ENABLED ? () => navigate('/mobile/billing') : undefined} onHelp={openHelp} onInvite={handleInvite} blocked={blockedCount} onUnblock={handleUnblockAll}
+                    onPrivacy={openPrivacy} onDelete={() => setIsDeleteDialogOpen(true)} onSignOut={() => signOut()} onBack={() => navigate(-1)}
+                    subjects={subjectOptions} subject={resetSubject} setSubject={setResetSubject} reset={showResetConfirm} setReset={setShowResetConfirm} onReset={showResetConfirm === 'all' ? handleResetAllQuestions : handleResetWrongQuestions} resetting={isResettingAll || isResettingWrong}
+                >
+                    <DeleteAccountDialog isOpen={isDeleteDialogOpen} onClose={() => setIsDeleteDialogOpen(false)} />
+                </Settings>
+            </MobileLayout>
+        );
+    }
 
     if (activeView === 'account') {
         return (
@@ -660,17 +718,7 @@ export default function MobileSettings() {
                 </div>
                 </div>
 
-                {isCropperOpen && selectedImage && (
-                    <ImageCropper
-                        image={selectedImage}
-                        circular={true}
-                        onCropComplete={handleCropComplete}
-                        onCancel={() => {
-                            setIsCropperOpen(false);
-                            setSelectedImage(null);
-                        }}
-                    />
-                )}
+                {cropper}
             </div>
         </MobileLayout>
     );
@@ -1063,7 +1111,7 @@ export default function MobileSettings() {
             {/* Branding Footer */}
             <div className="mt-8 mb-4 text-center">
                 <p className="text-[11px] font-black uppercase tracking-[0.5em] text-primary/20">ItaloStudy System</p>
-                <p className="text-[9px] font-bold uppercase tracking-[0.2em] mt-2 text-muted-foreground opacity-30">Ver 2.2.0</p>
+                <p className="text-[9px] font-bold uppercase tracking-[0.2em] mt-2 text-muted-foreground opacity-30">Ver 2.0.4</p>
             </div>
             {IS_NATIVE_APP && <DeleteAccountDialog isOpen={isDeleteDialogOpen} onClose={() => setIsDeleteDialogOpen(false)} />}
             {/* Membership Choice Dialog (Mobile) */}

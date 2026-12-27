@@ -1,3 +1,6 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { EnglishTest } from '@/app-ui/english';
+import { WaitScreen } from '@/app-ui/account';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -417,6 +420,7 @@ export default function MobileIELTSPlayer({
         return `${m}:${res.toString().padStart(2, '0')}`;
     };
 
+    if (isLoading && APP_UI) return <WaitScreen onBack={() => navigate(-1)} />;
     if (isLoading) return (
         <div className="flex flex-col items-center justify-center min-h-screen bg-background">
             <Loader2 className="w-12 h-12 text-primary animate-spin" />
@@ -429,6 +433,39 @@ export default function MobileIELTSPlayer({
         type === 'reading' ? q.passage_id === currentResource?.id :
             type === 'listening' ? q.part_id === currentResource?.id : true
     );
+
+    const togglePlay = () => {
+        if (isPlaying) audioRef.current?.pause(); else audioRef.current?.play();
+        setIsPlaying(!isPlaying);
+    };
+    const nextPart = () => {
+        const next = (currentResourceIndex + 1) % resources.length;
+        setCurrentResourceIndex(next);
+        setActiveTab("resource");
+    };
+    const seek = (val: number) => { if (audioRef.current) audioRef.current.currentTime = val; };
+    const audio = <audio ref={audioRef} src={currentResource?.audio_url} onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)} onLoadedMetadata={() => setDuration(audioRef.current?.duration || 0)} />;
+    const answerFor = (q: any) => (
+        <>
+                                {q.question_type === 'mcq' && <MultipleChoiceQuestion question={q} value={answers[q.id] || ''} onChange={(v) => handleAnswerChange(q.id, v)} />}
+            {q.question_type === 'bool' && <TrueFalseQuestion question={q} value={answers[q.id] || ''} onChange={(v) => handleAnswerChange(q.id, v)} />}
+            {(q.question_type === 'gap' || q.question_type === 'short_answer') && <GapFillQuestion question={q} value={answers[q.id] || ''} onChange={(v) => handleAnswerChange(q.id, v)} />}
+            {q.question_type === 'multi_select' && <MultiSelectQuestion question={q} value={answers[q.id] || []} onChange={(v) => handleAnswerChange(q.id, v)} />}
+        </>
+    );
+
+    if (APP_UI) {
+        const essayKey = `writing_content_${currentResource?.id}`;
+        return (
+            <EnglishTest type={type as any} loading={false} onBack={() => navigate(-1)} title={currentResource?.title || test?.title || ''} time={formatTime(timeLeft)} feedback={feedback}
+                tab={activeTab} setTab={setActiveTab} at={currentResourceIndex} total={resources.length} source={currentResource} html={(s) => DOMPurify.sanitize(s)}
+                questions={type === 'writing' ? [] : questions} answer={answerFor} onSave={handleBookmark} onReport={handleOpenReport} answered={questions.filter((q) => answers[q.id]?.length).length}
+                essay={answers[essayKey] || ''} setEssay={(v) => handleAnswerChange(essayKey, v)} onNextPart={nextPart} onFinish={handleSubmit} busy={isSubmitting}
+                audio={type === 'listening' && audio} playing={isPlaying} onPlay={togglePlay} now={currentTime} length={duration} onSeek={seek} clock={(s) => formatTime(Math.floor(s))}>
+                <ReportQuestionDialog isOpen={showReportDialog} onOpenChange={setShowReportDialog} onReport={handleReport} />
+            </EnglishTest>
+        );
+    }
 
     return (
         <div className="flex flex-col min-h-screen bg-background pb-20">
@@ -605,10 +642,7 @@ export default function MobileIELTSPlayer({
                                                 )}
                                             </div>
                                         </div>
-                                        {q.question_type === 'mcq' && <MultipleChoiceQuestion question={q} value={answers[q.id] || ''} onChange={(v) => handleAnswerChange(q.id, v)} />}
-                                        {q.question_type === 'bool' && <TrueFalseQuestion question={q} value={answers[q.id] || ''} onChange={(v) => handleAnswerChange(q.id, v)} />}
-                                        {(q.question_type === 'gap' || q.question_type === 'short_answer') && <GapFillQuestion question={q} value={answers[q.id] || ''} onChange={(v) => handleAnswerChange(q.id, v)} />}
-                                        {q.question_type === 'multi_select' && <MultiSelectQuestion question={q} value={answers[q.id] || []} onChange={(v) => handleAnswerChange(q.id, v)} />}
+                                        {answerFor(q)}
                                     </div>
                                 ))
                             ) : (
@@ -637,19 +671,16 @@ export default function MobileIELTSPlayer({
             <div className="fixed bottom-0 left-0 right-0 p-6 bg-background/95 backdrop-blur-md border-t border-border/40 z-40">
                 {type === 'listening' ? (
                     <div className="space-y-4">
-                        <audio ref={audioRef} src={currentResource?.audio_url} onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)} onLoadedMetadata={() => setDuration(audioRef.current?.duration || 0)} />
+                        {audio}
                         <div className="flex items-center gap-4">
-                            <Button size="icon" className="w-12 h-12 rounded-2xl bg-primary text-white" onClick={() => {
-                                if (isPlaying) audioRef.current?.pause(); else audioRef.current?.play();
-                                setIsPlaying(!isPlaying);
-                            }}>
+                            <Button size="icon" className="w-12 h-12 rounded-2xl bg-primary text-white" onClick={togglePlay}>
                                 {isPlaying ? <Pause /> : <Play />}
                             </Button>
                             <div className="flex-1 space-y-1">
                                 <Slider
                                     value={[currentTime]}
                                     max={duration || 100}
-                                    onValueChange={([val]) => { if (audioRef.current) audioRef.current.currentTime = val; }}
+                                    onValueChange={([val]) => seek(val)}
                                     className="[&_[data-orientation=horizontal]]:h-1"
                                 />
                                 <div className="flex justify-between text-[8px] font-black font-mono opacity-40">
@@ -668,11 +699,7 @@ export default function MobileIELTSPlayer({
                             <Button
                                 variant="outline"
                                 className="h-14 rounded-2xl border-2 font-black uppercase tracking-widest gap-2"
-                                onClick={() => {
-                                    const next = (currentResourceIndex + 1) % resources.length;
-                                    setCurrentResourceIndex(next);
-                                    setActiveTab("resource");
-                                }}
+                                onClick={nextPart}
                             >
                                 {type === 'writing' ? `Switch to Task ${((currentResourceIndex + 1) % resources.length) + 1}` : `Next ${type === 'reading' ? 'Passage' : 'Part'}`} <ChevronRight className="w-4 h-4" />
                             </Button>

@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { generateUUID } from "@/lib/uuid";
-import { IS_NATIVE_APP } from '@/lib/nativeApp';
+import { APP_UI, IS_NATIVE_APP } from '@/lib/nativeApp';
+import { Chat, DayLabel } from '@/app-ui/chat';
+import { Btn, Loading } from '@/app-ui/kit';
 import { blockUser, getBlockedUsers } from '@/lib/blockedUsers';
 import { createSupportTicket } from '@/lib/supportRequests';
 import { supabase } from "@/integrations/supabase/client";
@@ -688,7 +690,87 @@ export default function ChatInterface({ communityId }: ChatInterfaceProps) {
     }, [messages, blockedUsers, showSearch, searchQuery, activeTab]);
 
     if (isLoading || accessStatus === 'loading') {
-        return <ChatSkeleton />;
+        return APP_UI ? <Loading /> : <ChatSkeleton />;
+    }
+
+    const renderMessages = () => {
+        let lastDate = "";
+        return filteredMessages.map((msg, i) => {
+            const msgDate = new Date(msg.created_at);
+            const today = new Date();
+            const yesterday = new Date();
+            yesterday.setDate(today.getDate() - 1);
+
+            let dateHeader = "";
+            const dateStr = msgDate.toLocaleDateString();
+            
+            if (dateStr !== lastDate) {
+                if (dateStr === today.toLocaleDateString()) {
+                    dateHeader = "Today";
+                } else if (dateStr === yesterday.toLocaleDateString()) {
+                    dateHeader = "Yesterday";
+                } else {
+                    dateHeader = msgDate.toLocaleDateString(undefined, { 
+                        weekday: 'long', 
+                        year: 'numeric', 
+                        month: 'long', 
+                        day: 'numeric' 
+                    });
+                }
+                lastDate = dateStr;
+            }
+
+            return (
+                <div key={msg.id} className="space-y-4">
+                    {dateHeader && (APP_UI ? <DayLabel>{dateHeader}</DayLabel> :
+                        <div className="flex justify-center my-4">
+                            <div className="bg-slate-200/50 dark:bg-slate-800/50 backdrop-blur-sm px-4 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border border-slate-200/50 dark:border-slate-700/50">
+                                {dateHeader}
+                            </div>
+                        </div>
+                    )}
+                    <MessageItem
+                        message={msg}
+                        onReply={setReplyTo}
+                        onDelete={() => handleDeleteMessage(msg.id)}
+                        onReport={IS_NATIVE_APP ? handleReportMessage : undefined}
+                        onBlock={IS_NATIVE_APP ? handleBlockUser : undefined}
+                        onPin={() => handlePinMessage(msg.id)}
+                        onImageClick={handleImageClick}
+                        isAdmin={isAdmin || isCreator}
+                        reactions={reactions[msg.id] || []}
+                        onView={() => incrementView(msg.id)}
+                        onScrollToMessage={handleScrollToMessage}
+                    />
+                </div>
+            );
+        });
+    };
+
+    const composer = (
+            <MessageInput
+                onSend={handleSend}
+                replyTo={replyTo ? { 
+                    id: replyTo.id, 
+                    user: replyTo.profiles?.display_name || replyTo.profiles?.username || 'Unknown', 
+                    content: replyTo.content?.trim() || (replyTo.file_type?.startsWith('image/') ? '📷 Photo' : replyTo.file_type?.startsWith('video/') ? '🎥 Video' : replyTo.file_name || '📎 Attachment')
+                } : null}
+                onCancelReply={() => setReplyTo(null)}
+                disabled={isLoading}
+            />
+    );
+
+    if (APP_UI) {
+        const manage = isAdmin || isCreator;
+        return (
+            <Chat name={communityName} image={communityImage && !imageError ? getOptimizedImageUrl(communityImage, 96, 96) : undefined} status={!isConnected ? 'Connecting…' : memberCount > 1 ? `${memberCount.toLocaleString('en')} members` : 'Students’ chat'}
+                onBack={() => navigate('/dashboard')} tab={activeTab as any} setTab={setActiveTab as any} searching={showSearch} setSearching={setShowSearch} query={searchQuery} setQuery={setSearchQuery}
+                admin={manage} restricted={isRestricted} onRestrict={handleToggleRestricted} pinned={pinnedMessage} onUnpin={() => handlePinMessage(null)} onPinned={() => handleScrollToMessage(pinnedMessage!.id)}
+                listRef={scrollRef} empty={filteredMessages.length === 0} list={renderMessages()} end={<div ref={messagesEndRef} />}
+                foot={accessStatus === 'member' || accessStatus === 'approved' ? (isRestricted && !manage ? <p>Only admins can write here now.</p> : composer) : <Btn onClick={handleJoinCommunity}>Join the chat</Btn>}>
+                {showLightbox && <ImageLightbox images={lightboxImages} initialIndex={lightboxIndex} onClose={() => setShowLightbox(false)} />}
+            </Chat>
+        );
     }
 
     return (
@@ -820,59 +902,7 @@ export default function ChatInterface({ communityId }: ChatInterfaceProps) {
                         <p>No messages yet. Start the conversation!</p>
                     </div>
                 ) : (
-                    (() => {
-                        let lastDate = "";
-                        return filteredMessages.map((msg, i) => {
-                            const msgDate = new Date(msg.created_at);
-                            const today = new Date();
-                            const yesterday = new Date();
-                            yesterday.setDate(today.getDate() - 1);
-
-                            let dateHeader = "";
-                            const dateStr = msgDate.toLocaleDateString();
-                            
-                            if (dateStr !== lastDate) {
-                                if (dateStr === today.toLocaleDateString()) {
-                                    dateHeader = "Today";
-                                } else if (dateStr === yesterday.toLocaleDateString()) {
-                                    dateHeader = "Yesterday";
-                                } else {
-                                    dateHeader = msgDate.toLocaleDateString(undefined, { 
-                                        weekday: 'long', 
-                                        year: 'numeric', 
-                                        month: 'long', 
-                                        day: 'numeric' 
-                                    });
-                                }
-                                lastDate = dateStr;
-                            }
-
-                            return (
-                                <div key={msg.id} className="space-y-4">
-                                    {dateHeader && (
-                                        <div className="flex justify-center my-4">
-                                            <div className="bg-slate-200/50 dark:bg-slate-800/50 backdrop-blur-sm px-4 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border border-slate-200/50 dark:border-slate-700/50">
-                                                {dateHeader}
-                                            </div>
-                                        </div>
-                                    )}
-                                    <MessageItem
-                                        message={msg}
-                                        onReply={setReplyTo}
-                                        onDelete={() => handleDeleteMessage(msg.id)}
-                                        onReport={IS_NATIVE_APP ? handleReportMessage : undefined}
-                                        onBlock={IS_NATIVE_APP ? handleBlockUser : undefined}
-                                        onPin={() => handlePinMessage(msg.id)}
-                                        onImageClick={handleImageClick}
-                                        isAdmin={isAdmin || isCreator}
-                                        reactions={reactions[msg.id] || []}
-                                        onView={() => incrementView(msg.id)}
-                                        onScrollToMessage={handleScrollToMessage}
-                                    />
-                                </div>
-                            );
-                        });
-                    })()
+                    renderMessages()
                 )}
                 <div ref={messagesEndRef} />
             </div>
@@ -884,16 +914,7 @@ export default function ChatInterface({ communityId }: ChatInterfaceProps) {
                             <Lock className="h-4 w-4" /> This chat is restricted to admins only.
                         </div>
                     ) : (
-                        <MessageInput
-                            onSend={handleSend}
-                            replyTo={replyTo ? { 
-                                id: replyTo.id, 
-                                user: replyTo.profiles?.display_name || replyTo.profiles?.username || 'Unknown', 
-                                content: replyTo.content?.trim() || (replyTo.file_type?.startsWith('image/') ? '📷 Photo' : replyTo.file_type?.startsWith('video/') ? '🎥 Video' : replyTo.file_name || '📎 Attachment')
-                            } : null}
-                            onCancelReply={() => setReplyTo(null)}
-                            disabled={isLoading}
-                        />
+                        composer
                     )
                 ) : (
                     <div className="flex flex-col gap-2">

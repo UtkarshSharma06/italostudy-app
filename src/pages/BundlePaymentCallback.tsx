@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Paid } from '@/app-ui/pay';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -238,6 +240,38 @@ export default function BundlePaymentCallback() {
         setIsCheckoutOpen(true);
     };
 
+    const checkout = (
+        <CheckoutModal
+            isOpen={isCheckoutOpen}
+            onClose={() => setIsCheckoutOpen(false)}
+            planId={planId}
+            planName={PLAN_MAP[planId] || planId}
+            amount={currentCycle?.price || 0}
+            currency="EUR"
+            regionalPrices={currentCycle?.regionalPrices || plan?.regionalPrices}
+            billingCycle={currentCycle?.name || (billingCycleQuery === 'monthly' ? 'Monthly' : 'Quarterly')}
+            durationValue={currentCycle?.durationValue}
+            durationUnit={currentCycle?.durationUnit}
+        />
+    );
+
+    if (APP_UI) {
+        const toCourse = () => navigate(courseId ? `/courses/${courseId}` : '/courses');
+        const state = isPartial ? 'success' : isError ? 'error' : 'loading';
+        return (
+            <>
+                <Paid
+                    state={state} id={courseOrderId} copied={copied} onCopy={copyId} onClick={isPartial ? handleSubscribeNow : () => navigate('/courses')} second={isPartial ? { text: 'Go to my course', onClick: toCourse } : undefined}
+                    steps={[{ text: 'Course opened', done: steps.course === 'done' }, { text: planName, done: false }]}
+                    title={{ success: 'Your course is ready', error: 'We couldn’t confirm your payment', loading: 'Checking your payment' }[state]}
+                    text={{ success: `One more step for the ${planName}.`, error: errorMsg || 'Write to info@italostudy.com with the number below.', loading: 'Keep this page open.' }[state]}
+                    button={isPartial ? `Get the ${planName}` : isError ? 'See my courses' : undefined}
+                />
+                {checkout}
+            </>
+        );
+    }
+
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-violet-50/40 flex flex-col relative overflow-hidden">
             {/* Background blobs */}
@@ -454,18 +488,7 @@ export default function BundlePaymentCallback() {
                 }
             `}</style>
             
-            <CheckoutModal
-                isOpen={isCheckoutOpen}
-                onClose={() => setIsCheckoutOpen(false)}
-                planId={planId}
-                planName={PLAN_MAP[planId] || planId}
-                amount={currentCycle?.price || 0}
-                currency="EUR"
-                regionalPrices={currentCycle?.regionalPrices || plan?.regionalPrices}
-                billingCycle={currentCycle?.name || (billingCycleQuery === 'monthly' ? 'Monthly' : 'Quarterly')}
-                durationValue={currentCycle?.durationValue}
-                durationUnit={currentCycle?.durationUnit}
-            />
+            {checkout}
         </div>
     );
 }

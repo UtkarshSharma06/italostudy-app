@@ -1,3 +1,6 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Btn, Cta, Message, Preparing } from '@/app-ui/kit';
+import { WaitingRoom } from '@/app-ui/mocks';
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -324,12 +327,14 @@ export default function MobileMockWaitingRoom() {
         return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
     };
 
+    if (isLoading && APP_UI) return <Preparing title="Opening the mock" />;
     if (isLoading) return (
         <div className="h-screen flex items-center justify-center bg-background">
             <Loader2 className="w-10 h-10 text-primary animate-spin opacity-20" />
         </div>
     );
 
+    if (!session && APP_UI) return <Message icon="file" title="We can’t find this mock" foot={<Cta><Btn onClick={() => navigate(-1)}>Go back</Btn></Cta>}>It may have been taken down.</Message>;
     if (!session) return (
         <div className="h-screen flex flex-col items-center justify-center p-8 text-center bg-background">
             <AlertCircle className="w-16 h-16 text-muted-foreground opacity-20 mb-4" />
@@ -337,6 +342,32 @@ export default function MobileMockWaitingRoom() {
             <Button onClick={() => navigate(-1)} className="mt-6 rounded-full">Go Back</Button>
         </div>
     );
+
+    const copyLink = () => {
+        navigator.clipboard.writeText(`https://italostudy.com${window.location.pathname}${window.location.search}`);
+        toast({
+            title: "Link Copied!",
+            description: "Share this link with other candidates.",
+        });
+    };
+    const signIn = (
+        <AuthModal 
+            isOpen={isAuthModalOpen} 
+            onClose={() => setIsAuthModalOpen(false)} 
+            onSuccess={() => {
+                setIsAuthModalOpen(false);
+            }}
+        />
+    );
+
+    if (APP_UI) {
+        return (
+            <WaitingRoom title={session.title} about={session.description} time={formatTime(timeLeft)} seconds={timeLeft} shut={isLocked} signedIn={Boolean(user)} busy={isStarting}
+                exam={session.exam_type ? allExams[session.exam_type] : undefined} onBack={() => (user ? navigate(-1) : navigate('/'))} onShare={copyLink} onStart={handleStart}>
+                {signIn}
+            </WaitingRoom>
+        );
+    }
 
     return (
         <div className="flex flex-col min-h-screen bg-background pb-8">
@@ -505,13 +536,7 @@ export default function MobileMockWaitingRoom() {
                             {`https://italostudy.com${window.location.pathname}${window.location.search}`}
                         </p>
                         <Button
-                            onClick={() => {
-                                navigator.clipboard.writeText(`https://italostudy.com${window.location.pathname}${window.location.search}`);
-                                toast({
-                                    title: "Link Copied!",
-                                    description: "Share this link with other candidates.",
-                                });
-                            }}
+                            onClick={copyLink}
                             size="sm"
                             className="h-8 px-3 rounded-lg bg-primary text-white font-black uppercase text-[8px] tracking-widest flex items-center gap-1.5"
                         >
@@ -526,13 +551,7 @@ export default function MobileMockWaitingRoom() {
                 </p>
             </footer>
 
-            <AuthModal 
-                isOpen={isAuthModalOpen} 
-                onClose={() => setIsAuthModalOpen(false)} 
-                onSuccess={() => {
-                    setIsAuthModalOpen(false);
-                }}
-            />
+            {signIn}
         </div>
     );
 }

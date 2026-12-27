@@ -1,5 +1,6 @@
-import { IS_NATIVE_APP } from '@/lib/nativeApp';
-import { useState, useEffect } from 'react';
+import { APP_UI, IS_NATIVE_APP } from '@/lib/nativeApp';
+import { LogIn } from '@/app-ui/start';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/lib/auth';
@@ -56,11 +57,19 @@ export default function MobileAuth() {
     const [isVerifying, setIsVerifying] = useState(false);
     const [otpCode, setOtpCode] = useState("");
     const [verifyingEmail, setVerifyingEmail] = useState('');
-    const { user, signIn, signUp, signInWithGoogle, mfa, signOut, aal, hasMFA } = useAuth() as any;
+    const { user, signIn, signUp, signInWithGoogle, mfa, signOut, aal, hasMFA, resetPassword } = useAuth() as any;
     const navigate = useNavigate();
+
+    // Forgotten password, only in the app's own look. The code signs the student in, so the redirect below waits for it.
+    const [reset, setResetState] = useState<'email' | 'code' | 'password' | null>(null);
+    const resetStep = useRef(reset);
+    const setReset = (step: typeof reset) => { resetStep.current = step; setResetState(step); };
+    const [resetCode, setResetCode] = useState('');
+    const [newPassword, setNewPassword] = useState('');
 
     // Force Light Mode for Auth Page
     useEffect(() => {
+        if (APP_UI) return;
         const root = document.documentElement;
         const wasDark = root.classList.contains('dark');
         
@@ -80,7 +89,7 @@ export default function MobileAuth() {
     // Auto-redirect if user gets logged in (e.g. by native Google Auth)
     useEffect(() => {
         const checkAndRedirect = async () => {
-            if (!user || requiresMFA) return;
+            if (!user || requiresMFA || resetStep.current) return;
 
             if (hasMFA && aal !== 'aal2') {
                 const { data } = await mfa.listFactors();
@@ -206,6 +215,40 @@ export default function MobileAuth() {
         setMfaCode("");
         setMfaError("");
     };
+
+    const handleReset = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (reset === 'password' && newPassword.length < 6) return void toast.error('Use at least 6 characters for your password.');
+        setIsLoading(true);
+        try {
+            const { error } = reset === 'email' ? await resetPassword(email.trim())
+                : reset === 'code' ? await supabase.auth.verifyOtp({ email: email.trim(), token: resetCode, type: 'recovery' })
+                : await supabase.auth.updateUser({ password: newPassword });
+            if (error) return void toast.error(error.message);
+            if (reset === 'email') { setResetCode(''); setReset('code'); }
+            else if (reset === 'code') setReset('password');
+            else {
+                toast.success('Your new password is saved');
+                resetStep.current = null;
+                navigate('/mobile/dashboard', { replace: true });
+            }
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    if (APP_UI) {
+        const leaveReset = async () => {
+            // The code already signed them in, but they left before choosing a password.
+            if (reset === 'password') await signOut();
+            setReset(null);
+        };
+        return (
+            <LogIn busy={isLoading} onBack={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/start'))} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onGoogle={handleGoogle} onLogin={handleSubmit} onJoin={() => navigate('/start')}
+                mfa={requiresMFA} code={mfaCode} setCode={(v) => { setMfaCode(v); setMfaError(''); }} codeError={mfaError} onCode={handleMFAVerify} onCancelCode={handleMFACancel}
+                reset={reset} setReset={(r) => (r ? setReset(r) : leaveReset())} resetCode={resetCode} setResetCode={setResetCode} onReset={handleReset} newPassword={newPassword} setNewPassword={setNewPassword} />
+        );
+    }
 
     return (
         <div className="flex-1 flex flex-col bg-white dark:bg-slate-950 relative z-20 min-h-screen overflow-y-auto font-sans">
@@ -382,7 +425,7 @@ export default function MobileAuth() {
 
                             <div className="text-center">
                                 <button 
-                                    onClick={() => (isLogin ? navigate('/start') : setIsLogin(true))}
+                                    onClick={() => setIsLogin(!isLogin)}
                                     className="text-sm font-bold text-slate-600 hover:text-indigo-600 transition-colors"
                                 >
                                     {isLogin ? (

@@ -1,3 +1,6 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { QuestionScreen, clock, groupQuestions } from '@/app-ui/question';
+import { Btn, Cta, Message, Preparing } from '@/app-ui/kit';
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -65,6 +68,8 @@ const SimpleMobileTimer = memo(({ targetTimeRef, onTimeUp }: { targetTimeRef: Re
         }, 1000);
         return () => clearInterval(interval);
     }, [targetTimeRef, onTimeUp]);
+
+    if (APP_UI) return <span className={timeRemaining <= 60 ? 'low' : undefined}>{clock(timeRemaining)}</span>;
 
     return (
         <div className="flex flex-col items-center">
@@ -576,6 +581,7 @@ export default function MobileTest() {
         return `${mins}:${secs.toString().padStart(2, '0')}`;
     };
 
+    if (isLoading && APP_UI) return <Preparing title="Opening your test" />;
     if (isLoading) {
         return (
             <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 dark:bg-slate-950 text-center p-8">
@@ -596,6 +602,9 @@ export default function MobileTest() {
     const currentQuestion = questions[safeCurrentIndex];
 
     if (!test || questions.length === 0 || !currentQuestion) {
+        if (APP_UI) {
+            return <Message icon="file" title="This test can’t be opened" foot={<Cta><Btn onClick={() => navigate('/mobile/dashboard')}>Back to home</Btn></Cta>}>It has no questions. Please start a new one.</Message>;
+        }
         return (
             <div className="h-screen flex flex-col items-center justify-center bg-background p-8 text-center text-slate-900 dark:text-slate-100">
                 <div className="w-20 h-20 bg-slate-100 dark:bg-slate-800 rounded-[2.5rem] flex items-center justify-center mb-6">
@@ -614,6 +623,61 @@ export default function MobileTest() {
         );
     }
 
+    const handleLeave = async () => {
+        if (test && test.status === 'in_progress') {
+            const isLiveTest = test.is_ranked === true || (test.is_mock && test.session_id);
+
+            if (isLiveTest) {
+                // ── Live/Ranked test: no resume allowed ──────────────────
+                // Matches desktop behaviour: leaving a live test submits it.
+                const result = await ActionSheet.showActions({
+                    title: 'Submit Live Test?',
+                    message: 'This is a live ranked exam. Leaving will immediately submit your answers. You cannot resume.',
+                    options: [
+                        { title: 'Submit & Leave', style: 1 as any /* DESTRUCTIVE */ },
+                        { title: 'Stay in Exam', style: 0 as any /* DEFAULT */ },
+                    ],
+                });
+                if (result.index === 0) {
+                    await submitTest('back_button');
+                }
+            } else {
+                // ── Practice test: save progress, resume later ────────────
+                const result = await ActionSheet.showActions({
+                    title: 'Leave Test?',
+                    message: 'Your progress will be saved. You can resume this test later from the dashboard.',
+                    options: [
+                        { title: 'Leave & Save', style: 1 as any /* DESTRUCTIVE */ },
+                        { title: 'Stay', style: 0 as any /* DEFAULT */ },
+                    ],
+                });
+                if (result.index === 0) {
+                    await saveProgress();
+                    navigate('/mobile/dashboard');
+                }
+            }
+        } else {
+            navigate(-1);
+        }
+    };
+
+    if (APP_UI) {
+        const last = currentIndex === questions.length - 1;
+        return (
+            <QuestionScreen
+                timer={<SimpleMobileTimer targetTimeRef={targetTotalTimeRef} onTimeUp={() => submitTest('time_up')} />}
+                onLeave={handleLeave} onFinish={() => submitTest()} finishing={isSubmitting}
+                q={currentQuestion} at={safeCurrentIndex} total={questions.length} answer={currentQuestion.user_answer} onAnswer={handleSelectAnswer}
+                onFlag={handleMarkForReview} onSave={handleBookmark} onReport={handleReport}
+                saveOff={currentQuestion.is_saved && currentQuestion.is_reported_by_user && !currentQuestion.is_corrected}
+                groups={groupQuestions(questions, test.exam_type, currentIndex)}
+                onPick={(i) => { setCurrentIndex(i); Haptics.impact({ style: ImpactStyle.Light }).catch(() => { }); }}
+                onBack={() => handleNavigate('prev')}
+                next={last && test?.test_type === 'practice' ? { label: 'Finish', run: () => submitTest() } : { label: 'Next', run: () => handleNavigate('next'), off: last }}
+            />
+        );
+    }
+
     const progress = ((safeCurrentIndex + 1) / questions.length) * 100;
 
     return (
@@ -625,43 +689,7 @@ export default function MobileTest() {
                     size="icon"
                     className="rounded-full"
                     data-android-back
-                    onClick={async () => {
-                        if (test && test.status === 'in_progress') {
-                            const isLiveTest = test.is_ranked === true || (test.is_mock && test.session_id);
-
-                            if (isLiveTest) {
-                                // ── Live/Ranked test: no resume allowed ──────────────────
-                                // Matches desktop behaviour: leaving a live test submits it.
-                                const result = await ActionSheet.showActions({
-                                    title: 'Submit Live Test?',
-                                    message: 'This is a live ranked exam. Leaving will immediately submit your answers. You cannot resume.',
-                                    options: [
-                                        { title: 'Submit & Leave', style: 1 as any /* DESTRUCTIVE */ },
-                                        { title: 'Stay in Exam', style: 0 as any /* DEFAULT */ },
-                                    ],
-                                });
-                                if (result.index === 0) {
-                                    await submitTest('back_button');
-                                }
-                            } else {
-                                // ── Practice test: save progress, resume later ────────────
-                                const result = await ActionSheet.showActions({
-                                    title: 'Leave Test?',
-                                    message: 'Your progress will be saved. You can resume this test later from the dashboard.',
-                                    options: [
-                                        { title: 'Leave & Save', style: 1 as any /* DESTRUCTIVE */ },
-                                        { title: 'Stay', style: 0 as any /* DEFAULT */ },
-                                    ],
-                                });
-                                if (result.index === 0) {
-                                    await saveProgress();
-                                    navigate('/mobile/dashboard');
-                                }
-                            }
-                        } else {
-                            navigate(-1);
-                        }
-                    }}
+                    onClick={handleLeave}
                 >
                     <ChevronLeft className="w-6 h-6" />
                 </Button>

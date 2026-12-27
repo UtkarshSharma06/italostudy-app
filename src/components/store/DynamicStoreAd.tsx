@@ -1,8 +1,9 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Strip } from '@/app-ui/widgets';
 import { useCurrency } from '@/hooks/useCurrency';
 
 export const DynamicStoreAd = ({ placementId, onStatusChange }: { placementId: string, onStatusChange?: (isActive: boolean) => void }) => {
@@ -117,6 +118,13 @@ export const DynamicStoreAd = ({ placementId, onStatusChange }: { placementId: s
 
     if (isLoading) return null; // Or a subtle skeleton if preferred, but invisible is cleaner
     if (!adProducts || adProducts.length === 0) return null;
+
+    if (APP_UI) {
+        return (
+            <Strip title="Recommended for you" onAll={() => window.open('https://store.italostudy.com', '_blank', 'noopener,noreferrer')}
+                cards={adProducts.map((p: any) => ({ key: p.id, img: p.images?.[0], title: p.title, sub: formatPrice(p.price), href: `https://store.italostudy.com/${p.slug}` }))} />
+        );
+    }
 
     const hasOverflow = canScrollLeft || canScrollRight;
 

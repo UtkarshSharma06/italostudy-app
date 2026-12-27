@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Offline } from '@/app-ui/speak';
 import { useState, useEffect } from 'react';
 import { Wifi } from 'lucide-react';
 
@@ -25,6 +27,8 @@ export default function NetworkStatus() {
             window.removeEventListener('offline', handleOffline);
         };
     }, []);
+
+    if (APP_UI) return <Offline on={!isOnline} back={showReconnected} />;
 
     // Full Screen Offline Animation
     if (!isOnline) {

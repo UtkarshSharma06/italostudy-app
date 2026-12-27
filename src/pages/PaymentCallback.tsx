@@ -1,5 +1,6 @@
 import { Browser } from '@capacitor/browser';
-import { IS_NATIVE_APP } from '@/lib/nativeApp';
+import { APP_UI, IS_NATIVE_APP } from '@/lib/nativeApp';
+import { Paid } from '@/app-ui/pay';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -175,6 +176,40 @@ export default function PaymentCallback() {
     };
 
     const STEPS = ['Payment Received', 'Verifying with Provider', 'Access Activated'];
+
+    const goOn = () => {
+        if (redirectTimerRef.current) {
+            window.clearTimeout(redirectTimerRef.current);
+        }
+        if (uiStatus === 'success') {
+            if (isStoreOrder) {
+                if (IS_NATIVE_APP) {
+                    Browser.open({ url: 'https://store.italostudy.com/orders' });
+                    navigate('/', { replace: true });
+                } else {
+                    window.location.replace('https://store.italostudy.com/orders');
+                }
+            } else {
+                navigate('/dashboard?upgraded=1', { replace: true });
+            }
+        } else if (uiStatus === 'pending') {
+            navigate('/billing');
+        } else {
+            navigate('/pricing');
+        }
+    };
+
+    if (APP_UI) {
+        const plan = ({ global: 'Global', global_plus: 'Global Plus', elite: 'Global', pro: 'Exam Prep', explorer: 'Explorer' } as Record<string, string>)[planId || ''];
+        return (
+            <Paid
+                state={uiStatus} id={orderId} copied={copied} onCopy={copyId} onClick={goOn} steps={['Payment received', 'Checked with the bank', 'Plan opened'].map((text, i) => ({ text, done: stepDone[i] }))}
+                title={{ loading: 'Checking your payment', success: isStoreOrder ? 'Your order is ready' : plan ? `You’re on ${plan}` : 'Your plan is active', pending: 'Your payment needs a few more minutes', error: pollStatus === 'cancelled' ? 'Payment cancelled' : 'Your payment didn’t go through' }[uiStatus]}
+                text={{ loading: 'Keep this page open.', success: isStoreOrder ? 'Your downloads are in My Orders for one hour.' : 'All practice and every mock is open now.', pending: 'You don’t have to do anything. If your plan isn’t open soon, write to info@italostudy.com with the number below.', error: errorMsg || 'Please try again.' }[uiStatus]}
+                button={uiStatus === 'loading' ? undefined : uiStatus === 'success' ? (isStoreOrder ? 'See my orders' : 'Start studying') : uiStatus === 'pending' ? 'See my plan' : 'Try again'}
+            />
+        );
+    }
 
     return (
         <div className="h-screen overflow-hidden bg-gradient-to-br from-slate-50 via-white to-indigo-50/50 flex flex-col relative">
@@ -366,27 +401,7 @@ export default function PaymentCallback() {
                             {uiStatus !== 'loading' && (
                                 <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="space-y-2">
                                     <button
-                                        onClick={() => {
-                                            if (redirectTimerRef.current) {
-                                                window.clearTimeout(redirectTimerRef.current);
-                                            }
-                                            if (uiStatus === 'success') {
-                                                if (isStoreOrder) {
-                                                    if (IS_NATIVE_APP) {
-                                                        Browser.open({ url: 'https://store.italostudy.com/orders' });
-                                                        navigate('/', { replace: true });
-                                                    } else {
-                                                        window.location.replace('https://store.italostudy.com/orders');
-                                                    }
-                                                } else {
-                                                    navigate('/dashboard?upgraded=1', { replace: true });
-                                                }
-                                            } else if (uiStatus === 'pending') {
-                                                navigate('/billing');
-                                            } else {
-                                                navigate('/pricing');
-                                            }
-                                        }}
+                                        onClick={goOn}
                                         className={`w-full py-3.5 rounded-xl font-black text-sm uppercase tracking-widest flex items-center justify-center gap-2 group transition-all active:scale-[0.99] ${
                                             uiStatus === 'success' ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-100'
                                             : uiStatus === 'pending' ? 'bg-amber-500 hover:bg-amber-600 text-white'

@@ -11,7 +11,9 @@ import {
     FileText, Download, ExternalLink, AlertTriangle
 } from 'lucide-react';
 import { getEmbedUrl, isEmbeddable } from '@/lib/url';
-import { IS_NATIVE_APP } from '@/lib/nativeApp';
+import { APP_UI, IS_NATIVE_APP } from '@/lib/nativeApp';
+import { FileCard, LessonGroup, LessonGroups, LessonPage, Quiz, QuizResult } from '@/app-ui/study';
+import { Icon as AppIcon } from '@/app-ui/kit';
 import { youTubeId } from '@/lib/youtube';
 import LessonPlayer from '@/components/courses/LessonPlayer';
 import { Button } from '@/components/ui/button';
@@ -345,6 +347,16 @@ export default function MobileLearning() {
 
     // Reduced early return to allow MobileLayout to handle skeleton loading
 
+    const upgrade = (
+        <UpgradeModal
+            isOpen={isUpgradeModalOpen}
+            onClose={() => setIsUpgradeModalOpen(false)}
+            title="Unlock Full Course"
+            description="Explorer members can only access the introductory sector. Upgrade to PRO to unlock all mission intel."
+            feature="Full Learning Academy"
+        />
+    );
+
     const renderSelection = () => (
         <div className="p-6 space-y-8 pb-32">
             <header className="py-4">
@@ -525,14 +537,15 @@ export default function MobileLearning() {
         </div>
     );
 
+    const player = isWatching && selectedVideo && (
+        <LessonPlayer
+            lessons={[{ id: selectedVideo.id, title: selectedVideo.title, videoId: youTubeId(selectedVideo.video_url) }]}
+            currentId={selectedVideo.id} onClose={() => setIsWatching(false)}
+        />
+    );
     const renderVideo = () => (
         <div className="flex flex-col min-h-full bg-background pb-32">
-            {isWatching && selectedVideo && (
-                <LessonPlayer
-                    lessons={[{ id: selectedVideo.id, title: selectedVideo.title, videoId: youTubeId(selectedVideo.video_url) }]}
-                    currentId={selectedVideo.id} onClose={() => setIsWatching(false)}
-                />
-            )}
+            {player}
             <button onClick={() => setView('dashboard')} className="p-6 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary active:scale-95 transition-transform">
                 <ArrowLeft size={14} /> Unit Intelligence
             </button>
@@ -786,6 +799,27 @@ export default function MobileLearning() {
         </div>
     );
 
+    if (APP_UI) {
+        const url = selectedVideo?.video_url;
+        const isDoc = selectedVideo?.content_type === 'doc' || !(url && url.trim().length > 5);
+        const link = isDoc ? url || selectedVideo?.resource_url : url;
+        const media = !selectedVideo ? null : !isDoc && IS_NATIVE_APP && youTubeId(url) ? (
+            <button type="button" className="au-embed" aria-label={`Play ${selectedVideo.title}`} onClick={() => setIsWatching(true)}><img src={`https://i.ytimg.com/vi/${youTubeId(url)}/hqdefault.jpg`} alt="" /><em><AppIcon n="playSolid" s={26} /></em></button>
+        ) : link && isEmbeddable(link) ? (
+            <div className={`au-embed ${isDoc ? 'is-doc' : ''}`}><iframe src={getEmbedUrl(link)} title={selectedVideo.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>
+        ) : link ? <FileCard title={isDoc ? 'Open the file' : 'Open the video'} note="Opens in your browser" onOpen={() => openExternalUrl(link)} /> : null;
+        return (
+            <MobileLayout isLoading={isLoading}>
+                <Suspense fallback={null}><AnnouncementBar /></Suspense>
+                {view === 'selection' && <LessonGroups items={courses} onOpen={handleCourseSelect} />}
+                {view === 'dashboard' && <LessonGroup title={selectedCourse?.name} units={units} unit={selectedUnit} locked={isExplorer} onUnit={fetchUnitDashboard} loading={isLoading} topics={topics} quiz={quizAvailability} onQuiz={startQuiz} done={userProgress} onOpen={handleVideoSelect} onBack={() => setView('selection')} />}
+                {view === 'video' && <LessonPage item={selectedVideo} media={media} comments={comments} comment={newComment} setComment={setNewComment} onSend={handlePostComment} onBack={() => setView('dashboard')}>{player}</LessonPage>}
+                {view === 'quiz' && (showQuizResult ? <QuizResult right={quizAnswers.reduce((sum, a, k) => sum + (a === quizQuestions[k].correct_index ? 1 : 0), 0)} total={quizQuestions.length} onBack={() => setView('dashboard')} /> : <Quiz q={quizQuestions[currentQuizIndex]} at={currentQuizIndex} total={quizQuestions.length} onPick={handleQuizAnswer} onBack={() => setView('dashboard')} />)}
+                {upgrade}
+            </MobileLayout>
+        );
+    }
+
     return (
         <MobileLayout isLoading={isLoading}>
             <div className="min-h-full bg-background animate-in fade-in duration-500">
@@ -798,13 +832,7 @@ export default function MobileLearning() {
             {view === 'quiz' && renderQuiz()}
             {view === 'resources' && renderResources()}
 
-            <UpgradeModal
-                isOpen={isUpgradeModalOpen}
-                onClose={() => setIsUpgradeModalOpen(false)}
-                title="Unlock Full Course"
-                description="Explorer members can only access the introductory sector. Upgrade to PRO to unlock all mission intel."
-                feature="Full Learning Academy"
-            />
+            {upgrade}
         </div>
         </MobileLayout>
     );

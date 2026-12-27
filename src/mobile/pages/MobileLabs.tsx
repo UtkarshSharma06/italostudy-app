@@ -1,4 +1,7 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Labs } from '@/app-ui/english';
 import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -33,6 +36,7 @@ const componentMap: Record<string, React.ReactNode> = {
 
 export default function MobileLabs() {
     const { toast } = useToast();
+    const navigate = useNavigate();
     const [activeSubject, setActiveSubject] = useState('biology');
     const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
     const [dbModels, setDbModels] = useState<any[]>([]);
@@ -94,6 +98,37 @@ export default function MobileLabs() {
         { id: 'reasoning', name: 'Logic', icon: Brain }
     ];
 
+    const modelView = currentModel && (
+        currentModel.embed_code ? (
+            <div className="absolute inset-0 w-full h-full bg-slate-900 overflow-hidden">
+                <div
+                    className="absolute -top-[10%] left-0 w-full h-[120%] [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-none scale-[1.05]"
+                    dangerouslySetInnerHTML={{
+                        __html: DOMPurify.sanitize(currentModel.embed_code
+                            .replace(/width="[^"]*"/g, 'width="100%"')
+                            .replace(/height="[^"]*"/g, 'height="100%"')
+                            .replace(/src="([^"]*)"/g, (match, src) => {
+                                const connector = src.includes('?') ? '&' : '?';
+                                const params = 'ui_infos=0&ui_watermark=0&ui_help=0&ui_settings=0&ui_ar=0&ui_vr=0&ui_fullscreen=0&ui_annotations=0&ui_theme=dark';
+                                return `src="${src}${connector}${params}"`;
+                            }), { ADD_TAGS: ['iframe'], ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'scrolling'] })
+                    }}
+                />
+            </div>
+        ) : (
+            <ModelCanvas environmentType={activeSubject as any}>
+                {(currentModel?.component_id && componentMap[currentModel.component_id]) || <DNAHelix />}
+            </ModelCanvas>
+        )
+    );
+
+    if (APP_UI) {
+        return (
+            <Labs loading={isLoading} model={currentModel} view={modelView} subject={activeSubject} setSubject={setActiveSubject} topics={currentSubjectTopics} onPick={setSelectedModelId}
+                list={isLibraryOpen} setList={setIsLibraryOpen} info={isInfoOpen} setInfo={setIsInfoOpen} onBack={() => navigate(-1)} />
+        );
+    }
+
     return (
         <div className="flex flex-col h-screen bg-slate-950 text-white overflow-hidden relative">
             <div className="absolute inset-0 z-0">
@@ -102,27 +137,7 @@ export default function MobileLabs() {
                         <LabSkeleton />
                     </div>
                 ) : currentModel ? (
-                    currentModel.embed_code ? (
-                        <div className="absolute inset-0 w-full h-full bg-slate-900 overflow-hidden">
-                            <div
-                                className="absolute -top-[10%] left-0 w-full h-[120%] [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-none scale-[1.05]"
-                                dangerouslySetInnerHTML={{
-                                    __html: DOMPurify.sanitize(currentModel.embed_code
-                                        .replace(/width="[^"]*"/g, 'width="100%"')
-                                        .replace(/height="[^"]*"/g, 'height="100%"')
-                                        .replace(/src="([^"]*)"/g, (match, src) => {
-                                            const connector = src.includes('?') ? '&' : '?';
-                                            const params = 'ui_infos=0&ui_watermark=0&ui_help=0&ui_settings=0&ui_ar=0&ui_vr=0&ui_fullscreen=0&ui_annotations=0&ui_theme=dark';
-                                            return `src="${src}${connector}${params}"`;
-                                        }), { ADD_TAGS: ['iframe'], ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'scrolling'] })
-                                }}
-                            />
-                        </div>
-                    ) : (
-                        <ModelCanvas environmentType={activeSubject as any}>
-                            {(currentModel?.component_id && componentMap[currentModel.component_id]) || <DNAHelix />}
-                        </ModelCanvas>
-                    )
+                    modelView
                 ) : (
                     <div className="absolute inset-0 flex items-center justify-center bg-slate-950 z-50 text-slate-500 font-black uppercase tracking-[0.2em]">
                         Sector Offline

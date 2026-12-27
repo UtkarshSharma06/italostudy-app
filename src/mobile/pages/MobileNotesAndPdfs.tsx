@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Notes } from '@/app-ui/study';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -125,6 +127,15 @@ export default function MobileNotesAndPdfs() {
         return matchesSubject || matchesChapters || matchesMaterials;
     });
 
+    if (APP_UI) {
+        return (
+            <MobileLayout>
+                <Notes search={searchQuery} setSearch={setSearchQuery} loading={authLoading || isLoading} onOpen={(id) => navigate(`/mobile/notes/${id}`)}
+                    subjects={filteredSubjects.map((s) => { const own = chapters.filter(c => c.subject_id === s.id).map(c => c.id); return { id: s.id, title: s.title, chapters: own.length, files: materials.filter(m => own.includes(m.chapter_id)).length }; })} />
+            </MobileLayout>
+        );
+    }
+
     return (
         <MobileLayout>
             <Helmet>
@@ -140,7 +151,7 @@ export default function MobileNotesAndPdfs() {
                             Notes & <span className="text-purple-600 dark:text-purple-400">PDFs</span>
                         </h1>
                         <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-2">
-                            Your all-in-one library for high-quality study materials, chapter summaries & PDF guides.
+                            Your all-in-one library for high-quality study materials, chapter summaries & premium PDF guides.
                         </p>
                     </div>
                     

@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { ChatInput } from '@/app-ui/chat';
 import { useState, useRef, ChangeEvent } from "react";
 import { Send, Paperclip, X, Loader2, FileIcon, Image as ImageIcon, Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -79,6 +81,35 @@ export function MessageInput({ onSend, replyTo, onCancelReply, disabled }: Messa
         }
     };
 
+    const cropper = isCropperOpen && selectedImage && (
+        <ImageCropper
+            image={selectedImage}
+            onCropComplete={handleCropComplete}
+            onCancel={() => {
+                setIsCropperOpen(false);
+                setSelectedImage(null);
+                setCroppingIndex(null);
+            }}
+        />
+    );
+    const picker = (
+        <input
+            type="file"
+            multiple
+            ref={fileInputRef}
+            className="hidden"
+            onChange={handleFileSelect}
+            accept="image/*,.pdf,.doc,.docx"
+        />
+    );
+
+    if (APP_UI) {
+        return (
+            <ChatInput value={content} onChange={setContent} onKeyDown={handleKeyDown} onSend={handleSend} onAttach={() => fileInputRef.current?.click()} busy={isSending} off={disabled} reply={replyTo} onCancelReply={onCancelReply}
+                files={files} onRemove={(index) => setFiles(prev => prev.filter((_, k) => k !== index))} onEdit={handleCropClick} picker={picker}>{cropper}</ChatInput>
+        );
+    }
+
     return (
         <div className="w-full">
             {/* Reply Context */}
@@ -147,14 +178,7 @@ export function MessageInput({ onSend, replyTo, onCancelReply, disabled }: Messa
             )}
 
             <div className="flex items-end gap-2 px-2 py-1">
-                <input
-                    type="file"
-                    multiple
-                    ref={fileInputRef}
-                    className="hidden"
-                    onChange={handleFileSelect}
-                    accept="image/*,.pdf,.doc,.docx"
-                />
+                {picker}
 
                 <Button
                     variant="ghost"
@@ -189,17 +213,7 @@ export function MessageInput({ onSend, replyTo, onCancelReply, disabled }: Messa
                 </Button>
             </div>
 
-            {isCropperOpen && selectedImage && (
-                <ImageCropper
-                    image={selectedImage}
-                    onCropComplete={handleCropComplete}
-                    onCancel={() => {
-                        setIsCropperOpen(false);
-                        setSelectedImage(null);
-                        setCroppingIndex(null);
-                    }}
-                />
-            )}
+            {cropper}
         </div>
     );
 }

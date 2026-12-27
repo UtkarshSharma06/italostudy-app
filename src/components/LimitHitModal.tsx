@@ -1,4 +1,5 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { LimitSheet } from '@/app-ui/dialogs';
 import { PlanNotice } from '@/components/PlanNotice';
 import { X, Zap, Brain, Target, Sparkles, Trophy, ArrowRight } from 'lucide-react';
 import { usePricing } from '@/context/PricingContext';
@@ -13,6 +14,7 @@ export default function LimitHitModal({ questionsUsed, dailyLimit, onClose }: Li
     const { openPricingModal } = usePricing();
     const handleUpgrade = () => { onClose(); openPricingModal(); };
 
+    if (APP_UI) return <LimitSheet onClose={onClose} limit={dailyLimit} />;
     if (!PURCHASES_ENABLED) {
         return (
             <PlanNotice

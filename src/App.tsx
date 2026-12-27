@@ -40,7 +40,8 @@ const readProfileCache = () => {
   } catch { return null; }
 };
 
-import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { Lockout } from '@/app-ui/Lockout';
+import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { NativeBackButton } from '@/components/NativeBackButton';
 import { PlanUnavailablePage } from '@/components/PlanNotice';
 import { PricingProvider, usePricing } from "@/context/PricingContext";
@@ -93,7 +94,10 @@ const Settings = lazy(() => import("./pages/Settings"));
 const IELTSFlow = lazy(() => import("./pages/IELTSFlow"));
 const MockExamResults = lazy(() => import("./pages/MockExamResults"));
 const MockGuidelines = lazy(() => import("./pages/MockGuidelines"));
-const FlightOnboarding = lazy(() => import("@/components/flight/FlightOnboarding"));
+// The app sets students up in its own screens. The website keeps its own setup.
+const FlightOnboarding = APP_UI ? lazy(() => import("@/components/flight/FlightOnboarding")) : () => null;
+const Onboarding = lazy(() => import("./pages/Onboarding"));
+const MobileOnboarding = lazy(() => import("./mobile/pages/MobileOnboarding"));
 const Concierge = lazy(() => import("./pages/Concierge"));
 const ConsultantDashboard = lazy(() => import("./pages/ConsultantDashboard"));
 const ConsultantActivation = lazy(() => import("./pages/ConsultantActivation"));
@@ -325,21 +329,20 @@ const RETURNING = 'italostudy_returning';
 
 /** The front door: students go home, first-time visitors to the setup, anyone who has logged in here before to the login page. */
 const FrontDoor = ({ user, authLoading, home }: { user: any, authLoading: boolean, home: string }) => {
-  if (authLoading) return IS_NATIVE_APP ? <ConnectingScreen /> : initialAuthHint ? <PageLoader /> : null;
+  if (authLoading) return IS_NATIVE_APP ? <ConnectingScreen /> : <PageLoader />;
   if (user) return <Navigate to={home} replace />;
-  return <Navigate to={localStorage.getItem(RETURNING) ? '/auth' : '/start'} replace />;
+  return <Navigate to={!APP_UI || localStorage.getItem(RETURNING) ? '/auth' : '/start'} replace />;
 };
 
 const WebRouter = ({ user, authLoading }: { user: any, authLoading: boolean }) => (
   <Routes>
     {/* Entry Points */}
     <Route path="/" element={<FrontDoor user={user} authLoading={authLoading} home="/dashboard" />} />
-    <Route path="/start" element={<FlightOnboarding guest />} />
     <Route path="/auth" element={<Auth />} />
     <Route path="/reset-password" element={<ResetPassword />} />
     
     {/* Core Student Features */}
-    <Route path="/onboarding" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><FlightOnboarding /></ProtectedRoute>} />
+    <Route path="/onboarding" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Onboarding /></ProtectedRoute>} />
     <Route path="/community/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><CommunityUpgrade /></ProtectedRoute>} />
     <Route path="/labs" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Labs /></ProtectedRoute>} />
     <Route path="/test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Test /></ProtectedRoute>} />
@@ -441,7 +444,7 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
   return (
     <Routes>
       <Route path="/" element={<FrontDoor user={user} authLoading={authLoading} home="/mobile/dashboard" />} />
-      <Route path="/start" element={<FlightOnboarding guest isMobileView />} />
+      {APP_UI && <Route path="/start" element={<FlightOnboarding guest isMobileView />} />}
       <Route path="/auth" element={<MobileAuth />} />
       <Route path="/mobile/auth" element={<MobileAuth />} />
       {/* FIX: Redirect bare /dashboard to /mobile/dashboard while preserving query params */}
@@ -490,7 +493,7 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       <Route path="/mobile/mock-guidelines" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockGuidelines /></ProtectedRoute>} />
       <Route path="/mobile/start-test" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStartTest /></ProtectedRoute>} />
       <Route path="/mobile/study-planner" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><StudyPlanner /></ProtectedRoute>} />
-      <Route path="/mobile/onboarding" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><FlightOnboarding isMobileView /></ProtectedRoute>} />
+      <Route path="/mobile/onboarding" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{APP_UI ? <FlightOnboarding isMobileView /> : <MobileOnboarding />}</ProtectedRoute>} />
       <Route path="/mobile/pricing" element={PURCHASES_ENABLED ? <MobilePricing /> : <PlanUnavailablePage />} />
 
       {/* IELTS Mobile Experience */}
@@ -523,6 +526,9 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       <Route path="/onboarding" element={<Navigate to="/mobile/onboarding" replace />} />
       <Route path="/labs" element={<Navigate to="/mobile/labs" replace />} />
       <Route path="/apply-university" element={<Navigate to="/mobile/apply-university" replace />} />
+      {/* Pages the app has and the mobile website doesn't */}
+      {APP_UI && <Route path="/apply-university/apply/:id" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileConciergeApply /></ProtectedRoute>} />}
+      {APP_UI && <Route path="/speaking/history" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><SpeakingHistory /></ProtectedRoute>} />}
       <Route path="/apply-university/status/:id" element={<DynamicRedirect to="/mobile/apply-university/status/:id" />} />
       <Route path="/apply-university/upgrade" element={<Navigate to="/mobile/apply-university/upgrade" replace />} />
       <Route path="/community/upgrade" element={<Navigate to="/mobile/community/upgrade" replace />} />
@@ -767,7 +773,7 @@ const OPEN_WHEN_EXPIRED = /^\/(mobile\/)?(auth|reset-password|pricing|billing|pa
 const PlanGuard = () => {
   const { shouldBlockAccess } = usePlanAccess();
   const { pathname } = useLocation();
-  return shouldBlockAccess && !OPEN_WHEN_EXPIRED.test(pathname) ? <SubscriptionLockout /> : null;
+  return shouldBlockAccess && !OPEN_WHEN_EXPIRED.test(pathname) ? (APP_UI ? <Lockout /> : <SubscriptionLockout />) : null;
 };
 
 // Internal component to handle auth-sensitive routing
@@ -787,7 +793,7 @@ const AuthBridge = ({ isNative, isMobile }: any) => {
 
   // After a sign-out this device opens on the login page, not on the setup for new students.
   useEffect(() => {
-    if (user) localStorage.setItem(RETURNING, '1');
+    if (APP_UI && user) localStorage.setItem(RETURNING, '1');
   }, [user]);
 
   return (

@@ -1,4 +1,5 @@
-import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { Strip } from '@/app-ui/widgets';
 import { useEffect, useState, useCallback, memo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
@@ -197,6 +198,26 @@ export const ResultShowcase = memo(({
     }, [placement, examName, examType, userId, subject, topic]);
 
     if (isLoading || videos.length === 0) return null;
+
+    if (APP_UI) {
+        const cards = videos.map((video) => ({ video, open: !video.course_id || enrolledCourseIds.has(video.course_id) || getPlanCourseEntitlement(profile, config, video.course_id).covered || Boolean(video.is_preview) }))
+            .filter((x) => PURCHASES_ENABLED || x.open);
+        if (cards.length === 0) return null;
+        return (
+            <>
+                <Strip wide title="Watch next" cards={cards.map(({ video, open }) => ({
+                    key: video.id, img: video.thumbnail_url || `https://img.youtube.com/vi/${video.youtube_video_id}/hqdefault.jpg`, title: video.title, sub: video.description, play: open, locked: !open,
+                    onClick: () => (open ? setPlayingVideo(video) : navigate(`/courses/${video.course_id}/checkout`)),
+                }))} />
+                {playingVideo && (
+                    <LessonPlayer
+                        lessons={[{ id: playingVideo.id, title: playingVideo.title, videoId: playingVideo.youtube_video_id, poster: playingVideo.thumbnail_url }]}
+                        currentId={playingVideo.id} onClose={() => setPlayingVideo(null)}
+                    />
+                )}
+            </>
+        );
+    }
 
     const isPractice = placement === 'practice_result';
 

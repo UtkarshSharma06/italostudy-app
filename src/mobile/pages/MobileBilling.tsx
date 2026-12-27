@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Billing } from '@/app-ui/account';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -101,6 +103,24 @@ export default function MobileBilling() {
         };
         return tiers[tier] || 'Onboarding Plan';
     };
+
+    if (APP_UI) {
+        const day = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+        const free = !profile?.selected_plan || ['explorer', 'free'].includes(profile.selected_plan);
+        const name = (tier: string) => getPlanName(tier).replace(/ (Admission )?Plan$/, '');
+        return (
+            <MobileLayout isLoading={!profile || isLoading}>
+                <Billing
+                    plan={name(profile?.selected_plan)} free={free} until={free ? 'Free, with no end date' : profile?.subscription_expiry_date ? `Until ${day(profile.subscription_expiry_date)}` : 'No end date'}
+                    email={user?.email} phone={matchedCountry ? parsedPhone.replace(/^\++/, '+') : parsedPhone === 'Not linked' ? 'Not added' : parsedPhone}
+                    list={transactions.slice((transactionPage - 1) * ITEMS_PER_PAGE, transactionPage * ITEMS_PER_PAGE).map((bill) => ({ id: bill.id, name: name(bill.plan_id), date: day(bill.created_at), price: bill.amount === 0 ? 'Free' : formatPrice(bill.amount, bill.currency), onGet: () => generateInvoice(bill, { ...profile, email: profile?.email || user?.email }) }))}
+                    page={transactionPage} pages={Math.ceil(transactions.length / ITEMS_PER_PAGE)} setPage={setTransactionPage}
+                    onChange={() => navigate('/mobile/settings', { state: { section: 'subscription' } })} onCancel={() => navigate('/mobile/pricing', { state: { plan: 'explorer' } })}
+                    onSecurity={() => navigate('/mobile/settings', { state: { section: 'security' } })} onAccount={() => navigate('/mobile/settings', { state: { section: 'account' } })} onBack={() => navigate('/mobile/settings')}
+                />
+            </MobileLayout>
+        );
+    }
 
     return (
         <MobileLayout isLoading={!profile || isLoading}>
@@ -291,7 +311,7 @@ export default function MobileBilling() {
                 </div>
 
                 <div className="text-center pt-4">
-                    <p className="text-[10px] font-black text-muted-foreground/30 uppercase tracking-[0.3em]">System Version 2.2.0</p>
+                    <p className="text-[10px] font-black text-muted-foreground/30 uppercase tracking-[0.3em]">System Version 2.0.4</p>
                 </div>
             </div>
             </div>

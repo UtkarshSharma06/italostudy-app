@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { SpeakingCall } from '@/app-ui/speak';
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -144,6 +146,41 @@ export default function MobileSpeakingSession() {
         navigate('/speaking');
     };
 
+    const saveScores = async () => {
+        try {
+            const { error } = await supabase.from('speaking_scores').insert({
+                session_id: sessionId,
+                scorer_id: user?.id,
+                candidate_id: sessionData?.candidate_id === user?.id ? sessionData?.interviewer_id : sessionData?.candidate_id,
+                fluency_score: scores.fluency,
+                vocabulary_score: scores.vocab,
+                grammar_score: scores.grammar,
+                pronunciation_score: scores.pron,
+                overall_score: Number(((scores.fluency + scores.vocab + scores.grammar + scores.pron) / 4).toFixed(1))
+            });
+            if (error) throw error;
+            toast({ title: 'Session Evaluated' });
+            handleSwapRoles();
+            setIsDrawerOpen(false);
+        } catch (e) { toast({ title: 'System Error', variant: 'destructive' }); }
+    };
+    const toggleMute = () => {
+        localStream.current?.getAudioTracks().forEach(t => t.enabled = !t.enabled);
+        setIsMuted(!isMuted);
+    };
+    const toggleVideo = () => {
+        localStream.current?.getVideoTracks().forEach(t => t.enabled = !t.enabled);
+        setIsVideoOff(!isVideoOff);
+    };
+
+    if (APP_UI) {
+        return (
+            <SpeakingCall remote={remoteVideoRef} local={localVideoRef} connected={connectionStatus === 'connected'} shown={isInterfaceVisible} onToggle={() => setIsInterfaceVisible(!isInterfaceVisible)} onLeave={handleLeave}
+                role={role} onSwap={handleSwapRoles} open={isDrawerOpen} setOpen={setIsDrawerOpen} scores={scores} setScore={(k, v) => setScores((p) => ({ ...p, [k]: v }))} onSave={saveScores}
+                muted={isMuted} onMute={toggleMute} dark={isVideoOff} onVideo={toggleVideo} blocked={!!permissionError} onRetry={initializeSession} />
+        );
+    }
+
     return (
         <div className="fixed inset-0 bg-black z-50 flex flex-col overflow-hidden">
             {/* Background Grain */}
@@ -250,24 +287,7 @@ export default function MobileSpeakingSession() {
                                         ))}
 
                                         <Button
-                                            onClick={async () => {
-                                                try {
-                                                    const { error } = await supabase.from('speaking_scores').insert({
-                                                        session_id: sessionId,
-                                                        scorer_id: user?.id,
-                                                        candidate_id: sessionData?.candidate_id === user?.id ? sessionData?.interviewer_id : sessionData?.candidate_id,
-                                                        fluency_score: scores.fluency,
-                                                        vocabulary_score: scores.vocab,
-                                                        grammar_score: scores.grammar,
-                                                        pronunciation_score: scores.pron,
-                                                        overall_score: Number(((scores.fluency + scores.vocab + scores.grammar + scores.pron) / 4).toFixed(1))
-                                                    });
-                                                    if (error) throw error;
-                                                    toast({ title: 'Session Evaluated' });
-                                                    handleSwapRoles();
-                                                    setIsDrawerOpen(false);
-                                                } catch (e) { toast({ title: 'System Error', variant: 'destructive' }); }
-                                            }}
+                                            onClick={saveScores}
                                             className="w-full h-16 bg-primary text-white font-black uppercase tracking-widest rounded-2xl shadow-xl shadow-primary/20"
                                         >
                                             Commit & Swap Roles
@@ -304,10 +324,7 @@ export default function MobileSpeakingSession() {
                         exit={{ opacity: 0, y: 20 }}
                         className="absolute bottom-8 left-1/2 -translate-x-1/2 z-40 px-6 py-4 flex items-center gap-6 bg-black/60 backdrop-blur-2xl rounded-full border border-white/10 shadow-2xl"
                     >
-                        <button onClick={() => {
-                            localStream.current?.getAudioTracks().forEach(t => t.enabled = !t.enabled);
-                            setIsMuted(!isMuted);
-                        }} className={`p-3 rounded-full transition-all ${isMuted ? 'text-red-500 bg-red-500/10' : 'text-white bg-white/10'}`}>
+                        <button onClick={toggleMute} className={`p-3 rounded-full transition-all ${isMuted ? 'text-red-500 bg-red-500/10' : 'text-white bg-white/10'}`}>
                             {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
                         </button>
 
@@ -315,10 +332,7 @@ export default function MobileSpeakingSession() {
                             <PhoneOff className="w-6 h-6" />
                         </button>
 
-                        <button onClick={() => {
-                            localStream.current?.getVideoTracks().forEach(t => t.enabled = !t.enabled);
-                            setIsVideoOff(!isVideoOff);
-                        }} className={`p-3 rounded-full transition-all ${isVideoOff ? 'text-red-500 bg-red-500/10' : 'text-white bg-white/10'}`}>
+                        <button onClick={toggleVideo} className={`p-3 rounded-full transition-all ${isVideoOff ? 'text-red-500 bg-red-500/10' : 'text-white bg-white/10'}`}>
                             {isVideoOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
                         </button>
                     </motion.div>

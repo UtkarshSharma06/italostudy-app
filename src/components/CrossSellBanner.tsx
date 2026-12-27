@@ -7,7 +7,8 @@
  * - Course buyer, no subscription   → subscription upsell with UPGRADE15
  * - Has both                        → nothing
  */
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { Offer } from '@/app-ui/courses';
 import { useState, useEffect } from 'react';
 import { X, Sparkles, ArrowRight, Tag, GraduationCap, Zap, Star, Calendar } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -176,6 +177,13 @@ export default function CrossSellBanner({ variant = 'banner', onUpgradeClick }: 
     };
 
     if (!mounted || dismissed || !mode) return null;
+
+    if (APP_UI) {
+        if (mode === 'free_to_paid') return <Offer title="Practise without a daily limit" action="See plans" onClick={onUpgradeClick || openPricingModal} onClose={handleDismiss}>With a paid plan</Offer>;
+        if (mode === 'course_to_sub') return <Offer title="15% off a plan" action={copied ? 'Copied' : 'Copy code'} onClick={copyCode} onClose={handleDismiss}>Use the code UPGRADE15</Offer>;
+        const course = launchedCourses[0];
+        return course ? <Offer title={course.title} action="View" onClick={() => navigate(`/courses/${course.id}`)} onClose={handleDismiss}>€{course.discount_price_eur || course.price_eur}, one payment</Offer> : null;
+    }
 
     const dismissBtn = (
         <button onClick={handleDismiss} className="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white/70 hover:text-white shrink-0 transition-colors">

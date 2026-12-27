@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import CheckoutModal from '@/components/CheckoutModal';
-import { ONBOARDING_CONFIG } from '@/components/onboarding/onboardingData';
+import { ONBOARDING_CONFIG } from '@/components/flight/onboardingData';
 import { usePricing } from '@/context/PricingContext';
 import { useCurrency } from '@/hooks/useCurrency';
 

@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { ApplicationForm, WaitScreen } from '@/app-ui/account';
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -118,6 +120,21 @@ export default function MobileConciergeApply() {
         }
     };
 
+    const goBack = () => setCurrentStepId(STEPS[currentStepIndex - 1].id);
+    const form = (
+        <>
+            {currentStepId === 'personal' && <StepPersonal data={formData.personal_info || {}} onChange={(d) => handleDataChange('personal_info', d)} />}
+            {currentStepId === 'address' && <StepAddress data={formData.address_info || {}} onChange={(d) => handleDataChange('address_info', d)} />}
+            {currentStepId === 'academic' && <StepAcademic data={formData.academic_history || {}} onChange={(d) => handleDataChange('academic_history', d)} />}
+            {currentStepId === 'tests' && <StepTestScores data={formData.test_scores || {}} onChange={(d) => handleDataChange('test_scores', d)} />}
+            {currentStepId === 'program' && <StepProgram data={formData.program_info || {}} onChange={(d) => handleDataChange('program_info', d)} />}
+            {currentStepId === 'review' && <StepReview formData={formData} />}
+        </>
+    );
+    if (APP_UI) {
+        return isLoading ? <WaitScreen onBack={() => navigate('/apply-university')} /> : <ApplicationForm at={currentStepIndex} saving={isSaving} onBack={() => navigate('/apply-university')} onPrev={goBack} onNext={handleNext}>{form}</ApplicationForm>;
+    }
+
     if (isLoading) return (
         <div className="flex items-center justify-center h-screen bg-background">
             <Loader2 className="w-8 h-8 animate-spin text-primary opacity-20" />
@@ -160,12 +177,7 @@ export default function MobileConciergeApply() {
                 </div>
 
                 <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                    {currentStepId === 'personal' && <StepPersonal data={formData.personal_info || {}} onChange={(d) => handleDataChange('personal_info', d)} />}
-                    {currentStepId === 'address' && <StepAddress data={formData.address_info || {}} onChange={(d) => handleDataChange('address_info', d)} />}
-                    {currentStepId === 'academic' && <StepAcademic data={formData.academic_history || {}} onChange={(d) => handleDataChange('academic_history', d)} />}
-                    {currentStepId === 'tests' && <StepTestScores data={formData.test_scores || {}} onChange={(d) => handleDataChange('test_scores', d)} />}
-                    {currentStepId === 'program' && <StepProgram data={formData.program_info || {}} onChange={(d) => handleDataChange('program_info', d)} />}
-                    {currentStepId === 'review' && <StepReview formData={formData} />}
+                    {form}
                 </div>
             </main>
 
@@ -175,7 +187,7 @@ export default function MobileConciergeApply() {
                     {currentStepIndex > 0 && (
                         <Button
                             variant="secondary"
-                            onClick={() => setCurrentStepId(STEPS[currentStepIndex - 1].id)}
+                            onClick={goBack}
                             className="h-14 px-8 rounded-2xl bg-secondary/80 font-black uppercase text-[10px] tracking-widest border border-border/40"
                         >
                             Back

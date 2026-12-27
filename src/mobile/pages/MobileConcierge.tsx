@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Admission } from '@/app-ui/account';
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
@@ -96,6 +98,17 @@ export default function MobileConcierge() {
             setIsInitializing(false);
         }
     };
+
+    if (APP_UI) {
+        return (
+            <MobileLayout isLoading={isLoading}>
+                <Admission
+                    tab={activeTab} setTab={setActiveTab} unread={unreadMessages} apps={applications} offers={offers} onNew={handleInitialize} starting={isInitializing} onMeeting={openExternalUrl} onBack={() => navigate(-1)}
+                    onApp={(app) => navigate(app.status === 'draft' ? `/apply-university/apply/${app.id}` : `/apply-university/status/${app.id}`)} chat={applications.length > 0 && <AdmissionChat applicationId={applications[0].id} />}
+                />
+            </MobileLayout>
+        );
+    }
 
     return (
         <MobileLayout isLoading={isLoading} hideHeader={true}>

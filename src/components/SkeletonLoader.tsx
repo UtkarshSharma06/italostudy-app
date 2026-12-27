@@ -287,9 +287,13 @@ export const MobileHeaderSkeleton = () => {
 
 export const MobileBottomBarSkeleton = () => {
     return (
-        <div className="fixed bottom-0 left-0 right-0 px-[14px] pb-[calc(env(safe-area-inset-bottom)+12px)] z-50">
-            <div className="max-w-[420px] mx-auto h-[68px] rounded-3xl bg-[#1c0b3a] dark:bg-[#2a1656] grid grid-cols-5 items-center justify-items-center px-[7px]">
-                {[1, 2, 3, 4, 5].map(i => <span key={i} className="w-6 h-6 rounded-lg bg-white/15" />)}
+        <div className="fixed bottom-0 left-0 right-0 px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom,16px))] z-50 w-full">
+            <div className="w-full max-w-md mx-auto h-20 bg-background/95 backdrop-blur-3xl border border-white/20 rounded-[2rem] flex items-center justify-around px-1 shadow-[0_25px_60px_rgba(0,0,0,0.4)]">
+                {[1, 2, 3, 4, 5].map(i => (
+                    <div key={i} className="flex-1 flex flex-col items-center justify-center h-full">
+                        <Skeleton className="w-10 h-10 rounded-2xl" />
+                    </div>
+                ))}
             </div>
         </div>
     );

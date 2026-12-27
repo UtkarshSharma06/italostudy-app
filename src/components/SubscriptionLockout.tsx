@@ -1,86 +1,117 @@
-import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { Sparkles, RefreshCw, LogOut, ArrowRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
-import { cloud, volo, GOLD, INK, VIOLET } from '@/components/flight/art';
-import { splitName } from '@/components/flight/flightPlan';
-import { Art, Cta, Radio } from '@/components/flight/parts';
-import { PlanChoice, usePlanCheckout, usePlanOffers } from '@/components/flight/usePlanOffers';
-import { PRACTICE_DAILY_LIMIT } from '@/hooks/usePlanAccess';
-import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { useToast } from '@/hooks/use-toast';
+import { useEffect } from 'react';
 
-const SKY = `<circle cx="195" cy="236" r="250" fill="#ffae83"/><circle cx="195" cy="236" r="165" fill="#ffc6a6"/>${cloud(-30, 226, 0.8, '#fff', 0.9)}${cloud(304, 132, 0.8, '#fff', 0.9)}
-<rect x="-900" y="330" width="2200" height="20" fill="#22094f"/>${Array.from({ length: 16 }, (_, i) => `<rect x="${-320 + i * 70}" y="337" width="28" height="4" rx="2" fill="#fff" opacity=".8"/>`).join('')}${volo({ x: 195, y: 252, s: 0.9, mood: 'hmm', look: [0, 2] })}`;
+import { usePlanAccess } from '@/hooks/usePlanAccess';
 
-/** Covers the app once a paid plan has run out: renew, or carry on for free. */
 export const SubscriptionLockout = () => {
-  const navigate = useNavigate();
-  const { user, profile, refreshProfile, signOut } = useAuth() as any;
-  const { toast } = useToast();
-  const offers = usePlanOffers();
-  const { openCheckout, checkoutModal } = usePlanCheckout(offers);
-  const hadPlus = /plus/i.test(profile?.selected_plan || '');
-  const [picked, setPicked] = useState<PlanChoice>();
-  const [busy, setBusy] = useState(false);
-  // Offer the plan they had, once it is known to still be on sale.
-  const choice: PlanChoice = offers.plus ? picked || (hadPlus ? 'plus' : 'global') : 'global';
+    const navigate = useNavigate();
+    const { user, refreshProfile, signOut } = useAuth();
+    const { isSubscriptionExpired } = usePlanAccess();
+    const { toast } = useToast();
 
-  useEffect(() => {
-    const before = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = before; };
-  }, []);
+    // Block background scroll when lockout is active
+    useEffect(() => {
+        const originalStyle = window.getComputedStyle(document.body).overflow;
+        document.body.style.overflow = 'hidden';
+        return () => {
+            document.body.style.overflow = originalStyle;
+        };
+    }, []);
 
-  const continueFree = async () => {
-    if (!user) return;
-    setBusy(true);
-    try {
-      const { error } = await (supabase as any).rpc('switch_to_explorer_plan');
-      if (error) throw error;
-      await refreshProfile();
-      navigate('/dashboard');
-    } catch (error: any) {
-      toast({ title: 'We couldn’t switch your plan', description: error?.message || 'Check your connection and try again.', variant: 'destructive' });
-      setBusy(false);
-    }
-  };
+    const handleSwitchToFree = async () => {
+        if (!user) return;
 
-  const { first } = splitName(profile?.first_name || profile?.display_name || '');
-  const planName = String(profile?.selected_plan || '').replace(/[_-]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-  const { quarterly, name } = offers.global;
+        try {
+            const { error } = await (supabase as any).rpc('switch_to_explorer_plan');
+            if (error) throw error;
 
-  return (
-    <>
-      <div className="fl-ended" role="dialog" aria-modal="true" aria-labelledby="plan-ended">
-        <div className="fl-ended-in">
-          <div className="fl-ended-sky">
-            <Art box="0 0 390 350" fit="xMidYMax meet" svg={SKY} />
-            <h1 id="plan-ended">Time to refuel{first && `, ${first}`}</h1>
-            <p>Your {planName} plan has ended. Your results and saved questions are safe.</p>
-          </div>
-          <div className="fl-ended-pick">
-            {PURCHASES_ENABLED && (
-              <>
-                <button type="button" className="fl-ended-opt" role="radio" aria-checked={choice === 'global'} onClick={() => setPicked('global')}>
-                  <Radio on={choice === 'global'} color={VIOLET} /><span><b>{name}</b><small>{quarterly.total} every 3 months</small></span><strong>{quarterly.perMonth} <small>a month</small></strong>
-                </button>
-                {offers.plus && (
-                  <button type="button" className="fl-ended-opt is-plus" role="radio" aria-checked={choice === 'plus'} onClick={() => setPicked('plus')}>
-                    <Radio on={choice === 'plus'} color={GOLD} tick={INK} /><span><b>{offers.plus.name}</b><small>{offers.plus.length}, with video courses</small></span><strong>{offers.plus.total}{!offers.plus.renews && <small> once</small>}</strong>
-                  </button>
-                )}
-                <Cta tone="sun" disabled={busy} onClick={() => openCheckout(choice, 'quarterly')}>
-                  Get {choice === 'plus' && offers.plus ? `${offers.plus.name} for ${offers.plus.total}` : `${name} for ${quarterly.total}`}
-                </Cta>
-              </>
-            )}
-            <button type="button" className="fl-free" disabled={busy} onClick={continueFree}><b>Continue for free</b>Explorer plan: {PRACTICE_DAILY_LIMIT} questions a day</button>
-            <button type="button" className="fl-link" onClick={() => signOut()}>Sign out</button>
-          </div>
+            await refreshProfile();
+            toast({
+                title: "Plan Updated",
+                description: "You've successfully switched to the Explorer plan.",
+            });
+            navigate('/dashboard');
+        } catch (error: any) {
+            toast({
+                title: "Update Failed",
+                description: error.message || "Failed to switch plan",
+                variant: "destructive"
+            });
+        }
+    };
+
+    return (
+        <div className="fixed inset-0 z-[150] bg-white/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6">
+            {/* Very subtle professional grid pattern */}
+            <div className="absolute inset-0 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:24px_24px] opacity-40 pointer-events-none" />
+
+            <motion.div
+                initial={{ opacity: 0, scale: 0.99, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ duration: 0.4, ease: "easeOut" }}
+                className="w-full max-w-lg bg-white border border-slate-200 rounded-[2rem] p-6 sm:p-10 text-center relative shadow-2xl shadow-slate-200/40 flex flex-col max-h-[95vh] overflow-hidden"
+            >
+                {/* Scrollable container for the content if it overflows vertically */}
+                <div className="overflow-y-auto custom-scrollbar flex-1 flex flex-col items-center">
+                    {/* Branding Logo */}
+                    <div className="mb-6 flex justify-center sticky top-0 bg-white py-2 w-full z-10">
+                        <img
+                            src="/logo.webp"
+                            alt="ItaloStudy"
+                            className="h-8 sm:h-10 w-auto object-contain"
+                        />
+                    </div>
+
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 bg-indigo-50 rounded-[1.5rem] flex items-center justify-center mx-auto mb-6 border border-indigo-100/50 shadow-inner shrink-0">
+                        <Sparkles className="w-8 h-8 sm:w-10 sm:h-10 text-indigo-600" />
+                    </div>
+
+                    <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-4 leading-tight shrink-0">
+                        Ready to continue <br /> your journey?
+                    </h1>
+
+                    <p className="text-slate-500 font-bold mb-8 leading-relaxed px-2 sm:px-4 text-sm shrink-0">
+                        {isSubscriptionExpired
+                            ? "Your current plan has expired. Renew your premium access to keep your progress and unlimited primary features, or continue with our free version."
+                            : "Upgrade to premium to unlock unlimited features, mock exams, and AI-powered learning tools."}
+                    </p>
+
+                    <div className="space-y-3 sm:space-y-4 w-full max-w-sm mx-auto mb-8 shrink-0">
+                        <Button
+                            onClick={() => navigate('/pricing')}
+                            className="w-full h-12 sm:h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs tracking-widest transition-all shadow-xl shadow-indigo-600/20 active:scale-[0.98]"
+                        >
+                            <RefreshCw className="w-4 h-4 mr-2" />
+                            {isSubscriptionExpired ? 'Renew Premium Access' : 'Buy Premium Access'}
+                        </Button>
+
+                        <Button
+                            variant="ghost"
+                            onClick={handleSwitchToFree}
+                            className="w-full h-12 sm:h-14 rounded-2xl bg-slate-50 text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 font-black uppercase text-[10px] tracking-widest transition-all"
+                        >
+                            Continue with Free Plan
+                            <ArrowRight className="w-4 h-4 ml-2" />
+                        </Button>
+                    </div>
+
+                    <div className="mt-auto w-full pt-6 border-t border-slate-100 shrink-0">
+                        <button
+                            onClick={() => signOut()}
+                            className="flex items-center gap-2 mx-auto text-[10px] font-black text-slate-400 hover:text-indigo-600 uppercase tracking-widest transition-all"
+                        >
+                            <LogOut className="w-4 h-4" />
+                            Sign out of account
+                        </button>
+                    </div>
+                </div>
+            </motion.div>
         </div>
-      </div>
-      {checkoutModal}
-    </>
-  );
+    );
 };

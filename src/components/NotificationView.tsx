@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { NoticeSheet } from '@/app-ui/notices';
 import { Check, Bell, X } from 'lucide-react';
 import DOMPurify from 'dompurify';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -42,6 +44,17 @@ export default function NotificationView({
     const { pathname } = useLocation();
     const navigate = useNavigate();
     const isMockTest = pathname.includes('/test/') || pathname.includes('/mock-guidelines');
+
+    const openLink = () => {
+        if (link_type === 'external') {
+            window.open(link_url, '_blank', 'noopener,noreferrer');
+        } else {
+            navigate(link_url);
+            onClose();
+        }
+    };
+
+    if (APP_UI) return <NoticeSheet open={isOpen} onClose={onClose} title={title} html={content} image={content_type === 'image' ? image_url : undefined} at={created_at} bare={show_minimal} button={link_url ? button_label : null} onButton={openLink} />;
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
@@ -122,14 +135,7 @@ export default function NotificationView({
                         <div className={`shrink-0 w-full flex flex-col gap-1.5 justify-center ${show_minimal ? 'pb-3 pt-1' : 'pt-2 mt-2 border-t border-slate-50/30'}`}>
                             {button_label && link_url ? (
                                 <button
-                                    onClick={() => {
-                                        if (link_type === 'external') {
-                                            window.open(link_url, '_blank', 'noopener,noreferrer');
-                                        } else {
-                                            navigate(link_url);
-                                            onClose();
-                                        }
-                                    }}
+                                    onClick={openLink}
                                     className="cssbuttons-io-button mx-auto"
                                 >
                                     {button_label}

@@ -1,3 +1,6 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { PracticeSetup } from '@/app-ui/practice';
+import { Preparing } from '@/app-ui/kit';
 import { requireExam } from '@/components/requireExam';
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -365,7 +368,7 @@ function MobileStartTest() {
             }
 
             if (!qPool || qPool.length < questionCount) {
-                throw new Error("Not enough new questions here. Try fewer questions, another topic or another difficulty.");
+                throw new Error(APP_UI ? "Not enough new questions here. Try fewer questions, another topic or another difficulty." : "Insufficient neural fragments found in this sector.");
             }
 
             // 3. Select & Shuffle with Media Balancing
@@ -459,18 +462,19 @@ function MobileStartTest() {
                 }
             }
 
-            toast({ title: "Test started", description: "Good luck!" });
+            toast(APP_UI ? { title: "Test started", description: "Good luck!" } : { title: "Test Started", description: "Curriculum loaded." });
             navigate(`/mobile/test/${test.id}`);
 
             // Invalidate dashboard cache
             invalidateDashboardCache();
         } catch (e: any) {
-            toast({ title: "Couldn't start the test", description: e.message, variant: "destructive" });
+            toast({ title: APP_UI ? "Couldn't start the test" : "Generation Offline", description: e.message, variant: "destructive" });
         } finally {
             setIsGenerating(false);
         }
     };
 
+    if (isGenerating && APP_UI) return <Preparing title="Picking your questions" />;
     if (isGenerating) return (
         <div className="flex flex-col items-center justify-center min-h-screen bg-background p-8 overflow-hidden">
             <div className="w-full max-w-[280px] space-y-12">
@@ -546,6 +550,22 @@ function MobileStartTest() {
             </div>
         </div>
     );
+
+    if (APP_UI) {
+        const names = activeExam?.scoring?.difficulty_labels;
+        return (
+            <PracticeSetup
+                sections={activeExam.sections.map((s) => s.name)} subject={subject} setSubject={setSubject}
+                topics={availableTopics} topicsLoading={isLoadingTopics} topic={topic} setTopic={setTopic}
+                count={questionCount} setCount={setQuestionCount} limit={isExplorer ? getRemainingQuestions(subject) : null}
+                minutes={timeLimit} setMinutes={setTimeLimit}
+                levels={[{ value: 'easy', label: names?.easy || 'Easy' }, { value: 'medium', label: names?.medium || 'Medium' }, { value: 'hard', label: names?.hard || 'Hard' }, { value: 'mixed', label: 'Mixed' }]}
+                level={difficulty} setLevel={setDifficulty} onStart={handleStart} onBack={() => navigate(-1)}
+            >
+                <UpgradeModal isOpen={isUpgradeModalOpen} onClose={() => setIsUpgradeModalOpen(false)} feature="Unlimited Practice" />
+            </PracticeSetup>
+        );
+    }
 
     return (
         <div className="flex flex-col min-h-full bg-background pb-32 animate-in fade-in slide-in-from-bottom-5 duration-500 overflow-y-auto">

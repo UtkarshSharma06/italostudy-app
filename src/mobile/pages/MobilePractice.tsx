@@ -1,5 +1,6 @@
 import { requireExam } from '@/components/requireExam';
-import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PracticeLength, PracticeSubjects, PracticeTests } from '@/app-ui/practice';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -224,6 +225,41 @@ function MobilePractice() {
             ? (solvedCounts[section.name] || 0)
             : getSubjectCount(section.name)
     }));
+
+    const reviewModal = (
+        <TrustpilotReviewModal
+            isOpen={showReviewModal}
+            onClose={() => setShowReviewModal(false)}
+            onSuccess={() => {
+                setShowReviewModal(false);
+                setUserProfile({ ...userProfile, has_submitted_review: true });
+                if (pendingAction) {
+                    pendingAction();
+                    setPendingAction(null);
+                }
+            }}
+        />
+    );
+
+    if (APP_UI) {
+        return (
+            <MobileLayout isLoading={loading || isLoadingTests}>
+                {step === 1 ? (
+                    <PracticeSubjects isExplorer={isExplorer} used={totalPracticeCount} limit={practiceLimit} remaining={remaining} upgrade={openPricingModal} subjects={subjects} onSubject={handleSubjectSelect} />
+                ) : step === 2 ? (
+                    <PracticeLength subject={selectedSubject} remaining={remaining} isExplorer={isExplorer} onStart={handleStartPractice} onBack={() => setStep(1)} />
+                ) : (
+                    <PracticeTests subject={selectedSubject} loading={isLoadingTests} onPick={handleTestSelect} onBack={() => setStep(1)}
+                        tests={availableTests.map((test) => {
+                            const mine = userSubmissions.filter(s => (s.test_id || s.task_id) === test.id);
+                            return { id: test.id, name: test.title || `Task ${test.task_type}`, state: mine.some(s => s.status === 'completed') ? 'done' : mine.some(s => s.status === 'in-progress') ? 'open' : 'new' };
+                        })} />
+                )}
+                {isUpgradeModalOpen && <LimitHitModal questionsUsed={totalPracticeCount} dailyLimit={practiceLimit} onClose={() => setIsUpgradeModalOpen(false)} />}
+                {reviewModal}
+            </MobileLayout>
+        );
+    }
 
     return (
         <MobileLayout isLoading={loading || isLoadingTests}>
@@ -471,18 +507,7 @@ function MobilePractice() {
                 />
             )}
 
-            <TrustpilotReviewModal
-                isOpen={showReviewModal}
-                onClose={() => setShowReviewModal(false)}
-                onSuccess={() => {
-                    setShowReviewModal(false);
-                    setUserProfile({ ...userProfile, has_submitted_review: true });
-                    if (pendingAction) {
-                        pendingAction();
-                        setPendingAction(null);
-                    }
-                }}
-            />
+            {reviewModal}
             </div>
         </MobileLayout>
     );

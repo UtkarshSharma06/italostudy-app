@@ -3,6 +3,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { RefreshCw, AlertTriangle, Home } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { Btn, Cta, Message } from '@/app-ui/kit';
+import { APP_UI } from '@/lib/nativeApp';
 
 interface Props {
   children: ReactNode;
@@ -58,6 +60,14 @@ class GlobalErrorBoundary extends React.Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
+      if (APP_UI) {
+        return (
+          <Message icon="warn" title="This page didn’t open" foot={<Cta two><Btn soft onClick={() => window.location.href = '/'}>Home</Btn><Btn onClick={this.handleReset}>Try again</Btn></Cta>}>
+            Check your internet and try again. We’ve been told about it.
+          </Message>
+        );
+      }
+
       return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6 font-sans">
           <motion.div 

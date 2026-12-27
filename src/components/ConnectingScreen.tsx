@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { NoConnection } from '@/app-ui/speak';
 import { useEffect, useState } from 'react';
 
 const SLOW_AFTER = 7000;
@@ -20,6 +22,7 @@ export function ConnectingScreen() {
         };
     }, []);
 
+    if (isSlow && APP_UI) return <NoConnection />;
     if (isSlow) {
         return (
             <div className="flex min-h-screen flex-col items-center justify-center bg-background px-8 text-center">
@@ -39,7 +42,7 @@ export function ConnectingScreen() {
     }
 
     return (
-        <div data-app-loading role="status" aria-label="Loading" className="flex min-h-screen flex-col items-center justify-center bg-white dark:bg-[#020617]">
+        <div data-app-loading role="status" aria-label="Loading" className={`flex min-h-screen flex-col items-center justify-center bg-white ${APP_UI ? 'dark:bg-[#0e0b18]' : 'dark:bg-[#020617]'}`}>
             <img src="/app-logo.webp" alt="" width={150} height={106} className="dark:hidden" />
             <img src="/app-logo-dark.webp" alt="" width={150} height={106} className="hidden dark:block" />
             <span className="mt-8 h-1 w-24 overflow-hidden rounded-full bg-[#6b2fe0]/15">

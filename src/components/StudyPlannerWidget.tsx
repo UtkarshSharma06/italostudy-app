@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button';
 import { differenceInDays } from 'date-fns';
 import type { StudyPlanConfig } from '@/pages/StudyPlanner';
 import { EXAM_SUBJECTS } from '@/pages/StudyPlanner';
+import { APP_UI } from '@/lib/nativeApp';
+import { NoPlanYet, TodaysPlan } from '@/app-ui/widgets';
 
 // Helpers
 const LEVEL_MULT = { weak: 1.5, medium: 1.0, strong: 0.6 };
@@ -549,11 +551,20 @@ export default function StudyPlannerWidget({ examType }: { examType?: string }) 
     const totalDays = useMemo(() => config ? Math.max(1, differenceInDays(new Date(config.examDate), new Date(config.createdAt || new Date()))) : 120, [config]);
 
     if (isLoading) return null;
-    if (!config) return <NoPlanCTA />;
+    if (!config) return APP_UI ? <NoPlanYet /> : <NoPlanCTA />;
 
     const fCutoff = Math.floor(totalDays * 0.6);
     const pCutoff = Math.floor(totalDays * 0.2);
     const phase = daysLeft > fCutoff ? 'Foundation' : daysLeft > pCutoff ? 'Practice' : 'Mock Sprint';
+
+    if (APP_UI) {
+        return (
+            <>
+                <TodaysPlan daysLeft={daysLeft} phase={phase} tasks={tasks} goal={AUTO_COMPLETE_THRESHOLD} onToggle={handleToggle} onHow={() => setShowHowItWorks(true)} onRemove={handleDeletePlan} />
+                {showHowItWorks && <HowItWorksModal config={config} onClose={() => setShowHowItWorks(false)} />}
+            </>
+        );
+    }
 
     return (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 overflow-hidden shadow-sm">

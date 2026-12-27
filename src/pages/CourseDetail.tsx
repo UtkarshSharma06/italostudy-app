@@ -1,4 +1,6 @@
-import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { BuyBar, CoursePage } from '@/app-ui/courses';
+import { Btn, Loading } from '@/app-ui/kit';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
@@ -207,6 +209,7 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
     );
 
     // ── Loading state ────────────────────────────────────────────────────────
+    if ((isLoading || accessLoading) && APP_UI) return <Loading />;
     if (isLoading || accessLoading) {
         const loader = isMobileLayout ? (
             <div className="min-h-screen bg-[#f3f4f6] dark:bg-slate-950 pb-[100px] animate-pulse">
@@ -259,7 +262,7 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
         examName ? `For ${examName} Aspirants` : 'All exam models',
         'Detailed Chapter Layout',
         'Expert Instruction',
-        'HD Video Player',
+        'Premium Video Player',
         'Progress Tracking'
     ];
 
@@ -288,6 +291,30 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
             </div>
         </div>
     ) : null;
+
+    if (APP_UI) {
+        const paid = !hasAccess && !course.is_free;
+        return (
+            <CoursePage
+                title={course.title} img={course.thumbnail_url} about={examName ? `For ${examName}, in English` : 'For every exam, in English'} tab={activeTab} setTab={setActiveTab}
+                subjects={subjects} chapters={chapterCounts} access={hasAccess && enrollment?.expires_at ? `Until ${fmt(enrollment.expires_at)}` : formatExpiry(course.expiry_days)} oneTime={PURCHASES_ENABLED && paid}
+                type={course.lecture_type ? (course.lecture_type.toLowerCase() === 'live' ? 'Live' : course.lecture_type.charAt(0).toUpperCase() + course.lecture_type.slice(1)) : undefined} starts={isComingSoon ? course.launch_date : undefined} features={course.features || []} text={course.description}
+                onPreview={course.demo_video_url ? () => setShowDemoVideo(true) : undefined} onSubject={(id) => navigate(`/courses/${courseId}/subject/${id}`)} onBack={() => navigate('/courses')} onShare={handleShare}
+                offer={paid && <GlobalPlusUpsell subtitle="This course, every other one and all books for a year" />}
+                foot={hasAccess ? (
+                    <BuyBar><Btn disabled={!subjects.length} onClick={() => { if (subjects.length > 0) navigate(`/courses/${courseId}/subject/${subjects[0].id}`); }}>Go to the lessons</Btn>{PURCHASES_ENABLED && BUNDLE_PLAN && !hasActiveBundleOrCoursePlan && <Btn soft onClick={openPricingModal}>See {BUNDLE_PLAN.name}</Btn>}</BuyBar>
+                ) : (!PURCHASES_ENABLED && !course.is_free) ? (
+                    <BuyBar note="This course isn’t in the plan on your account."><span /></BuyBar>
+                ) : isComingSoon ? (
+                    <BuyBar note={isPreRegistered ? 'We’ll tell you when it opens.' : PURCHASES_ENABLED ? 'Join the list for the early price.' : 'Coming soon.'}><Btn busy={isPreRegistering} disabled={isPreRegistered} onClick={handlePreRegister}>{isPreRegistered ? 'You’re on the list' : 'Join the list'}</Btn></BuyBar>
+                ) : (
+                    <BuyBar price={course.is_free ? 'Free' : formatPrice(finalLocal.amount, finalLocal.currency)} was={!course.is_free && hasDiscount && discountPercent > 0 ? formatPrice(displayOriginalAmount, finalLocal.currency) : undefined}><Btn busy={enrolling} disabled={accessLoading} onClick={handleEnroll}>{course.is_free ? 'Start for free' : 'Buy course'}</Btn></BuyBar>
+                )}
+            >
+                {DemoVideoModal}
+            </CoursePage>
+        );
+    }
 
     // ── Mobile layout ────────────────────────────────────────────────────────
     if (isMobileLayout) {

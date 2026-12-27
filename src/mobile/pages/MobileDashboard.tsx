@@ -1,5 +1,6 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 
+import { APP_UI } from '@/lib/nativeApp';
+import { AppHome } from '@/app-ui/Home';
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,6 +39,7 @@ const openExternalUrl = async (url: string) => {
     }
 };
 
+const UpgradeModal = lazy(() => import('@/components/UpgradeModal').then(mod => ({ default: mod.UpgradeModal })));
 const SeatTrackerModal = lazy(() => import('@/components/SeatTrackerModal').then(mod => ({ default: mod.SeatTrackerModal })));
 const LatestNotificationPopup = lazy(() => import('@/components/LatestNotificationPopup'));
 const FeedbackDialog = lazy(() => import('@/components/FeedbackDialog').then(m => ({ default: m.FeedbackDialog })));
@@ -47,7 +49,6 @@ import { getOptimizedImageUrl } from '@/lib/image-optimizer';
 import { DashboardSkeleton } from '@/mobile/components/DashboardSkeleton';
 import { useToast } from '@/hooks/use-toast';
 import { PWAPrompt } from '@/components/PWAPrompt';
-import { HomeFlight } from '@/components/flight/HomeFlight';
 import StudyPlannerWidget from '@/components/StudyPlannerWidget';
 import { DashboardShowcase } from '@/components/dashboard/DashboardShowcase';
 import { AskDoubtsterCard } from '@/components/AskDoubtsterCard';
@@ -118,7 +119,8 @@ const MobileDashboard: React.FC = () => {
     const { activeTest, refreshActiveTest } = useActiveTest();
     const navigate = useNavigate();
     const { t } = useTranslation();
-    const { isGlobal, isElite, isSubscriptionExpired } = usePlanAccess();
+    const { isExplorer, isGlobal, isElite, isSubscriptionExpired } = usePlanAccess();
+    const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
     const [isTrackerModalOpen, setIsTrackerModalOpen] = useState(false);
     const [showReviewModal, setShowReviewModal] = useState(false);
     const [isTestNotificationDismissed, setIsTestNotificationDismissed] = useState(false);
@@ -139,6 +141,14 @@ const MobileDashboard: React.FC = () => {
         }, 500);
         return () => clearTimeout(timer);
     }, []);
+
+    const getGreeting = () => {
+        const hour = new Date().getHours();
+        if (hour < 12) return 'Good Morning';
+        if (hour < 17) return 'Good Afternoon';
+        if (hour < 21) return 'Good Evening';
+        return 'Good Night';
+    };
 
     const checkReviewEligibility = async () => {
         if (!user || !profile) return;
@@ -803,6 +813,31 @@ const MobileDashboard: React.FC = () => {
         });
     }, [user, stats.solved, stats.completedPracticeTests, stats.completedMockExams, activeExam?.id, activeExam?.name, ieltsStats]);
 
+    if (APP_UI) {
+        const section = activeTest?.is_mock && activeTest.current_section
+            ? allExams[activeTest.exam_type]?.sections[activeTest.current_section - 1]?.name || `Section ${activeTest.current_section}`
+            : undefined;
+        return (
+            <MobileLayout isLoading={isLoading}>
+                <AppHome
+                    examName={activeExam?.name} examType={activeExam?.id} stats={stats} activeDates={activeDates} nextMock={upcomingSession}
+                    lastLesson={lastProgress} gettingStarted={gettingStarted} mastery={subjectMastery}
+                    ranking={rankingView === 'all-time' ? topStudents : liveRankings} rankingView={rankingView} setRankingView={setRankingView} isWeekly={isWeeklyData}
+                    blog={latestBlogPost} openSite={openExternalUrl} reports={resolvedReports} dismissReports={dismissAllReports}
+                    openTest={activeTest && !isTestNotificationDismissed ? {
+                        subject: activeTest.subject, section, minutes: Math.floor(activeTest.time_remaining_seconds / 60),
+                        onResume: () => navigate((allExams[activeTest.exam_type]?.sections?.length || 0) > 1 ? `/mobile/sectioned-test/${activeTest.id}` : `/mobile/test/${activeTest.id}`),
+                        onDismiss: () => setIsTestNotificationDismissed(true),
+                    } : null}
+                />
+                <Suspense fallback={null}>
+                    <TrustpilotReviewModal isOpen={showReviewModal} onClose={() => setShowReviewModal(false)} onSuccess={() => setShowReviewModal(false)} />
+                    <LatestNotificationPopup />
+                </Suspense>
+            </MobileLayout>
+        );
+    }
+
     return (
         <MobileLayout isLoading={isLoading}>
             <div className="flex flex-col min-h-full bg-[#F4F6FB] dark:bg-background animate-in fade-in duration-700 overflow-y-auto">
@@ -949,7 +984,52 @@ const MobileDashboard: React.FC = () => {
                     </div>
                 )}
 
-                <HomeFlight firstName={firstName} solved={stats.solved} mocks={stats.mockSolved} streak={stats.streak} activeDates={activeDates} nextMock={upcomingSession} />
+                {/* ─── NEW HERO BANNER ─── */}
+                <motion.section
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="mx-4 mt-4 rounded-3xl overflow-hidden relative"
+                    style={{ background: 'linear-gradient(135deg, #F97316 0%, #EC4899 50%, #7C3AED 100%)' }}
+                >
+                    {/* Decorative blobs */}
+                    <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full -translate-y-12 translate-x-12" />
+                    <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full translate-y-8 -translate-x-8" />
+
+                    <div className="relative z-10 px-5 pt-5 pb-4">
+                        {/* Greeting */}
+                        <p className="text-[10px] font-black uppercase tracking-widest text-white/80 mb-1">
+                            {getGreeting()}, {firstName.toUpperCase()} 🌟
+                        </p>
+                        <h1 className="text-2xl font-black text-white leading-tight mb-4">
+                            Great things never<br />come from comfort zones.
+                        </h1>
+
+                        {/* Stat Pills — same values as desktop hero */}
+                        <div className="flex gap-2">
+                            <div className="flex-1 bg-white/20 backdrop-blur-sm rounded-2xl px-3 py-2 flex items-center gap-1.5 border border-white/20">
+                                <span className="text-base">⚡</span>
+                                <div>
+                                    <p className="text-[9px] font-black text-white/70 uppercase tracking-wider">XP</p>
+                                    <p className="text-sm font-black text-white leading-none">{stats.solved}</p>
+                                </div>
+                            </div>
+                            <div className="flex-1 bg-white/20 backdrop-blur-sm rounded-2xl px-3 py-2 flex items-center gap-1.5 border border-white/20">
+                                <span className="text-base">🏆</span>
+                                <div>
+                                    <p className="text-[9px] font-black text-white/70 uppercase tracking-wider">Stars</p>
+                                    <p className="text-sm font-black text-white leading-none">{stats.mockSolved}</p>
+                                </div>
+                            </div>
+                            <div className="flex-1 bg-white/20 backdrop-blur-sm rounded-2xl px-3 py-2 flex items-center gap-1.5 border border-white/20">
+                                <span className="text-base">🔥</span>
+                                <div>
+                                    <p className="text-[9px] font-black text-white/70 uppercase tracking-wider">Days</p>
+                                    <p className="text-sm font-black text-white leading-none">{stats.streak}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </motion.section>
 
                 {/* ── SHOWCASE VIDEOS ── */}
                 <div className="mt-3">
@@ -1085,8 +1165,110 @@ const MobileDashboard: React.FC = () => {
                     })()}
                 </motion.div>
 
+                {/* ─── WEEKLY STREAK + UPCOMING EXAMS (2-column) ─── */}
+                <div className="mx-4 mt-3 grid grid-cols-2 gap-3">
+                    {/* Weekly Streak */}
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-100 dark:border-slate-800 shadow-sm">
+                        <div className="flex items-center gap-1.5 mb-3">
+                            <Calendar className="w-4 h-4 text-blue-500" />
+                            <p className="text-[10px] font-black text-slate-800 dark:text-white uppercase tracking-wider">Weekly Streak</p>
+                        </div>
+                        {/* Days grid: S M T W T F S */}
+                        <div className="flex justify-between gap-1 mb-3">
+                            {Array.from({ length: 7 }, (_, i) => {
+                                const d = new Date();
+                                d.setDate(d.getDate() - (6 - i));
+                                const dateStr = format(d, 'yyyy-MM-dd');
+                                const dayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+                                const label = dayLabels[d.getDay()];
+                                const isToday = i === 6;
+                                const didPractice = activeDates.has(dateStr);
+                                return (
+                                    <div key={i} className="flex flex-col items-center gap-1 flex-1">
+                                        <span className="text-[10px] font-black text-slate-400 uppercase block text-center leading-none mb-0.5">{label}</span>
+                                        <div className={`aspect-square w-full max-w-[22px] rounded-full flex items-center justify-center text-[9px] font-black transition-all ${
+                                            isToday
+                                                ? didPractice
+                                                    ? 'bg-emerald-500 text-white shadow-md shadow-emerald-200 dark:shadow-emerald-900'
+                                                    : 'bg-primary text-white shadow-md shadow-primary/20'
+                                                : didPractice
+                                                    ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600'
+                                                    : 'bg-red-100 dark:bg-red-900/20 text-red-400'
+                                        }`}>
+                                            {didPractice ? '✓' : isToday ? '→' : '✗'}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        {/* Stats */}
+                        <div className="flex justify-between border-t border-slate-50 dark:border-slate-800 pt-3">
+                            <div className="text-center flex-1">
+                                <p className="text-sm font-black text-slate-900 dark:text-white leading-none mb-1">{stats.streak}</p>
+                                <p className="text-[7px] font-black text-slate-400 uppercase tracking-wider leading-none">Current</p>
+                            </div>
+                            <div className="text-center flex-1 border-x border-slate-50 dark:border-slate-800">
+                                <p className="text-sm font-black text-slate-900 dark:text-white leading-none mb-1">{stats.bestStreak}</p>
+                                <p className="text-[7px] font-black text-slate-400 uppercase tracking-wider leading-none">Best</p>
+                            </div>
+                            <div className="text-center flex-1">
+                                <p className="text-sm font-black text-slate-900 dark:text-white leading-none mb-1">{stats.totalActiveDays}</p>
+                                <p className="text-[7px] font-black text-slate-400 uppercase tracking-wider leading-none">Total</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Upcoming Exams */}
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                        <div className="flex items-center gap-1.5 mb-3">
+                            <Bell className="w-4 h-4 text-primary" />
+                            <p className="text-[10px] font-black text-slate-800 dark:text-white uppercase tracking-wider">Upcoming Exams</p>
+                        </div>
+
+                        {upcomingSession ? (
+                            <>
+                                <div className="bg-indigo-50 dark:bg-indigo-950/40 rounded-2xl p-3 mb-3">
+                                    <div className="flex items-start gap-2">
+                                        <div className="w-7 h-7 bg-primary/10 rounded-xl flex items-center justify-center shrink-0">
+                                            <Calendar className="w-3.5 h-3.5 text-primary" />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <h4 className="text-[11px] font-black text-slate-900 dark:text-white leading-tight line-clamp-2">
+                                                {upcomingSession.title || 'Mock Exam Session'}
+                                            </h4>
+                                            <p className="text-[9px] font-bold text-primary mt-0.5">
+                                                {format(new Date(upcomingSession.start_time), 'MMM d · h:mm a')}
+                                            </p>
+                                            <p className="text-[8px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
+                                                {activeExam?.id?.toUpperCase()?.replace('-PREP', '')} PREP
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <button
+                                    onClick={() => navigate('/mobile/mock-exams')}
+                                    className="w-full bg-primary text-white font-black text-[9px] uppercase tracking-widest rounded-xl py-2.5 active:scale-95 transition-all"
+                                >
+                                    View Exam →
+                                </button>
+                            </>
+                        ) : (
+                            <div className="flex flex-col items-center justify-center flex-1 py-4">
+                                <Bell className="w-8 h-8 text-slate-200 dark:text-slate-700 mb-2" />
+                                <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider text-center">No upcoming sessions</p>
+                                <button
+                                    onClick={() => navigate('/mobile/mock-exams')}
+                                    className="mt-2 w-full bg-primary text-white font-black text-[9px] uppercase tracking-widest rounded-xl py-2 active:scale-95 transition-all"
+                                >
+                                    View Mocks →
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
                 {/* ─── RECOMMENDED FOR YOU (Store Products) ─── */}
-                {PURCHASES_ENABLED && <section className="mt-5">
+                <section className="mt-5">
                     <div className="flex items-center justify-between px-4 mb-3">
                         <div className="flex items-center gap-2">
                             <div className="w-5 h-5 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -1102,7 +1284,7 @@ const MobileDashboard: React.FC = () => {
                         </button>
                     </div>
                     <DynamicStoreAd placementId="dashboard-bottom" />
-                </section>}
+                </section>
 
                 {/* ─── RECOMMENDED COURSES ─── */}
                 <section className="mt-5 px-4">
@@ -1260,6 +1442,27 @@ const MobileDashboard: React.FC = () => {
                     </div>
                 </section>
 
+                {/* ─── PREMIUM UPSELL ─── */}
+                {isExplorer && (
+                    <section className="mt-6 mx-4">
+                        <div className="bg-gradient-to-br from-indigo-600 to-purple-700 rounded-3xl p-6 text-white relative overflow-hidden shadow-xl shadow-indigo-500/20 active:scale-[0.98] transition-all" onClick={() => setIsUpgradeModalOpen(true)}>
+                            <div className="absolute top-0 right-0 p-6 opacity-20 rotate-12"><Sparkles size={80} /></div>
+                            <div className="relative z-10 space-y-3">
+                                <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+                                    <Zap className="text-white w-5 h-5 animate-pulse" />
+                                </div>
+                                <div>
+                                    <h3 className="text-lg font-black uppercase tracking-tight leading-none">Upgrade to <span className="text-amber-400">PRO</span></h3>
+                                    <p className="text-[10px] font-bold text-white/70 uppercase tracking-widest mt-1">Unlock unlimited practice & expert insights.</p>
+                                </div>
+                                <Button className="w-full bg-white text-indigo-600 hover:bg-white/90 font-black text-[10px] uppercase tracking-widest h-11 rounded-xl">
+                                    Unlock Premium Access
+                                </Button>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
                 {/* ─── TOOLS GRID ─── */}
                 <section className="mt-5 px-4">
                     <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 overflow-hidden shadow-sm">
@@ -1273,11 +1476,11 @@ const MobileDashboard: React.FC = () => {
                             <HubItem icon={<GraduationCap size={18} />} label="Courses" sub="Video Learning" onClick={() => navigate('/mobile/learning')} color="bg-violet-500/20 text-violet-500" />
                             <HubItem icon={<Target size={18} />} label="Mock Exams" sub="Full Tests" onClick={() => navigate('/mobile/mock-exams')} color="bg-rose-500/20 text-rose-500" />
                             <HubItem icon={<Bookmark size={18} />} label={t('menu.bookmarks')} sub="Saved" onClick={() => navigate('/mobile/bookmarks')} color="bg-amber-500/20 text-amber-500" />
-                            {PURCHASES_ENABLED && <HubItem icon={<FileText size={18} />} label="Resources" sub="Library" onClick={() => openExternalUrl('https://italostudy.com/resources')} color="bg-cyan-500/20 text-cyan-500" />}
+                            <HubItem icon={<FileText size={18} />} label="Resources" sub="Library" onClick={() => openExternalUrl('https://italostudy.com/resources')} color="bg-cyan-500/20 text-cyan-500" />
                             <HubItem icon={<HistoryIcon size={18} />} label={t('menu.history')} sub="Records" onClick={() => navigate('/mobile/history')} color="bg-emerald-500/20 text-emerald-500" />
                             <HubItem icon={<BarChart3 size={18} />} label="Analytics" sub="My Data" onClick={() => navigate('/mobile/analytics')} color="bg-indigo-500/20 text-indigo-500" />
                             <HubItem icon={<MessageCircle size={18} />} label="Community" sub="Chat" onClick={() => navigate('/mobile/community')} color="bg-sky-500/20 text-sky-500" />
-                            {PURCHASES_ENABLED && <HubItem icon={<Globe size={18} />} label="Blogs" sub="Articles" onClick={() => openExternalUrl('https://italostudy.com/blog')} color="bg-pink-500/20 text-pink-500" />}
+                            <HubItem icon={<Globe size={18} />} label="Blogs" sub="Articles" onClick={() => openExternalUrl('https://italostudy.com/blog')} color="bg-pink-500/20 text-pink-500" />
                         </div>
                     </div>
                 </section>
@@ -1298,9 +1501,9 @@ const MobileDashboard: React.FC = () => {
                 </section>
 
                 {/* ─── LATEST BLOG & WHATSAPP (2-column) ─── */}
-                <section className={`mt-6 mx-4 pb-10 grid gap-3 ${PURCHASES_ENABLED ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                <section className="mt-6 mx-4 pb-10 grid grid-cols-2 gap-3">
                     {/* Latest Blog Half */}
-                    {PURCHASES_ENABLED && <div
+                    <div
                         onClick={() => openExternalUrl(latestBlogPost ? `https://italostudy.com/blog/${latestBlogPost.slug}` : 'https://italostudy.com/blog')}
                         className="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col justify-between cursor-pointer active:scale-[0.98] transition-all"
                     >
@@ -1319,7 +1522,7 @@ const MobileDashboard: React.FC = () => {
                                 <p className="text-[8px] font-bold uppercase tracking-widest text-slate-400">Loading...</p>
                             </div>
                         )}
-                    </div>}
+                    </div>
 
                     {/* WhatsApp Half */}
                     <div
@@ -1339,6 +1542,13 @@ const MobileDashboard: React.FC = () => {
                 </section>
 
                 <Suspense fallback={null}>
+                    <UpgradeModal
+                        isOpen={isUpgradeModalOpen}
+                        onClose={() => setIsUpgradeModalOpen(false)}
+                        title="Premium Platform"
+                        description="Your current access level is Explorer. Upgrade to PRO to access full performance analysis and unlimited practice sessions."
+                        feature="Full Platform Access"
+                    />
                     <SeatTrackerModal isOpen={isTrackerModalOpen} onClose={() => setIsTrackerModalOpen(false)} isGlobal={isElite || isGlobal} isExpired={isSubscriptionExpired} />
                     <TrustpilotReviewModal
                         isOpen={showReviewModal}

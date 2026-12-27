@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { SpeakingLobby } from '@/app-ui/speak';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -98,6 +100,8 @@ export default function MobileSpeakingLobby() {
         setIsSearching(false);
         await supabase.from('speaking_queue').delete().eq('user_id', user.id);
     };
+
+    if (APP_UI) return <SpeakingLobby searching={isSearching} seconds={searchTime} onFind={handleFindPartner} onCancel={handleCancel} onHistory={() => navigate('/speaking/history')} onBack={() => navigate(-1)} />;
 
     return (
         <div className="flex flex-col min-h-screen bg-background pb-10 overflow-hidden">

@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Subjects } from '@/app-ui/study';
 import { requireExam } from '@/components/requireExam';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -149,6 +151,14 @@ function MobileSubjects() {
         });
         navigate(`/mobile/practice?${params.toString()}`);
     };
+
+    if (APP_UI) {
+        return (
+            <MobileLayout isLoading={loading}>
+                <Subjects exam={activeExam.name} stats={stats} open={selectedSubject} setOpen={setSelectedSubject} about={getSubjectDescription} advice={getStudyGuide} topics={(s) => activeExam.syllabus?.[s]} onPractise={handlePracticeSubject} />
+            </MobileLayout>
+        );
+    }
 
     return (
         <MobileLayout isLoading={loading}>

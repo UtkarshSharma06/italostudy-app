@@ -1,3 +1,7 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { QuestionScreen } from '@/app-ui/question';
+import { LeftWarning, SectionDone, SectionList } from '@/app-ui/mock';
+import { Btn, Cta, Message, Preparing } from '@/app-ui/kit';
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { generateUUID } from '@/lib/uuid';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -967,6 +971,9 @@ export default function MobileSectionedTest() {
     };
 
     if (isLocked) {
+        if (APP_UI) {
+            return <Message icon="lock" title="This mock is open somewhere else" foot={<Cta><Btn onClick={() => window.location.reload()}>Try again</Btn><Btn soft onClick={() => navigate('/mobile/dashboard')}>Back to home</Btn></Cta>}>Close it on your other phone or computer, then try again.</Message>;
+        }
         return (
             <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-8 text-center uppercase tracking-tight">
                 <div className="w-16 h-16 bg-amber-500/10 rounded-[2rem] flex items-center justify-center mb-6 border border-amber-500/20">
@@ -996,6 +1003,9 @@ export default function MobileSectionedTest() {
     }
 
     if (isDisqualified) {
+        if (APP_UI) {
+            return <Message icon="warn" title="This mock was stopped" foot={<Cta><Btn onClick={() => navigate('/mobile/dashboard')}>Back to home</Btn></Cta>}>The exam rules were broken too many times, so it was closed.</Message>;
+        }
         return (
             <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-8 text-center uppercase tracking-tight">
                 <div className="w-16 h-16 bg-rose-500/10 rounded-[2rem] flex items-center justify-center mb-6 border border-rose-500/20 shadow-[0_0_30px_rgba(244,63,94,0.1)]">
@@ -1015,6 +1025,7 @@ export default function MobileSectionedTest() {
         );
     }
 
+    if (isLoading && APP_UI) return <Preparing title="Opening your mock" />;
     if (isLoading) {
         return (
             <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 dark:bg-slate-950 text-center p-8">
@@ -1030,6 +1041,9 @@ export default function MobileSectionedTest() {
     }
 
     if (!currentQuestion || !currentSectionInfo) {
+        if (APP_UI) {
+            return <Message icon="file" title="This mock can’t be opened" foot={<Cta><Btn onClick={() => navigate('/mobile/dashboard')}>Back to home</Btn></Cta>}>We couldn’t find its questions.</Message>;
+        }
         return (
             <div className="flex items-center justify-center min-h-screen bg-slate-950 text-center p-8 uppercase tracking-tight">
                 <div>
@@ -1052,6 +1066,100 @@ export default function MobileSectionedTest() {
     const answeredInSection = sectionQuestions.filter(q => answers[q.id] !== undefined).length;
     const isCurrentQuestionAnswered = currentQuestion && answers[currentQuestion.id] !== undefined;
 
+    const goToSection = (sectionNum: number) => {
+        if (sectionNum === currentSection) return;
+                        
+        // Calculate start index for that section
+        let startIndex = 0;
+        for (let i = 0; i < sectionNum - 1; i++) {
+            startIndex += sections[i].questionCount;
+        }
+                        
+        setCurrentSection(sectionNum);
+        setCurrentQuestionIndex(0);
+        Haptics.impact({ style: ImpactStyle.Medium }).catch(() => { });
+    };
+
+    const timer = (
+        <SectionTimer
+            durationMinutes={(test.exam_type === 'imat-prep' || test.section_timing_mode === 'total') ? test.time_limit_minutes : currentSectionInfo.durationMinutes}
+            onTimeExpired={(test.exam_type === 'imat-prep' || test.section_timing_mode === 'total') ? finishTest : handleSectionTimeExpired}
+            targetEndTimeRef={(test.exam_type === 'imat-prep' || test.section_timing_mode === 'total') ? targetTotalTimeRef : targetSectionTimeRef}
+            warningMinutes={5}
+            onWarning={() => toast({
+                title: "5 Minutes Remaining",
+                description: "Almost out of time!",
+                variant: "default"
+            })}
+        />
+    );
+
+    const proctoring = (
+        <>
+            <Suspense fallback={null}>
+                <ProctoringSystem
+                    testId={id!}
+                    isActive={isProctored && !showProctoringSetup}
+                    onViolationThresholdReached={() => {
+                        setIsDisqualified(true);
+                        toast({
+                            title: "Exam Terminated",
+                            description: "Security protocol violation limit reached.",
+                            variant: "destructive"
+                        });
+                        finishTest();
+                    }}
+                />
+            </Suspense>
+
+            {showProctoringSetup && isProctored && (
+                <Suspense fallback={null}>
+                    <ProctoringSetup
+                        cameraAllowed={cameraAllowed}
+                        isFullscreen={isProctored && !showProctoringSetup}
+                        onPermissionsGranted={requestPermissions}
+                        onEnterFullscreen={enterProctoringFullscreen}
+                        videoStream={videoStream}
+                        aiState={aiState}
+                        setVideoElement={setVideoElement}
+                        onStartExam={() => setShowProctoringSetup(false)}
+                    />
+                </Suspense>
+            )}
+        </>
+    );
+
+    if (APP_UI) {
+        const isImat = Boolean(test.exam_type?.toLowerCase().includes('imat'));
+        const last = currentQuestionIndex >= sectionQuestions.length - 1;
+        return (
+            <>
+                {!showProctoringSetup && (
+                    <QuestionScreen
+                        timer={timer} heading={currentSectionInfo.name} quiet={showConfirmModal}
+                        q={currentQuestion} at={safeQuestionIdx} total={sectionQuestions.length} answer={answers[currentQuestion.id]} onAnswer={handleAnswerSelect}
+                        locked={completedSections.includes(currentSection)} onFlag={toggleFlag} onSave={handleBookmark} onReport={handleReport}
+                        saveOff={currentQuestion.is_saved && currentQuestion.is_reported_by_user && !currentQuestion.is_corrected}
+                        groups={[{ items: sectionQuestions.map((q, index) => ({ index, answered: answers[q.id] !== undefined, flagged: flaggedQuestions.has(q.id), current: index === currentQuestionIndex })) }]}
+                        onPick={setCurrentQuestionIndex}
+                        sheetTop={<SectionList sections={sections} current={currentSection} done={completedSections} locked={isImat ? false : Boolean(test.is_sections_locked)} onPick={goToSection} />}
+                        onBack={handlePrevious}
+                        next={last ? { label: isImat ? 'Next section' : 'Finish section', run: isImat ? completeSection : requestSectionComplete } : { label: 'Next', run: handleNext }}
+                        finishing={isSubmitting}
+                    >
+                        {showConfirmModal && (
+                            <SectionDone at={currentSection} of={sections.length} name={currentSectionInfo.name} next={sections[currentSection]?.name}
+                                answered={answeredInSection} skipped={sectionQuestions.length - answeredInSection} marked={sectionQuestions.filter(q => flaggedQuestions.has(q.id)).length}
+                                locks={!isImat} busy={isSubmitting} onNext={completeSection} onStay={() => setShowConfirmModal(false)} />
+                        )}
+                    </QuestionScreen>
+                )}
+                <LeftWarning open={showWarning} count={infractions} onClose={() => setShowWarning(false)} />
+                {proctoring}
+            </>
+        );
+    }
+
     return (
         <div className="flex flex-col min-h-screen bg-background pb-24 relative">
             {!showProctoringSetup && !isDisqualified && (
@@ -1067,17 +1175,7 @@ export default function MobileSectionedTest() {
                             Section {currentSection} • {currentSectionInfo.questionCount} Questions • {currentSectionInfo.durationMinutes}m
                         </p>
                     </div>
-                    <SectionTimer
-                        durationMinutes={(test.exam_type === 'imat-prep' || test.section_timing_mode === 'total') ? test.time_limit_minutes : currentSectionInfo.durationMinutes}
-                        onTimeExpired={(test.exam_type === 'imat-prep' || test.section_timing_mode === 'total') ? finishTest : handleSectionTimeExpired}
-                        targetEndTimeRef={(test.exam_type === 'imat-prep' || test.section_timing_mode === 'total') ? targetTotalTimeRef : targetSectionTimeRef}
-                        warningMinutes={5}
-                        onWarning={() => toast({
-                            title: "5 Minutes Remaining",
-                            description: "Almost out of time!",
-                            variant: "default"
-                        })}
-                    />
+                    {timer}
                 </div>
 
                 {/* Progress bar */}
@@ -1235,19 +1333,7 @@ export default function MobileSectionedTest() {
                     currentQuestionIndex={currentQuestionIndex}
                     onNavigate={(idx) => setCurrentQuestionIndex(idx)}
                     isSectionsLocked={test.exam_type?.toLowerCase().includes('imat') ? false : test.is_sections_locked}
-                    onSectionClick={(sectionNum) => {
-                        if (sectionNum === currentSection) return;
-                        
-                        // Calculate start index for that section
-                        let startIndex = 0;
-                        for (let i = 0; i < sectionNum - 1; i++) {
-                            startIndex += sections[i].questionCount;
-                        }
-                        
-                        setCurrentSection(sectionNum);
-                        setCurrentQuestionIndex(0);
-                        Haptics.impact({ style: ImpactStyle.Medium }).catch(() => { });
-                    }}
+                    onSectionClick={goToSection}
                 />
 
                 {/* Section Stats */}
@@ -1378,36 +1464,7 @@ export default function MobileSectionedTest() {
                 </DialogContent>
             </Dialog>
 
-            <Suspense fallback={null}>
-                <ProctoringSystem
-                    testId={id!}
-                    isActive={isProctored && !showProctoringSetup}
-                    onViolationThresholdReached={() => {
-                        setIsDisqualified(true);
-                        toast({
-                            title: "Exam Terminated",
-                            description: "Security protocol violation limit reached.",
-                            variant: "destructive"
-                        });
-                        finishTest();
-                    }}
-                />
-            </Suspense>
-
-            {showProctoringSetup && isProctored && (
-                <Suspense fallback={null}>
-                    <ProctoringSetup
-                        cameraAllowed={cameraAllowed}
-                        isFullscreen={isProctored && !showProctoringSetup}
-                        onPermissionsGranted={requestPermissions}
-                        onEnterFullscreen={enterProctoringFullscreen}
-                        videoStream={videoStream}
-                        aiState={aiState}
-                        setVideoElement={setVideoElement}
-                        onStartExam={() => setShowProctoringSetup(false)}
-                    />
-                </Suspense>
-            )}
+            {proctoring}
 
             <ReportQuestionDialog
                 isOpen={showReportDialog}

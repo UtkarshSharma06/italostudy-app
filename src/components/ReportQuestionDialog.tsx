@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { ReportSheet } from '@/app-ui/dialogs';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -45,6 +47,13 @@ export function ReportQuestionDialog({ onReport, trigger, isOpen, onOpenChange }
             setIsSubmitting(false);
         }
     };
+
+    if (APP_UI) {
+        return (
+            <ReportSheet open={Boolean(isOpen)} onClose={() => onOpenChange?.(false)} reasons={REASONS} reason={selectedReason} setReason={setSelectedReason}
+                details={details} setDetails={setDetails} busy={isSubmitting} onSend={handleSubmit} />
+        );
+    }
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>

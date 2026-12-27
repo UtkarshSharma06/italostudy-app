@@ -1,5 +1,8 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { planItem, PlansPage } from '@/app-ui/pay';
+import { Loading } from '@/app-ui/kit';
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Check, X, Zap, Sparkles, Brain, ArrowRight, ShieldCheck,
@@ -58,6 +61,7 @@ export default function MobilePricing() {
     const { user, profile, refreshProfile } = useAuth() as any;
     const { expiryDate, isExplorer } = usePlanAccess();
     const navigate = useNavigate();
+    const location = useLocation();
     const { toast } = useToast();
     const { formatPrice, getRegionalPrice } = useCurrency();
     const [isUpdating, setIsUpdating] = useState<string | null>(null);
@@ -131,6 +135,7 @@ export default function MobilePricing() {
         return formatPrice(info.amount, info.currency);
     };
 
+    if ((isConfigLoading || !config) && APP_UI) return <Loading />;
     if (isConfigLoading || !config) {
         return (
             <MobileLayout isLoading={true}>
@@ -181,6 +186,37 @@ export default function MobilePricing() {
             answer: "You can cancel anytime from your dashboard settings. Your access will continue until the end of your current billing period."
         }
     ];
+
+    const checkout = checkoutPlan && (
+        <CheckoutModal
+            isOpen={showCheckout}
+            onClose={() => setShowCheckout(false)}
+            planId={checkoutPlan.id}
+            planName={checkoutPlan.name}
+            amount={getPlanCycle(checkoutPlan)?.price ?? (billingCycle === 'monthly' ? checkoutPlan.monthlyPrice : checkoutPlan.quarterlyPrice)}
+            currency="EUR"
+            regionalPrices={getPlanCycle(checkoutPlan)?.regionalPrices || checkoutPlan.regionalPrices}
+            billingCycle={billingCycle}
+            durationValue={getPlanCycle(checkoutPlan)?.durationValue}
+            durationUnit={getPlanCycle(checkoutPlan)?.durationUnit}
+            isOneTime={Boolean(getPlanCycle(checkoutPlan)?.isOneTime || checkoutPlan.id === 'global_plus')}
+        />
+    );
+
+    if (APP_UI) {
+        const money = { formatPrice, getRegionalPrice, mode: config.mode, comparison: config.comparison };
+        const months = billingCycle === 'monthly' ? 1 : 3;
+        return (
+            <>
+                <PlansPage
+                    onBack={() => navigate(-1)} busy={isUpdating} first={location.state?.plan} onBuy={handlePlanSelect} onCourses={() => navigate('/courses')}
+                    cycles={[{ id: 'monthly', label: 'Monthly' }, { id: 'quarterly', label: '3 months' }]} cycle={billingCycle} setCycle={(id) => setBillingCycle(id as any)}
+                    items={basePlans.map((p: any) => ({ ...planItem(p, getPlanCycle(p) || { price: months === 1 ? p.monthlyPrice : p.quarterlyPrice, regionalPrices: p.regionalPrices, durationValue: months, durationUnit: 'months' }, money), current: profile?.selected_plan === p.id }))}
+                />
+                {checkout}
+            </>
+        );
+    }
 
     return (
         <MobileLayout>
@@ -412,21 +448,7 @@ export default function MobilePricing() {
                 </main>
 
                 {
-                    checkoutPlan && (
-                        <CheckoutModal
-                            isOpen={showCheckout}
-                            onClose={() => setShowCheckout(false)}
-                            planId={checkoutPlan.id}
-                            planName={checkoutPlan.name}
-                            amount={getPlanCycle(checkoutPlan)?.price ?? (billingCycle === 'monthly' ? checkoutPlan.monthlyPrice : checkoutPlan.quarterlyPrice)}
-                            currency="EUR"
-                            regionalPrices={getPlanCycle(checkoutPlan)?.regionalPrices || checkoutPlan.regionalPrices}
-                            billingCycle={billingCycle}
-                            durationValue={getPlanCycle(checkoutPlan)?.durationValue}
-                            durationUnit={getPlanCycle(checkoutPlan)?.durationUnit}
-                            isOneTime={Boolean(getPlanCycle(checkoutPlan)?.isOneTime || checkoutPlan.id === 'global_plus')}
-                        />
-                    )
+                    checkout
                 }
             </div>
         </MobileLayout>

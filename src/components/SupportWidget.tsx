@@ -38,12 +38,17 @@ interface Message {
     created_at: string;
 }
 
-export default function SupportWidget() {
+/** The app opens this from its menu instead of a floating button, so it passes `open` and shows the count itself. */
+interface Props { open?: boolean; onOpenChange?: (open: boolean) => void; onUnread?: (count: number) => void }
+
+export default function SupportWidget({ open, onOpenChange, onUnread }: Props = {}) {
     const { user } = useAuth();
     const { toast } = useToast();
     const location = useLocation();
     const isPlayerPage = location.pathname.includes('/courses/');
-    const [isOpen, setIsOpen] = useState(false);
+    const [selfOpen, setSelfOpen] = useState(false);
+    const isOpen = open ?? selfOpen;
+    const setIsOpen = onOpenChange ?? setSelfOpen;
     
     const [view, setView] = useState<'main' | 'new-ticket' | 'topic-list' | 'topic-detail' | 'ticket-list' | 'ticket-detail'>('main');
     
@@ -62,6 +67,7 @@ export default function SupportWidget() {
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     const unreadCount = tickets.filter(t => t.has_unread_admin_reply && t.status === 'open').length;
+    useEffect(() => { onUnread?.(unreadCount); }, [unreadCount, onUnread]);
 
     useEffect(() => {
         if (user) {
@@ -528,7 +534,7 @@ export default function SupportWidget() {
                 </AnimatePresence>
             
             {/* Floating Button */}
-            <div className={`fixed bottom-[100px] right-4 md:bottom-6 md:right-6 z-[9999] ${isPlayerPage ? 'hidden md:block' : ''}`}>
+            {open === undefined && <div className={`fixed bottom-[100px] right-4 md:bottom-6 md:right-6 z-[9999] ${isPlayerPage ? 'hidden md:block' : ''}`}>
                 <div className="relative">
                     <Button 
                         onClick={() => setIsOpen(!isOpen)}
@@ -543,7 +549,7 @@ export default function SupportWidget() {
                         </div>
                     )}
                 </div>
-            </div>
+            </div>}
         </>
     );
 }

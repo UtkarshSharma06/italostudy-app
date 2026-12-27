@@ -1128,7 +1128,7 @@ export default function Settings() {
 
                     {/* App Footer Info */}
                     <div className="text-center pb-12">
-                        <p className="text-[9px] font-black text-slate-300 dark:text-white/10 uppercase tracking-[0.4em]">Protocol Version 2.2.0</p>
+                        <p className="text-[9px] font-black text-slate-300 dark:text-white/10 uppercase tracking-[0.4em]">Protocol Version 2.0.4</p>
                     </div>
                 </div>
             </div>

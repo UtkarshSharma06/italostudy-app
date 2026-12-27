@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Notices } from '@/app-ui/notices';
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -81,6 +83,25 @@ const MobileNotifications = () => {
         }
     }, [selectedNotif?.id, user?.id]);
 
+    const detail = selectedNotif && (
+        <NotificationView
+            isOpen={!!selectedNotif}
+            onClose={() => setSelectedNotif(null)}
+            title={selectedNotif.title || "Announcement"}
+            content={selectedNotif.content_html}
+            content_type={selectedNotif.content_type}
+            image_url={selectedNotif.image_url}
+            created_at={selectedNotif.created_at}
+            short_description={selectedNotif.short_description || ''}
+            show_minimal={selectedNotif.show_minimal}
+            button_label={selectedNotif.button_label}
+            link_url={selectedNotif.link_url}
+            link_type={selectedNotif.link_type}
+        />
+    );
+
+    if (APP_UI) return <MobileLayout isLoading={isLoading}><Notices list={notifications} onOpen={setSelectedNotif} onBack={() => navigate(-1)} />{detail}</MobileLayout>;
+
     return (
         <MobileLayout isLoading={isLoading} hideHeader={true}>
             <div className="flex flex-col min-h-full bg-background pb-10 animate-in fade-in duration-500">
@@ -156,22 +177,7 @@ const MobileNotifications = () => {
             </div>
 
             {/* Detail View */}
-            {selectedNotif && (
-                <NotificationView
-                    isOpen={!!selectedNotif}
-                    onClose={() => setSelectedNotif(null)}
-                    title={selectedNotif.title || "Announcement"}
-                    content={selectedNotif.content_html}
-                    content_type={selectedNotif.content_type}
-                    image_url={selectedNotif.image_url}
-                    created_at={selectedNotif.created_at}
-                    short_description={selectedNotif.short_description || ''}
-                    show_minimal={selectedNotif.show_minimal}
-                    button_label={selectedNotif.button_label}
-                    link_url={selectedNotif.link_url}
-                    link_type={selectedNotif.link_type}
-                />
-            )}
+            {detail}
         </div>
         </MobileLayout>
     );

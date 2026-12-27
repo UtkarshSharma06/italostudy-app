@@ -1,4 +1,5 @@
-import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { Mocks } from '@/app-ui/mocks';
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -278,6 +279,7 @@ export default function MobileMockExams() {
         series: series.length
     }), [sessions, series]);
 
+    if (isLoading && APP_UI) return <MobileLayout isLoading><div /></MobileLayout>;
     if (isLoading) {
         return (
             <div className="min-h-screen bg-background p-4 space-y-6">
@@ -285,6 +287,127 @@ export default function MobileMockExams() {
                 <div className="mx-2 bg-secondary/20 rounded-2xl border border-border/50 p-4 h-14 animate-pulse" />
                 <MockExamSkeleton />
             </div>
+        );
+    }
+
+    const openAgain = (session: any, e: { stopPropagation: () => void }) => {
+        e.stopPropagation();
+        if (session.isLive || session.isUpcoming) {
+            const action = () => navigate(`/mobile/waiting-room/${session.id}`);
+            handleActionWithReview(action);
+        } else {
+            const action = () => {
+                const params = new URLSearchParams({
+                    session_id: session.id,
+                    exam_type: session.exam_type
+                });
+                navigate(`/mobile/mock-guidelines?${params.toString()}`);
+            };
+            handleActionWithReview(action);
+        }
+    };
+
+    const openResult = (session: any, e: { stopPropagation: () => void }) => {
+        e.stopPropagation();
+        if (latestAttempts[session.id]) {
+            navigate(`/mobile/results/${latestAttempts[session.id]}`);
+        }
+    };
+
+    const openMock = (session: any, e: { stopPropagation: () => void }) => {
+        e.stopPropagation();
+        if (isRestrictedPlan && !session.is_explorer_allowed) {
+            setIsUpgradeModalOpen(true);
+            return;
+        }
+
+        if (hasReachedMockLimit()) {
+            setIsUpgradeModalOpen(true);
+            return;
+        }
+
+        if (activeTest) {
+            const examConfig = allExams[activeTest.exam_type];
+            const isSectioned = !!(examConfig && examConfig.sections && examConfig.sections.length > 1);
+
+            toast({
+                title: "Active Test in Progress",
+                description: `Finish ${activeTest.subject} first!`,
+                variant: "destructive",
+                action: (
+                    <ToastAction
+                        altText="Resume Test"
+                        onClick={() => navigate(isSectioned ? `/mobile/sectioned-test/${activeTest.id}` : `/mobile/test/${activeTest.id}`)}
+                    >
+                        Resume
+                    </ToastAction>
+                ),
+            });
+            return;
+        }
+
+        if (session.isPast) {
+            const action = () => {
+                const params = new URLSearchParams({
+                    session_id: session.id,
+                    exam_type: session.exam_type
+                });
+                navigate(`/mobile/mock-guidelines?${params.toString()}`);
+            };
+            handleActionWithReview(action);
+        } else if (registrations.includes(session.id) || (session.isLive || session.isUpcoming)) {
+            const action = () => navigate(`/mobile/waiting-room/${session.id}`);
+            handleActionWithReview(action);
+        } else {
+            handleRegisterWithReview(session.id);
+        }
+    };
+
+    const dialogs = (
+        <Suspense fallback={null}>
+            <UpgradeModal
+                isOpen={isUpgradeModalOpen}
+                onClose={() => setIsUpgradeModalOpen(false)}
+                title="Premium Access Required"
+                description="Mock Exams are reserved for PRO members. Upgrade your plan to continue."
+                feature="Full Exams"
+            />
+
+            <TrustpilotReviewModal
+                isOpen={showReviewModal}
+                onClose={() => setShowReviewModal(false)}
+                onSuccess={() => {
+                    setShowReviewModal(false);
+                    fetchCollectorSettings(); // Refresh status
+                    if (pendingAction) {
+                        pendingAction();
+                        setPendingAction(null);
+                    }
+                }}
+            />
+
+            <SeriesScheduleModal 
+                isOpen={isScheduleModalOpen} 
+                onClose={() => setIsScheduleModalOpen(false)} 
+                series={selectedSeries} 
+            />
+        </Suspense>
+    );
+
+    if (APP_UI) {
+        const tap = { stopPropagation: () => { } };
+        return (
+            <MobileLayout isLoading={isLoading}>
+                <Mocks
+                    tab={activeTab} setTab={setActiveTab} counts={counts} isExplorer={!isPlanLoading && isExplorer} used={mockAttempts} upgrade={openPricingModal} outOfMocks={hasReachedMockLimit()}
+                    series={series} openSeries={selectedSeries} setSeries={setSelectedSeries} onSchedule={() => setIsScheduleModalOpen(true)}
+                    sessions={filteredSessions} exams={allExams} left={formatCountdown} isShut={(s) => isRestrictedPlan && !s.is_explorer_allowed} isJoined={(s) => registrations.includes(s.id)}
+                    taken={(s) => (sessionAttempts[s.id] || 0) > 0} busy={isRegistering}
+                    onShut={() => setIsUpgradeModalOpen(true)} onOpen={(s) => openMock(s, tap)} onAgain={(s) => openAgain(s, tap)} onResult={(s) => openResult(s, tap)}
+                >
+                    {dialogs}
+                </Mocks>
+            </MobileLayout>
         );
     }
 
@@ -578,34 +701,14 @@ export default function MobileMockExams() {
                                                 ) : (sessionAttempts[session.id] || 0) > 0 ? (
                                                     <>
                                                         <Button
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                if (session.isLive || session.isUpcoming) {
-                                                                    const action = () => navigate(`/mobile/waiting-room/${session.id}`);
-                                                                    handleActionWithReview(action);
-                                                                } else {
-                                                                    const action = () => {
-                                                                        const params = new URLSearchParams({
-                                                                            session_id: session.id,
-                                                                            exam_type: session.exam_type
-                                                                        });
-                                                                        navigate(`/mobile/mock-guidelines?${params.toString()}`);
-                                                                    };
-                                                                    handleActionWithReview(action);
-                                                                }
-                                                            }}
+                                                            onClick={(e) => openAgain(session, e)}
                                                             className="flex-1 h-14 rounded-2xl font-black text-[9px] uppercase tracking-[0.2em] shadow-lg bg-indigo-50/50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-500/30 flex items-center justify-center gap-1.5"
                                                         >
                                                             <RotateCcw className="w-3.5 h-3.5" />
                                                             {session.isLive || session.isUpcoming ? 'Enter Room' : 'Reattempt'}
                                                         </Button>
                                                         <Button
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                if (latestAttempts[session.id]) {
-                                                                    navigate(`/mobile/results/${latestAttempts[session.id]}`);
-                                                                }
-                                                            }}
+                                                            onClick={(e) => openResult(session, e)}
                                                             className="flex-1 h-14 rounded-2xl font-black text-[9px] uppercase tracking-[0.2em] shadow-lg bg-indigo-600 text-white flex items-center justify-center gap-1.5"
                                                         >
                                                             <Target className="w-3.5 h-3.5" />
@@ -615,54 +718,7 @@ export default function MobileMockExams() {
                                                 ) : (
                                                     <Button
                                                         disabled={isRegistering === session.id}
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            if (isRestrictedPlan && !session.is_explorer_allowed) {
-                                                                setIsUpgradeModalOpen(true);
-                                                                return;
-                                                            }
-
-                                                            if (hasReachedMockLimit()) {
-                                                                setIsUpgradeModalOpen(true);
-                                                                return;
-                                                            }
-
-                                                            if (activeTest) {
-                                                                const examConfig = allExams[activeTest.exam_type];
-                                                                const isSectioned = !!(examConfig && examConfig.sections && examConfig.sections.length > 1);
-
-                                                                toast({
-                                                                    title: "Active Test in Progress",
-                                                                    description: `Finish ${activeTest.subject} first!`,
-                                                                    variant: "destructive",
-                                                                    action: (
-                                                                        <ToastAction
-                                                                            altText="Resume Test"
-                                                                            onClick={() => navigate(isSectioned ? `/mobile/sectioned-test/${activeTest.id}` : `/mobile/test/${activeTest.id}`)}
-                                                                        >
-                                                                            Resume
-                                                                        </ToastAction>
-                                                                    ),
-                                                                });
-                                                                return;
-                                                            }
-
-                                                            if (session.isPast) {
-                                                                const action = () => {
-                                                                    const params = new URLSearchParams({
-                                                                        session_id: session.id,
-                                                                        exam_type: session.exam_type
-                                                                    });
-                                                                    navigate(`/mobile/mock-guidelines?${params.toString()}`);
-                                                                };
-                                                                handleActionWithReview(action);
-                                                            } else if (registrations.includes(session.id) || (session.isLive || session.isUpcoming)) {
-                                                                const action = () => navigate(`/mobile/waiting-room/${session.id}`);
-                                                                handleActionWithReview(action);
-                                                            } else {
-                                                                handleRegisterWithReview(session.id);
-                                                            }
-                                                        }}
+                                                        onClick={(e) => openMock(session, e)}
                                                         className={`w-full h-14 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-lg flex items-center justify-center gap-2 ${hasReachedMockLimit()
                                                             ? 'bg-secondary/50 text-muted-foreground border border-border/50 cursor-not-allowed opacity-70'
                                                             : (registrations.includes(session.id) || (session.isLive || session.isUpcoming))
@@ -699,34 +755,7 @@ export default function MobileMockExams() {
 
             </div>
 
-            <Suspense fallback={null}>
-                <UpgradeModal
-                    isOpen={isUpgradeModalOpen}
-                    onClose={() => setIsUpgradeModalOpen(false)}
-                    title="Premium Access Required"
-                    description="Mock Exams are reserved for PRO members. Upgrade your plan to continue."
-                    feature="Full Exams"
-                />
-
-                <TrustpilotReviewModal
-                    isOpen={showReviewModal}
-                    onClose={() => setShowReviewModal(false)}
-                    onSuccess={() => {
-                        setShowReviewModal(false);
-                        fetchCollectorSettings(); // Refresh status
-                        if (pendingAction) {
-                            pendingAction();
-                            setPendingAction(null);
-                        }
-                    }}
-                />
-
-                <SeriesScheduleModal 
-                    isOpen={isScheduleModalOpen} 
-                    onClose={() => setIsScheduleModalOpen(false)} 
-                    series={selectedSeries} 
-                />
-            </Suspense>
+            {dialogs}
         </MobileLayout>
     );
 }

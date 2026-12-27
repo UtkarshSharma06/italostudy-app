@@ -1,3 +1,6 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Btn, Cta, Message, Preparing } from '@/app-ui/kit';
+import { Analysis } from '@/app-ui/practice';
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -136,12 +139,14 @@ export default function DetailedAnalysis({ hideLayout = false }: { hideLayout?: 
     };
   }, [test, questions, allExams, activeExam]);
 
+  if (loading && APP_UI) return <Preparing title="Opening your analysis" />;
   if (loading) return (
     <div className="min-h-screen bg-[#f5f6fb] p-8">
       <AnalyticsSkeleton />
     </div>
   );
 
+  if (APP_UI && (!test || !questions.length)) return <Message icon="bars" title="Nothing to show yet" foot={<Cta><Btn onClick={() => navigate(-1)}>Go back</Btn></Cta>}>This test has no answers to look at.</Message>;
   if (!test || !questions.length) return (
     <Layout>
       <div className="max-w-4xl mx-auto px-4 py-10 text-center">
@@ -151,6 +156,25 @@ export default function DetailedAnalysis({ hideLayout = false }: { hideLayout?: 
   );
 
   const { intervalStats, overall } = processedData;
+
+  const topicMap = new Map<string, { correct: number; incorrect: number; skipped: number }>();
+  questions.forEach(q => {
+    const key = q.topic || q.section_name || q.subject || 'General';
+    const prev = topicMap.get(key) || { correct: 0, incorrect: 0, skipped: 0 };
+    if (q.user_answer === null) prev.skipped++;
+    else if (q.user_answer === q.correct_index) prev.correct++;
+    else prev.incorrect++;
+    topicMap.set(key, prev);
+  });
+
+  if (APP_UI) {
+    const share = (s: { correct: number; incorrect: number }) => s.correct / (s.correct + s.incorrect || 1);
+    return (
+      <Analysis title={test.subject && test.subject !== 'All Subjects' ? test.subject : 'More detail'} onBack={() => navigate(-1)}
+        tab={activeTab} setTab={setActiveTab} mode={chartMode} setMode={setChartMode} intervals={intervalStats} overall={overall} total={test.total_questions}
+        topics={[...topicMap.entries()].sort((a, b) => share(b[1]) - share(a[1]))} />
+    );
+  }
 
   function CustomTooltip({ active, payload, label }: any) {
     if (active && payload && payload.length) {
@@ -193,16 +217,6 @@ export default function DetailedAnalysis({ hideLayout = false }: { hideLayout?: 
   }
 
   function MainContent() {
-    const topicMap = new Map<string, { correct: number; incorrect: number; skipped: number }>();
-    questions.forEach(q => {
-      const key = q.topic || q.section_name || q.subject || 'General';
-      const prev = topicMap.get(key) || { correct: 0, incorrect: 0, skipped: 0 };
-      if (q.user_answer === null) prev.skipped++;
-      else if (q.user_answer === q.correct_index) prev.correct++;
-      else prev.incorrect++;
-      topicMap.set(key, prev);
-    });
-
     const maxMark = Math.max(...intervalStats.map(i => i.marks), 1);
     const maxCum = Math.max(...intervalStats.map(i => i.cumMarks), 1);
 

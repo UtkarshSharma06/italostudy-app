@@ -1,4 +1,5 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { CourseList } from '@/app-ui/courses';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -214,6 +215,16 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
         displayCourses = completedCourses;
     } else if (activeTab === 'Wishlist') {
         displayCourses = wishlistCourses;
+    }
+
+    if (APP_UI) {
+        return (
+            <CourseList tab={activeTab} setTab={setActiveTab} search={search} setSearch={setSearch} sort={sortBy} setSort={(s) => setSortBy(s as any)} loading={isLoading} count={displayCourses.length}
+                rows={displayCourses.map((c) => <CourseCard key={c.id} course={c} variant={(activeTab === 'My Batches' || activeTab === 'Completed') ? 'batch' : 'default'} />)}
+                picks={(activeTab === 'My Batches' || (activeTab === 'All Courses' && displayCourses.length > recommendedCourses.length)) && recommendedCourses.length > 0 ? recommendedCourses.map((c) => <CourseCard key={c.id} course={c} />) : null}
+                offer={isBannerVisible && <GlobalPlusUpsell subtitle="Every course and book for one year" onDismiss={() => { setIsBannerVisible(false); sessionStorage.setItem('hideCourseBanner', 'true'); }} />}
+            />
+        );
     }
 
     const content = (

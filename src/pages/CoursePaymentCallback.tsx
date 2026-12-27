@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Paid } from '@/app-ui/pay';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -207,6 +209,23 @@ export default function CoursePaymentCallback() {
         setTimeout(() => setCopied(false), 2000);
     };
 
+    const goOn = () => {
+        if (uiStatus === 'success') navigate(courseId ? `/courses/${courseId}` : '/courses');
+        else if (uiStatus === 'pending') navigate('/courses');
+        else navigate('/courses');
+    };
+
+    if (APP_UI) {
+        return (
+            <Paid
+                state={uiStatus} id={orderId} copied={copied} onCopy={copyId} onClick={goOn} steps={['Payment received', 'Checked with the bank', 'Course opened'].map((text, i) => ({ text, done: stepDone[i] }))}
+                title={{ loading: 'Checking your payment', success: 'Your course is ready', pending: 'Your payment needs a few more minutes', error: pollStatus === 'cancelled' ? 'Payment cancelled' : 'We couldn’t confirm your payment' }[uiStatus]}
+                text={{ loading: 'Keep this page open.', success: 'All lessons and files are open now.', pending: 'You don’t have to do anything. If the course isn’t open soon, write to info@italostudy.com with the number below.', error: errorMsg || 'Write to info@italostudy.com with the number below.' }[uiStatus]}
+                button={uiStatus === 'loading' ? undefined : uiStatus === 'success' ? 'Open my course' : 'See my courses'}
+            />
+        );
+    }
+
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/50 flex flex-col relative overflow-hidden">
             {/* Background blobs */}
@@ -377,11 +396,7 @@ export default function CoursePaymentCallback() {
                             {uiStatus !== 'loading' && (
                                 <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="space-y-2">
                                     <button
-                                        onClick={() => {
-                                            if (uiStatus === 'success') navigate(courseId ? `/courses/${courseId}` : '/courses');
-                                            else if (uiStatus === 'pending') navigate('/courses');
-                                            else navigate('/courses');
-                                        }}
+                                        onClick={goOn}
                                         className={`w-full py-3.5 rounded-xl font-black text-sm uppercase tracking-widest flex items-center justify-center gap-2 group transition-all ${
                                             uiStatus === 'success' ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-100'
                                             : uiStatus === 'pending' ? 'bg-amber-500 hover:bg-amber-600 text-white'

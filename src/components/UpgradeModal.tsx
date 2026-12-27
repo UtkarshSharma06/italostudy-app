@@ -1,4 +1,5 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PlanSheet } from '@/app-ui/dialogs';
 import { PlanNotice } from '@/components/PlanNotice';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -34,6 +35,15 @@ export function UpgradeModal({
         openPricingModal();
     };
 
+    if (APP_UI) {
+        const [heading, text] = {
+            'Unlimited Practice': ['That’s your practice for today', 'New free questions arrive tomorrow.'],
+            'Full Exams': ['This mock isn’t in your plan', 'The free plan has one mock.'],
+            'Full Learning Academy': ['This lesson isn’t in your plan', 'The free plan has the first lessons of each subject.'],
+            'Deep Logic Explanations': ['Explanations aren’t in your plan', 'You can still see your answer and the right one for every question.'],
+        }[feature || ''] || ['Not in your plan', 'Your plan doesn’t include this.'];
+        return <PlanSheet open={isOpen} onClose={onClose} title={heading}>{text}</PlanSheet>;
+    }
     if (!PURCHASES_ENABLED) return <PlanNotice isOpen={isOpen} onClose={onClose} />;
 
     return (

@@ -1,4 +1,3 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -77,10 +76,6 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
         }, 300);
     };
 
-    // The app has no store, and the marketing site links to pricing, so both stay on the web.
-    const webOnlyPaths = ['/bookstore', '/resources', '/exams'];
-    const visibleInApp = (item: { path: string }) => PURCHASES_ENABLED || !webOnlyPaths.includes(item.path);
-
     const mainActions = [
         { icon: Disc, label: 'Practice', sub: 'Practice Questions', path: '/mobile/practice', color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-100 dark:bg-indigo-500/20' },
         { icon: Target, label: 'Mock Exams', sub: 'Test your preparation', path: '/mobile/mock-exams', color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-100 dark:bg-rose-500/20' },
@@ -88,7 +83,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
         { icon: ShoppingBag, label: 'Book Store', sub: purchasedBooks.length > 0 ? `${purchasedBooks.length} owned · Guides & Mock Packs` : '20% OFF · Guides & Mock Packs', path: '/bookstore', color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-100 dark:bg-purple-500/20', isStore: true },
         { icon: GraduationCap, label: 'Courses', sub: 'Video Lectures', path: '/courses', color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-100 dark:bg-blue-500/20' },
         { icon: Brain, customIcon: '/doubtster-icon.svg', label: 'Doubtster', sub: 'Coming Soon · Official AI Partner', path: '/mobile/Doubtster', color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-100 dark:bg-blue-500/20', isPartner: true, isComingSoon: true },
-    ].filter(visibleInApp);
+    ];
 
     const learningActions = [
         { icon: BookOpen, label: 'Subjects', sub: 'Explore all topics', path: '/mobile/subjects', color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-100 dark:bg-indigo-500/20' },
@@ -96,7 +91,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
         { icon: ClipboardList, label: 'Exams', sub: 'Past year papers', path: '/exams', color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-100 dark:bg-rose-500/20' },
         { icon: History, label: 'History', sub: 'Your activity', path: '/mobile/history', color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-100 dark:bg-emerald-500/20' },
         { icon: Bookmark, label: 'Bookmarks', sub: 'Saved content', path: '/mobile/bookmarks', color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-100 dark:bg-blue-500/20' },
-    ].filter(visibleInApp);
+    ];
 
     return (
         <Sheet open={isOpen} onOpenChange={onOpenChange}>
@@ -259,7 +254,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
                 {/* --- FIXED BOTTOM ACTIONS --- */}
                 <div className="shrink-0 pb-4 pt-1 bg-[#f8f9fc] dark:bg-slate-950 relative z-20">
                     {/* PREMIUM BANNER */}
-                    {PURCHASES_ENABLED && profile?.selected_plan === 'explorer' && !isGlobalPlus && (
+                    {profile?.selected_plan === 'explorer' && !isGlobalPlus && (
                         <button
                             onClick={() => { onOpenChange(false); openPricingModal(); }}
                             className="bg-gradient-to-br from-[#1a0b38] to-[#2b1654] rounded-[20px] p-3 mx-8 shadow-xl shadow-indigo-900/10 flex items-center gap-3 text-left relative overflow-hidden group w-[calc(100%-4rem)]"
@@ -296,7 +291,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({ isOpen, onOpenChange }) =
 
                     {/* FOOTER */}
                     <div className="px-6 pt-5 pb-2 flex justify-between items-end relative opacity-60">
-                        <p className="text-[9px] font-bold text-slate-400">v2.2.0 &bull; You're all set!</p>
+                        <p className="text-[9px] font-bold text-slate-400">v2.0.4 &bull; You're all set!</p>
                         {/* Decorative mountain graphic */}
                         <svg width="80" height="32" viewBox="0 0 100 40" fill="none" className="absolute bottom-2 right-0 opacity-20">
                             <path d="M50 40L75 15L100 40H50Z" fill="#94a3b8"/>

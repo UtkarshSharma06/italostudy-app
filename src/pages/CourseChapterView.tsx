@@ -5,7 +5,9 @@
  *         Everyone can browse — non-enrolled see lock icon on videos
  * Player: Netflix-style fixed overlay — video fits viewport, close button always clickable
  */
-import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { Lessons } from '@/app-ui/courses';
+import { Loading } from '@/app-ui/kit';
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
@@ -136,6 +138,7 @@ export default function CourseChapterView({ isMobileLayout }: { isMobileLayout?:
         }
     };
 
+    if ((isLoading || accessLoading) && APP_UI) return <Loading />;
     if (isLoading || accessLoading) {
         const loader = (
             <div className="flex flex-col items-center justify-center min-h-screen gap-4">
@@ -158,6 +161,26 @@ export default function CourseChapterView({ isMobileLayout }: { isMobileLayout?:
         id: l.id, title: l.title, videoId: l.youtube_video_id, poster: l.thumbnail_url, seconds: l.duration_seconds,
         locked: !hasAccess && !l.is_preview, done: completedLectures.has(l.id),
     }));
+
+    const player = IS_NATIVE_APP && activeLecture && (
+        <LessonPlayer
+            lessons={playerLessons}
+            currentId={activeLecture.id}
+            heading={[subjectTitle, chapter?.title].filter(Boolean).join(', ')}
+            onSelect={(id) => { const lec = lectures.find(l => l.id === id); if (lec) handleLectureClick(lec); }}
+            onDone={hasAccess ? (id) => { const lec = lectures.find(l => l.id === id); if (lec) handleMarkComplete(lec); } : undefined}
+            onClose={() => setActiveLecture(null)}
+        />
+    );
+
+    if (APP_UI) {
+        return (
+            <Lessons title={chapter?.title || subjectTitle} tab={activeTab} setTab={setActiveTab} onBack={() => navigate(`/courses/${courseId}/subject/${subjectId}`)} hasAccess={hasAccess}
+                lessons={lectures} done={completedLectures} onPlay={handleLectureClick} notes={pdfs} offer={<CrossSellBanner />}>
+                {player}
+            </Lessons>
+        );
+    }
 
     const Wrapper = isMobileLayout ? ({ children }: { children: React.ReactNode }) => <>{children}</> : ({ children }: { children: React.ReactNode }) => <Layout showFooter={false}>{children}</Layout>;
 
@@ -392,16 +415,7 @@ export default function CourseChapterView({ isMobileLayout }: { isMobileLayout?:
                 - Video constrained to fit viewport (no overflow)
                 - Close button is a direct child of the overlay (always clickable)
             ───────────────────────────────────────────────────────────── */}
-            {IS_NATIVE_APP && activeLecture && (
-                <LessonPlayer
-                    lessons={playerLessons}
-                    currentId={activeLecture.id}
-                    heading={[subjectTitle, chapter?.title].filter(Boolean).join(', ')}
-                    onSelect={(id) => { const lec = lectures.find(l => l.id === id); if (lec) handleLectureClick(lec); }}
-                    onDone={hasAccess ? (id) => { const lec = lectures.find(l => l.id === id); if (lec) handleMarkComplete(lec); } : undefined}
-                    onClose={() => setActiveLecture(null)}
-                />
-            )}
+            {player}
             <AnimatePresence>
                 {!IS_NATIVE_APP && activeLecture && (
                     <motion.div

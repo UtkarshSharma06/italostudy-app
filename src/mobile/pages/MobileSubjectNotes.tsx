@@ -1,4 +1,6 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { SubjectNotes } from '@/app-ui/study';
+import { Skeleton as AppSkeleton } from '@/app-ui/kit';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -108,6 +110,13 @@ export default function MobileSubjectNotes() {
         setTimeout(() => setDownloadingId(null), 2000);
     };
 
+    if (APP_UI) {
+        return (
+            <MobileLayout>
+                {authLoading || isLoading ? <AppSkeleton /> : <SubjectNotes title={subject?.title} chapters={chapters} files={materials} all={isGlobalPlan} busy={downloadingId} onFile={handleMaterialClick} onBack={() => navigate('/mobile/notes')} />}
+            </MobileLayout>
+        );
+    }
     if (authLoading || isLoading) {
         return (
             <MobileLayout>

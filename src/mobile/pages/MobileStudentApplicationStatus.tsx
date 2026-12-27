@@ -1,3 +1,5 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { ApplicationStatus } from '@/app-ui/account';
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -69,6 +71,17 @@ export default function MobileStudentApplicationStatus() {
 
     if (isLoading || !application) {
         return <MobileLayout isLoading={true}><div className="flex items-center justify-center min-h-screen text-indigo-500"><Loader2 className="animate-spin" /></div></MobileLayout>;
+    }
+
+    if (APP_UI) {
+        return (
+            <MobileLayout isLoading={isLoading}>
+                <ApplicationStatus
+                    status={application.status} updated={application.updated_at} docs={documents} onBack={() => navigate('/apply-university')} onEdit={() => navigate(`/apply-university/apply/${id}`)} review={<StepReview formData={application.application_data || {}} />}
+                    upload={application.status === 'documents_required' && <DocumentUploader applicationId={id!} documentType="additional_docs" label="Documents your adviser asked for" onComplete={handleUploadComplete} />}
+                />
+            </MobileLayout>
+        );
     }
 
     const s = getStatusConfig(application.status || 'pending');

@@ -1,4 +1,4 @@
-import { ONBOARDING_EXAMS, examKeyFromSlug, type OnboardingExamConfig } from '@/components/onboarding/onboardingData';
+import { ONBOARDING_EXAMS, examKeyFromSlug, type OnboardingExamConfig } from '@/components/flight/onboardingData';
 
 export type StepId =
   | 'welcome' | 'exam' | 'city' | 'when' | 'level' | 'worry' | 'proof' | 'time' | 'quiz' | 'score'

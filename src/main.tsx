@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { HelmetProvider } from 'react-helmet-async';
 import App from "./App.tsx";
 import { APP_UI, IS_NATIVE_APP, openPlainAddressInApp } from "./lib/nativeApp";
+import { swapFirstScreen } from "./lib/firstScreen";
 import "./index.css";
 
 openPlainAddressInApp();
@@ -18,7 +19,13 @@ const mount = () => createRoot(document.getElementById("root")!).render(
 if (APP_UI) {
     // The Android app has its own look. It waits for the styles so the first screen is never drawn without them.
     document.documentElement.classList.add("au-app");
-    Promise.all([import("./components/flight/fonts.css"), import("./app-ui/app.css")]).finally(mount);
+    const pageStyles = new Promise<void>((done) => {
+        const link = document.getElementById("main-css") as HTMLLinkElement | null;
+        if (!link || link.sheet) return done();
+        link.addEventListener("load", () => done());
+        link.addEventListener("error", () => done());
+    });
+    pageStyles.then(() => Promise.all([import("./components/flight/fonts.css"), import("./app-ui/app.css")])).finally(mount);
 } else {
     mount();
 }
@@ -44,7 +51,9 @@ if (IS_NATIVE_APP) {
         // Checkout and plans cover the whole screen from outside #root.
         const screens = [document.getElementById("root")!, ...document.querySelectorAll<HTMLElement>(".au-over-all")];
         const ready = screens.some((el) => el.innerText.trim()) && !screens.some((el) => el.querySelector("[data-app-loading]"));
-        if (ready || Date.now() - startedAt > 12000) removePreSkeleton();
+        if (ready || Date.now() - startedAt > 12000) {
+            if (!APP_UI || !swapFirstScreen(screens[0])) removePreSkeleton();
+        }
         else setTimeout(waitForScreen, 50);
     };
     waitForScreen();

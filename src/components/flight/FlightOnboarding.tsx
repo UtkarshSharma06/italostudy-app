@@ -84,6 +84,9 @@ export default function FlightOnboarding({ guest = false, isMobileView = false }
   useEffect(() => {
     if (!guest) sessionStorage.setItem(IN_PROGRESS, '1');
     refreshExams().finally(() => setExamsReady(true));
+    // On slow internet the exams the app was built with are shown first. The live list replaces them when it arrives.
+    const slow = window.setTimeout(() => setExamsReady(true), 1500);
+    return () => clearTimeout(slow);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => track('onboarding_step_view', { step }), [step]);

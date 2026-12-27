@@ -804,7 +804,6 @@ const AuthBridge = ({ isNative, isMobile }: any) => {
               <GlobalActivityTracker />
               <PlanGuard />
               <ToasterProvider />
-              <PlanGuard />
               <Suspense fallback={null}><SecurityEnforcer /></Suspense>
               <DeepLinkHandler />
               <NativeBackButton />
@@ -820,7 +819,6 @@ const AuthBridge = ({ isNative, isMobile }: any) => {
               <GlobalActivityTracker />
               <PlanGuard />
               <ToasterProvider />
-              <PlanGuard />
               <Suspense fallback={null}><SecurityEnforcer /></Suspense>
               <MobileRouter user={user} isNative={isNative} authLoading={authLoading} />
               {(isPricingModalOpen || isCheckoutOpen) && (
@@ -835,7 +833,6 @@ const AuthBridge = ({ isNative, isMobile }: any) => {
             <GlobalActivityTracker />
             <PlanGuard />
             <ToasterProvider />
-            <PlanGuard />
             <Suspense fallback={null}><SecurityEnforcer /></Suspense>
             <WebRouter user={user} authLoading={authLoading} />
             {(isPricingModalOpen || isCheckoutOpen) && (

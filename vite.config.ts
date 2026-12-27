@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react-swc";
 import { VitePWA } from 'vite-plugin-pwa';
 import path from "path";
 import fs from "fs";
+import { createRequire } from "module";
 
 const APP_START_SCREEN = `<div id="app-sk" role="status" aria-label="Loading">
       <img class="sk-light" src="/app-logo.webp" alt="" width="150" height="106"><img class="sk-dark" src="/app-logo-dark.webp" alt="" width="150" height="106"><i><b></b></i>
@@ -16,6 +17,66 @@ const APP_START_SCREEN = `<div id="app-sk" role="status" aria-label="Loading">
       @media (prefers-reduced-motion:reduce){#app-sk b{animation:none;width:100%}}
     </style>
     `;
+
+/** Draws the welcome and login screens into the app's index.html. See src/app-ui/first.tsx. */
+const appFirstScreen = (): Plugin => ({
+  name: 'app-first-screen',
+  transformIndexHtml: {
+    order: 'post',
+    async handler(html, { bundle }) {
+      if (!bundle) return html;
+      const files = Object.values(bundle);
+      const file = (re: RegExp) => {
+        const found = files.find((f) => re.test(f.fileName));
+        if (!found) throw new Error(`app-first-screen: no built file matches ${re}`);
+        return found;
+      };
+      const css = (re: RegExp) => String((file(re) as any).source);
+      // The page's code and everything it loads that the start file doesn't already bring.
+      const needs = (re: RegExp) => {
+        const all = new Set<string>();
+        const add = (name: string) => {
+          const f: any = bundle[name];
+          if (!f || f.type !== 'chunk' || all.has(name)) return;
+          all.add(name);
+          f.imports.forEach(add);
+        };
+        add(file(re).fileName);
+        return JSON.stringify([...all].map((n) => `/${n}`).filter((n) => !html.includes(n)));
+      };
+
+      const { build } = await import('esbuild');
+      const { outputFiles } = await build({
+        entryPoints: [path.resolve(__dirname, 'src/app-ui/first.tsx')], bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
+        define: { 'import.meta.env': JSON.stringify({ MODE: 'android' }), 'process.env.NODE_ENV': '"production"' }, alias: { '@': path.resolve(__dirname, 'src') },
+        // Only the drawing is needed here, so pictures become their names and styles nothing.
+        plugins: [{ name: 'files', setup(b) {
+          b.onLoad({ filter: /\.(webp|png|svg)$/ }, (a) => ({ contents: `module.exports=${JSON.stringify(path.basename(a.path))}` }));
+          b.onLoad({ filter: /\.css$/ }, () => ({ contents: '' }));
+        } }],
+      });
+      const mod = { exports: {} as { welcome: string; login: string } };
+      new Function('module', 'exports', 'require', outputFiles[0].text)(mod, mod.exports, createRequire(import.meta.url));
+      const { welcome, login } = mod.exports;
+      const logo = file(/logo-white-[^/]+\.webp$/).fileName;
+      const font = file(/instrument-latin-[^e][^/]*\.woff2$/).fileName;
+      const guestKey = /GUEST_KEY = '([^']+)'/.exec(fs.readFileSync(path.resolve(__dirname, 'src/components/flight/flightPlan.ts'), 'utf8'))![1];
+      const main = /<script type="module" crossorigin src="([^"]+)"><\/script>/.exec(html)!;
+      const script = fs.readFileSync(path.resolve(__dirname, 'src/app-ui/first-screen.js'), 'utf8')
+        .replace('__GUEST_KEY__', guestKey).replace('__MAIN__', main[1])
+        .replace('__LOGIN_FILES__', needs(/MobileAuth-[^/]+\.js$/)).replace('__WELCOME_FILES__', needs(/FlightOnboarding-[^/]+\.js$/));
+      const reset = '*,:after,:before{box-sizing:border-box;border:0 solid}body,h1,h2,p{margin:0}h1,h2{font-size:inherit;font-weight:inherit}img,svg{display:block}button,input{font:inherit;color:inherit;margin:0;padding:0;letter-spacing:inherit}button{background:0 0;cursor:pointer}[hidden]{display:none!important}';
+      const styles = `<style id="app-first-css">${reset}${css(/fonts-[^/]+\.css$/)}${css(/app-[^/]+\.css$/)}#app-first{position:fixed;inset:0;z-index:99999}</style>`;
+      return html
+        .replace(main[0], `<link rel="modulepreload" crossorigin href="${main[1]}">`)
+        // The styles of all pages load after the first drawing. main.tsx waits for them.
+        .replace(/<link rel="stylesheet" crossorigin href="([^"]*main-[^"]+)">/, (_, href) => `<link id="main-css" rel="stylesheet" crossorigin data-href="${href}">\n<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font}">\n${styles}`)
+        .replace(/<script src="\/js\/doubtster-intro\.js[^>]*(?=><\/script>)/, '$& defer')
+        .replace('<div id="app-sk"', () => `<div id="app-first" hidden>${welcome.replace('src="logo-white.webp"', `src="/${logo}"`)}${login}</div>\n    <div id="app-sk"`)
+        .replace('</body>', () => `<script>\n${script}</script>\n  </body>`);
+    },
+  },
+});
 
 /**
  * Removes website-only parts from the files packed into the Android app.
@@ -73,6 +134,7 @@ export default defineConfig(({ mode }) => {
   plugins: [
     react(),
     isAndroid && androidBuild(mode === 'android-full'),
+    isAndroid && appFirstScreen(),
     // The app ships its own files, so a service worker would only serve old ones after an update.
     !isAndroid && VitePWA({
       registerType: 'autoUpdate',

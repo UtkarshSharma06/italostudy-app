@@ -89,6 +89,10 @@ export default {
         glow: "0 0 40px -10px hsl(220 90% 56% / 0.25)",
       },
       keyframes: {
+        "app-loading": {
+          from: { transform: "translateX(-110%)" },
+          to: { transform: "translateX(210%)" },
+        },
         "accordion-down": {
           from: { height: "0" },
           to: { height: "var(--radix-accordion-content-height)" },
@@ -119,6 +123,7 @@ export default {
         },
       },
       animation: {
+        "app-loading": "app-loading 1.1s ease-in-out infinite",
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         "slide-up": "slideUp 0.5s ease-out forwards",

@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { HelmetProvider } from 'react-helmet-async';
 import App from "./App.tsx";
-import { openPlainAddressInApp } from "./lib/nativeApp";
+import { IS_NATIVE_APP, openPlainAddressInApp } from "./lib/nativeApp";
 import "./index.css";
 
 openPlainAddressInApp();
@@ -30,4 +30,16 @@ const removePreSkeleton = () => {
         document.documentElement.style.overflow = '';
     }, 200);
 };
-requestAnimationFrame(() => requestAnimationFrame(removePreSkeleton));
+if (IS_NATIVE_APP) {
+    // The app keeps its logo up until there is a real screen behind it, not another loading state.
+    const startedAt = Date.now();
+    const waitForScreen = () => {
+        const root = document.getElementById("root")!;
+        const ready = root.innerText.trim() && !root.querySelector("[data-app-loading]");
+        if (ready || Date.now() - startedAt > 12000) removePreSkeleton();
+        else setTimeout(waitForScreen, 50);
+    };
+    waitForScreen();
+} else {
+    requestAnimationFrame(() => requestAnimationFrame(removePreSkeleton));
+}

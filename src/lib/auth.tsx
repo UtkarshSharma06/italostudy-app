@@ -1,3 +1,4 @@
+import { IS_NATIVE_APP } from '@/lib/nativeApp';
 import { createContext, useContext, useEffect, useState, useRef, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -37,11 +38,34 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const PROFILE_CACHE_KEY = 'italostudy_auth_profile_v1';
+
+/** The login saved on this phone, or null. Its access may need renewing, which Supabase does by itself. */
+const readSavedLogin = (): Session | null => {
+  if (!IS_NATIVE_APP) return null;
+  try {
+    const key = Object.keys(localStorage).find((k) => /^sb-.+-auth-token$/.test(k));
+    const saved = key && JSON.parse(localStorage.getItem(key)!);
+    return saved?.user?.id ? saved : null;
+  } catch { return null; }
+};
+
+/** The app opens straight on the last known student instead of waiting for the internet. */
+const readAppStart = () => {
+  const user = readSavedLogin()?.user;
+  if (!user) return null;
+  try {
+    const profile = JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY)!);
+    return profile?.id === user.id ? { user, profile } : null;
+  } catch { return null; }
+};
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<any | null>(null);
+  const [appStart] = useState(readAppStart);
+  const [user, setUser] = useState<User | null>(appStart?.user ?? null);
+  const [profile, setProfile] = useState<any | null>(appStart?.profile ?? null);
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!appStart);
   const [aal, setAal] = useState<string | null>(null);
   const [hasMFA, setHasMFA] = useState(false);
   const [allowedTabs, setAllowedTabs] = useState<string[]>([]);
@@ -58,8 +82,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // ─── Profile Caching Logic ──────────────────────────────────────────────────
   // Cache the profile in localStorage to allow instant UI hydration on revisit.
-  const PROFILE_CACHE_KEY = 'italostudy_auth_profile_v1';
-  
   const writeProfileCache = (data: any) => {
     try {
       if (data) localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(data));
@@ -78,6 +100,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
+        // Without internet the login can't be renewed yet, but the student is still logged in.
+        if (!session && event !== 'SIGNED_OUT' && readSavedLogin()) return;
         setSession(session);
         setUser(session?.user ?? null);
 
@@ -113,6 +137,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // If cached profile exists → set loading=false instantly, refresh in background
     // If no cache → wait for fresh fetch (first-time user or cleared cache)
     supabase.auth.getSession().then(async ({ data: { session: initialSession } }) => {
+      const savedLogin = readSavedLogin();
+      if (!initialSession && savedLogin) {
+        setUser(savedLogin.user);
+        setLoading(false);
+        return;
+      }
       setSession(initialSession);
       const initialUser = initialSession?.user ?? null;
       setUser(initialUser);

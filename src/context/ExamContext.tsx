@@ -16,19 +16,16 @@ const ExamContext = createContext<ExamContextType | undefined>(undefined);
 // ─── Exam Cache ──────────────────────────────────────────────────────────────
 // Exam structure (sections, scoring, syllabus) almost never changes.
 // Cache it in localStorage for 1 hour to eliminate a Supabase call on every navigation.
+// An older copy still opens the page at once, while a new one loads behind it.
 const EXAM_CACHE_KEY = 'italostudy_exams_cache_v3';
 const EXAM_CACHE_TTL = 1000 * 60 * 60; // 1 hour
 
-function readExamCache(): Record<string, ExamConfig> | null {
+function readExamCache(): { data: Record<string, ExamConfig>; isFresh: boolean } | null {
     try {
         const raw = localStorage.getItem(EXAM_CACHE_KEY);
         if (!raw) return null;
         const { data, cachedAt } = JSON.parse(raw);
-        if (Date.now() - cachedAt > EXAM_CACHE_TTL) {
-            localStorage.removeItem(EXAM_CACHE_KEY);
-            return null;
-        }
-        return data;
+        return { data, isFresh: Date.now() - cachedAt <= EXAM_CACHE_TTL };
     } catch {
         return null;
     }
@@ -42,7 +39,7 @@ function writeExamCache(data: Record<string, ExamConfig>) {
 
 export const ExamProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const { profile, loading: authLoading } = useAuth();
-    const [allExams, setAllExams] = useState<Record<string, ExamConfig>>({});
+    const [allExams, setAllExams] = useState<Record<string, ExamConfig>>(() => readExamCache()?.data ?? {});
     const [activeExam, setActiveExamState] = useState<ExamConfig | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -50,9 +47,9 @@ export const ExamProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Serve from cache if fresh and not forced
         if (!bypassCache) {
             const cached = readExamCache();
-            if (cached && Object.keys(cached).length > 0) {
-                setAllExams(cached);
-                return cached;
+            if (cached?.isFresh && Object.keys(cached.data).length > 0) {
+                setAllExams(cached.data);
+                return cached.data;
             }
         }
 

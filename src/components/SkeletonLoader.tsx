@@ -933,7 +933,7 @@ export const MobilePracticeGridSkeleton = () => {
 
 export const LayoutSkeleton = ({ children }: { children: React.ReactNode }) => {
     return (
-        <div className="flex min-h-screen bg-slate-50 dark:bg-[#020617]">
+        <div data-app-loading className="flex min-h-screen bg-slate-50 dark:bg-[#020617]">
             {/* Sidebar Shimmer (Desktop) */}
             <div className="hidden lg:flex flex-col w-[280px] bg-white dark:bg-slate-900 border-r border-slate-100 dark:border-slate-800 p-6 space-y-8 h-screen sticky top-0">
                 <div className="flex items-center gap-3">

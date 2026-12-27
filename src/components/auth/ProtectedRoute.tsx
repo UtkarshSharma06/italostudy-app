@@ -55,7 +55,7 @@ export default function ProtectedRoute({ children, allowedRoles, allowedPlans }:
         if (isMobile) {
             return (
                 <MobileLayout isLoading={true}>
-                    {getSkeletonForPath(location.pathname)}
+                    <div data-app-loading>{getSkeletonForPath(location.pathname)}</div>
                 </MobileLayout>
             );
         }

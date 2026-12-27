@@ -1,3 +1,4 @@
+import { ConnectingScreen } from '@/components/ConnectingScreen';
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { toast } from "sonner";
@@ -208,6 +209,9 @@ const isProbablyAuthenticated = () => {
 
 const initialAuthHint = isProbablyAuthenticated();
 
+// Load the home screen's code while the login is being checked, not after.
+if (IS_NATIVE_APP && initialAuthHint) import("./mobile/pages/MobileDashboard").catch(() => {});
+
 
 const ForceStaticRedirect = () => {
   // In dev mode, the Vite middleware already serves the HTML that boots React,
@@ -321,7 +325,7 @@ const RETURNING = 'italostudy_returning';
 
 /** The front door: students go home, first-time visitors to the setup, anyone who has logged in here before to the login page. */
 const FrontDoor = ({ user, authLoading, home }: { user: any, authLoading: boolean, home: string }) => {
-  if (authLoading) return initialAuthHint ? <PageLoader /> : null;
+  if (authLoading) return IS_NATIVE_APP ? <ConnectingScreen /> : initialAuthHint ? <PageLoader /> : null;
   if (user) return <Navigate to={home} replace />;
   return <Navigate to={localStorage.getItem(RETURNING) ? '/auth' : '/start'} replace />;
 };

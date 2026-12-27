@@ -4,6 +4,19 @@ import { VitePWA } from 'vite-plugin-pwa';
 import path from "path";
 import fs from "fs";
 
+const APP_START_SCREEN = `<div id="app-sk" role="status" aria-label="Loading">
+      <img class="sk-light" src="/app-logo.webp" alt="" width="150" height="106"><img class="sk-dark" src="/app-logo-dark.webp" alt="" width="150" height="106"><i><b></b></i>
+    </div>
+    <style>
+      #app-sk{position:fixed;inset:0;z-index:99999;background:#fff;display:flex;align-items:center;justify-content:center}
+      #app-sk .sk-dark,.dark #app-sk .sk-light{display:none}.dark #app-sk{background:#020617}.dark #app-sk .sk-dark{display:block}
+      #app-sk i{position:absolute;top:calc(50% + 85px);width:96px;height:4px;border-radius:4px;overflow:hidden;background:#6b2fe026;opacity:0;animation:sk-show .3s .7s forwards}
+      #app-sk b{display:block;width:50%;height:100%;border-radius:4px;background:#7a63ff;animation:sk-run 1.1s ease-in-out infinite}
+      @keyframes sk-show{to{opacity:1}}@keyframes sk-run{from{transform:translateX(-110%)}to{transform:translateX(210%)}}
+      @media (prefers-reduced-motion:reduce){#app-sk b{animation:none;width:100%}}
+    </style>
+    `;
+
 /**
  * Removes website-only parts from the files packed into the Android app.
  * `full` keeps what buying needs; android/app/build.gradle reads its marker file.
@@ -19,6 +32,9 @@ const androidBuild = (full: boolean): Plugin => {
       return (full ? html : html.replace(/<script src="\/js\/store-intro\.js[^>]*><\/script>/, ''))
         .replace(/<!-- Google tag \(gtag\.js\) -->[\s\S]*?gtag\('config'[\s\S]*?<\/script>/, '')
         .replace(/<link rel="manifest"[^>]*>/, '')
+        // The app opens on its logo, the same as the Android start screen before it.
+        .replace(/<!-- Dashboard Skeleton -->[\s\S]*?(?=<script>\s*\/\/ Early capture)/, APP_START_SCREEN)
+        .replace(/ \/\/ Immediately hide the dashboard skeleton[\s\S]*?(?=<\/script>)/, '')
         // Android adds the status and navigation bar spacing itself.
         .replace(', viewport-fit=cover', '');
     },
@@ -169,6 +185,8 @@ export default defineConfig(({ mode }) => {
       output: {
         manualChunks(id) {
           const nid = id.replace(/\\/g, '/');
+          // Small helpers every page needs. Left alone they land in a heavy chunk, which then loads at every start.
+          if (nid.includes('vite/preload-helper') || nid.includes('commonjsHelpers')) return 'vendor';
           if (!nid.includes('node_modules')) return;
 
           // ─── Core React Runtime (never depends on UI/3D/Charts) ───────────

@@ -1063,7 +1063,7 @@ export default function MobileSettings() {
             {/* Branding Footer */}
             <div className="mt-8 mb-4 text-center">
                 <p className="text-[11px] font-black uppercase tracking-[0.5em] text-primary/20">ItaloStudy System</p>
-                <p className="text-[9px] font-bold uppercase tracking-[0.2em] mt-2 text-muted-foreground opacity-30">Ver 2.1.0</p>
+                <p className="text-[9px] font-bold uppercase tracking-[0.2em] mt-2 text-muted-foreground opacity-30">Ver 2.1.1</p>
             </div>
             {IS_NATIVE_APP && <DeleteAccountDialog isOpen={isDeleteDialogOpen} onClose={() => setIsDeleteDialogOpen(false)} />}
             {/* Membership Choice Dialog (Mobile) */}

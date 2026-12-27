@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useExam } from '@/context/ExamContext';
+import { requireExam } from '@/components/requireExam';
 import { usePlanAccess, invalidatePlanCache } from '@/hooks/usePlanAccess';
 import { cn } from '@/lib/utils';
 // EXAMS import removed
@@ -20,7 +21,7 @@ import { useActiveTest } from '@/hooks/useActiveTest';
 import { ToastAction } from '@/components/ui/toast';
 import { readDashboardCache, invalidateDashboardCache } from '@/hooks/useDashboardPrefetch';
 
-export default function MobileStartTest() {
+function MobileStartTest() {
     const { user } = useAuth();
     const navigate = useNavigate();
     const { toast } = useToast();
@@ -696,3 +697,5 @@ export default function MobileStartTest() {
         </div>
     );
 }
+
+export default requireExam(MobileStartTest);

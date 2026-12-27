@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useExam } from '@/context/ExamContext';
+import { requireExam } from '@/components/requireExam';
 import { BookOpen, ChevronRight, Zap, Target, Clock, ArrowLeft, Trophy, Crown, Info } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
@@ -17,7 +18,7 @@ import TrustpilotReviewModal from '@/components/TrustpilotReviewModal';
 // EXAMS import removed
 import MobileLayout from '../components/MobileLayout';
 
-export default function MobilePractice() {
+function MobilePractice() {
     const navigate = useNavigate();
     const { toast } = useToast();
     const { activeExam, allExams } = useExam();
@@ -485,3 +486,5 @@ export default function MobilePractice() {
         </MobileLayout>
     );
 }
+
+export default requireExam(MobilePractice);

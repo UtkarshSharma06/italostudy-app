@@ -117,7 +117,7 @@ const MobileDashboard: React.FC = () => {
     const { activeTest, refreshActiveTest } = useActiveTest();
     const navigate = useNavigate();
     const { t } = useTranslation();
-    const { isExplorer, isGlobal, isElite, isSubscriptionExpired } = usePlanAccess();
+    const { isExplorer, isGlobal, isElite, isSubscriptionExpired, shouldBlockAccess } = usePlanAccess();
     const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
     const [isTrackerModalOpen, setIsTrackerModalOpen] = useState(false);
     const [showReviewModal, setShowReviewModal] = useState(false);
@@ -150,6 +150,7 @@ const MobileDashboard: React.FC = () => {
 
     const checkReviewEligibility = async () => {
         if (!user || !profile) return;
+        if (shouldBlockAccess) return; // the renew screen is up
 
         const thirtyDaysInMs = 30 * 24 * 60 * 60 * 1000;
         const now = new Date().getTime();

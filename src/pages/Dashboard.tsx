@@ -360,7 +360,7 @@ export default function Dashboard() {
     const [isTrackerModalOpen, setIsTrackerModalOpen] = useState(false);
     const [activeDates, setActiveDates] = useState<Set<string>>(new Set());
     const [upcomingSession, setUpcomingSession] = useState<any>(null);
-    const { hasPremiumAccess, isAdmin, isElite, isGlobal, isSubscriptionExpired, isExplorer, totalPracticeCount, practiceLimit, openPricingModal: openPlanModal } = usePlanAccess();
+    const { hasPremiumAccess, isAdmin, isElite, isGlobal, isSubscriptionExpired, shouldBlockAccess, isExplorer, totalPracticeCount, practiceLimit, openPricingModal: openPlanModal } = usePlanAccess();
     const [hasAnyCourse, setHasAnyCourse] = useState(false);
 
     useEffect(() => {
@@ -463,6 +463,7 @@ export default function Dashboard() {
 
     const checkReviewEligibility = async () => {
         if (!user || !profile) return;
+        if (shouldBlockAccess) return; // the renew screen is up
 
         const thirtyDaysInMs = 30 * 24 * 60 * 60 * 1000;
         const now = new Date().getTime();

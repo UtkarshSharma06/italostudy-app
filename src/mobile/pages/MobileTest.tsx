@@ -472,6 +472,7 @@ export default function MobileTest() {
         toast({
             title: 'Submitting Results...',
             description: 'Please wait while we calculate your score.',
+            duration: APP_UI ? 1200 : undefined, // gone before the score shows
         });
 
         // ── Exam-aware scoring (CENT-S: +1/-0.25, IMAT: +1.5/-0.4) ──────────────

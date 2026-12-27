@@ -849,6 +849,7 @@ export default function MobileSectionedTest() {
         toast({
             title: 'Submitting Results...',
             description: 'Your results are being calculated and saved.',
+            duration: APP_UI ? 1200 : undefined, // gone before the score shows
         });
         try {
             // Fetch correct answers for comparison

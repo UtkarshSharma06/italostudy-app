@@ -25,6 +25,7 @@ public class MainActivity extends BridgeActivity {
                 pageDrawn = true;
             }
         });
+        registerPlugin(VideoScreenPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Google Pay inside the website's checkout, which only the full build has.

@@ -5,7 +5,7 @@
  *         Everyone can browse — non-enrolled see lock icon on videos
  * Player: Netflix-style fixed overlay — video fits viewport, close button always clickable
  */
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { useCourseAccess } from '@/hooks/useCourseAccess';
 import SecureYouTubePlayer from '@/components/courses/SecureYouTubePlayer';
+import LessonPlayer from '@/components/courses/LessonPlayer';
 import CrossSellBanner from '@/components/CrossSellBanner';
 import {
     ArrowLeft, FileText, Video, Loader2, Lock,
@@ -130,7 +131,8 @@ export default function CourseChapterView({ isMobileLayout }: { isMobileLayout?:
             .upsert([{ user_id: user.id, lecture_id: lec.id }], { onConflict: 'user_id,lecture_id' });
         if (!error) {
             setCompletedLectures(prev => new Set([...prev, lec.id]));
-            toast.success('Lecture marked as complete ✓');
+            // The app's player shows it on the lesson, and a message would cover what plays next.
+            if (!IS_NATIVE_APP) toast.success('Lecture marked as complete ✓');
         }
     };
 
@@ -151,6 +153,11 @@ export default function CourseChapterView({ isMobileLayout }: { isMobileLayout?:
         { id: 'lectures', label: 'Lectures', count: lectures.length, icon: Video },
         { id: 'pdfs', label: 'PDFs & Notes', count: pdfs.length, icon: FileText },
     ];
+
+    const playerLessons = lectures.map(l => ({
+        id: l.id, title: l.title, videoId: l.youtube_video_id, poster: l.thumbnail_url, seconds: l.duration_seconds,
+        locked: !hasAccess && !l.is_preview, done: completedLectures.has(l.id),
+    }));
 
     const Wrapper = isMobileLayout ? ({ children }: { children: React.ReactNode }) => <>{children}</> : ({ children }: { children: React.ReactNode }) => <Layout showFooter={false}>{children}</Layout>;
 
@@ -385,8 +392,18 @@ export default function CourseChapterView({ isMobileLayout }: { isMobileLayout?:
                 - Video constrained to fit viewport (no overflow)
                 - Close button is a direct child of the overlay (always clickable)
             ───────────────────────────────────────────────────────────── */}
+            {IS_NATIVE_APP && activeLecture && (
+                <LessonPlayer
+                    lessons={playerLessons}
+                    currentId={activeLecture.id}
+                    heading={[subjectTitle, chapter?.title].filter(Boolean).join(', ')}
+                    onSelect={(id) => { const lec = lectures.find(l => l.id === id); if (lec) handleLectureClick(lec); }}
+                    onDone={hasAccess ? (id) => { const lec = lectures.find(l => l.id === id); if (lec) handleMarkComplete(lec); } : undefined}
+                    onClose={() => setActiveLecture(null)}
+                />
+            )}
             <AnimatePresence>
-                {activeLecture && (
+                {!IS_NATIVE_APP && activeLecture && (
                     <motion.div
                         key="player"
                         initial={{ opacity: 0 }}

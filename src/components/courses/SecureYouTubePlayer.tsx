@@ -14,15 +14,7 @@ import {
     RotateCcw, RotateCw, Loader2, Settings, ChevronDown, Subtitles
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-
-declare global {
-    interface Window {
-        YT: any;
-        onYouTubeIframeAPIReady: () => void;
-        _ytApiLoading?: boolean;
-        _ytApiReady?: boolean;
-    }
-}
+import { loadYTApi } from '@/lib/youtube';
 
 interface Props {
     videoId: string;
@@ -38,24 +30,6 @@ const QUALITY_LABELS: Record<string, string> = {
     highres: '4K', hd1080: '1080p', hd720: '720p',
     large: '480p', medium: '360p', small: '240p', auto: 'Auto',
 };
-
-function loadYTApi(): Promise<void> {
-    if (window.YT?.Player && window._ytApiReady) return Promise.resolve();
-    return new Promise(resolve => {
-        const prev = window.onYouTubeIframeAPIReady;
-        window.onYouTubeIframeAPIReady = () => {
-            window._ytApiReady = true;
-            prev?.();
-            resolve();
-        };
-        if (!window._ytApiLoading) {
-            window._ytApiLoading = true;
-            const s = document.createElement('script');
-            s.src = 'https://www.youtube.com/iframe_api';
-            document.head.appendChild(s);
-        }
-    });
-}
 
 function fmtTime(sec: number) {
     const s = Math.floor(sec) || 0;

@@ -11,6 +11,9 @@ import {
     FileText, Download, ExternalLink, AlertTriangle
 } from 'lucide-react';
 import { getEmbedUrl, isEmbeddable } from '@/lib/url';
+import { IS_NATIVE_APP } from '@/lib/nativeApp';
+import { youTubeId } from '@/lib/youtube';
+import LessonPlayer from '@/components/courses/LessonPlayer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from "@/components/ui/card";
 import { usePlanAccess } from '@/hooks/usePlanAccess';
@@ -76,6 +79,7 @@ export default function MobileLearning() {
     const [selectedCourse, setSelectedCourse] = useState<any>(null);
     const [selectedUnit, setSelectedUnit] = useState<any>(null);
     const [selectedVideo, setSelectedVideo] = useState<any>(null);
+    const [isWatching, setIsWatching] = useState(false);
     const [comments, setComments] = useState<any[]>([]);
     const [newComment, setNewComment] = useState('');
     const [userProgress, setUserProgress] = useState<Set<string>>(new Set());
@@ -523,6 +527,12 @@ export default function MobileLearning() {
 
     const renderVideo = () => (
         <div className="flex flex-col min-h-full bg-background pb-32">
+            {isWatching && selectedVideo && (
+                <LessonPlayer
+                    lessons={[{ id: selectedVideo.id, title: selectedVideo.title, videoId: youTubeId(selectedVideo.video_url) }]}
+                    currentId={selectedVideo.id} onClose={() => setIsWatching(false)}
+                />
+            )}
             <button onClick={() => setView('dashboard')} className="p-6 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary active:scale-95 transition-transform">
                 <ArrowLeft size={14} /> Unit Intelligence
             </button>
@@ -537,7 +547,12 @@ export default function MobileLearning() {
 
                     return (
                         <div className="aspect-video bg-black relative group shadow-2xl overflow-hidden mb-8 mx-4 rounded-[2rem] border-4 border-secondary/20">
-                            {canEmbed ? (
+                            {IS_NATIVE_APP && youTubeId(videoUrl) ? (
+                                <button type="button" aria-label={`Play ${selectedVideo.title}`} onClick={() => setIsWatching(true)} className="w-full h-full relative">
+                                    <img src={`https://i.ytimg.com/vi/${youTubeId(videoUrl)}/hqdefault.jpg`} alt="" className="w-full h-full object-cover opacity-80" />
+                                    <span className="absolute inset-0 m-auto w-[68px] h-[68px] rounded-full bg-[#ffd23f] text-[#1c0b3a] grid place-items-center"><Play size={28} fill="currentColor" className="ml-1" /></span>
+                                </button>
+                            ) : canEmbed ? (
                                 <iframe
                                     className="w-full h-full"
                                     src={getEmbedUrl(videoUrl)}

@@ -1,4 +1,4 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
@@ -16,6 +16,8 @@ import {
     ArrowLeft, Loader2, CheckCircle, Lock, Play, Sparkles, GraduationCap, ChevronRight, Share2, Bell, XCircle
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { youTubeId } from '@/lib/youtube';
+import LessonPlayer from '@/components/courses/LessonPlayer';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import SocialProofToast from '@/components/SocialProofToast';
@@ -43,18 +45,6 @@ function formatExpiry(days: number) {
     if (days >= 365) return `${Math.floor(days / 365)} year`;
     if (days >= 30) return `${Math.floor(days / 30)} months`;
     return `${days} days`;
-}
-
-function extractYouTubeId(url: string) {
-    if (!url) return '';
-    if (url.includes('youtube.com/watch')) {
-        const urlParams = new URL(url).searchParams;
-        return urlParams.get('v') || '';
-    }
-    if (url.includes('youtu.be/')) {
-        return url.split('youtu.be/')[1].split('?')[0];
-    }
-    return '';
 }
 
 export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: boolean }) {
@@ -273,9 +263,14 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
         'Progress Tracking'
     ];
 
-    const ytId = course?.demo_video_url ? extractYouTubeId(course.demo_video_url) : '';
+    const ytId = course?.demo_video_url ? youTubeId(course.demo_video_url) : '';
 
-    const DemoVideoModal = showDemoVideo && course.demo_video_url ? (
+    const DemoVideoModal = showDemoVideo && course.demo_video_url ? IS_NATIVE_APP ? (
+        <LessonPlayer
+            lessons={[{ id: 'demo', title: course.title, videoId: ytId, src: ytId ? undefined : course.demo_video_url, poster: course.thumbnail_url }]}
+            currentId="demo" heading="Course preview" onClose={() => setShowDemoVideo(false)}
+        />
+    ) : (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" onClick={() => setShowDemoVideo(false)}>
             <div className="relative w-full max-w-4xl aspect-video bg-black rounded-xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
                 <button onClick={() => setShowDemoVideo(false)} className="absolute top-4 right-4 z-10 w-10 h-10 flex items-center justify-center bg-black/50 text-white rounded-full hover:bg-black/70 transition-colors">

@@ -112,6 +112,7 @@ const WORRIES: { id: WorryId; text: string; color: string }[] = [
 const SCORES = ['Every pilot starts on the ground', 'You’re off the ground', 'That’s a strong take‑off', 'Perfect take‑off'];
 const DIAL_STOPS = [-120, -40, 40, 120];
 const lower = (s: string) => s.toLowerCase();
+const lensText = (lens: number[]) => lens.length < 3 ? lens.join(' or ') : `${lens[0]} to ${lens[lens.length - 1]}`;
 
 const COLORS: Record<StepId, [string, string]> = {
   welcome: ['#6b2fe0', '#fff'], exam: ['#e6dafe', INK], city: ['#2a1168', '#fff'], when: ['#14062e', '#fff'], level: ['#a9dcff', INK], worry: [SUN, INK], proof: [VIOLET, '#fff'],
@@ -259,19 +260,27 @@ export default function FlightOnboarding({ guest = false, isMobileView = false }
 
   /* ---- phone and saving ---- */
   const country = COUNTRY_BY_ISO[draft.iso || ''] || COUNTRY_BY_ISO[guessIsoFromTimezone(currency.code)] || COUNTRY_BY_ISO.IT;
-  const phoneDigits = (raw: string, c = country) => {
+  const phoneDigits = (raw: string) => {
+    const c = country;
     let d = raw.replace(/\D/g, '');
     if (/^\s*(\+|00)/.test(raw)) d = d.replace(/^00/, '').replace(new RegExp(`^${c.dial}`), '');
+    // Pasted with the country code but no plus.
+    else if (d.startsWith(c.dial) && c.lens.includes(d.length - c.dial.length) && d.length > Math.max(...c.lens)) d = d.slice(c.dial.length);
     if (c.np && d.startsWith(c.np) && (c.np === '0' || d.length > Math.max(...c.lens))) d = d.slice(c.np.length);
     return d.slice(0, Math.max(...c.lens));
   };
-  const phoneOk = country.lens.includes((draft.phone || '').length);
-  const [showErrors, setShowErrors] = useState(false);
+  const phoneLen = (draft.phone || '').length;
+  const phoneOk = country.lens.includes(phoneLen);
+  const contactOk = phoneOk && nameOk(draft.name || '');
+  const [left, setLeft] = useState({ name: false, phone: false });
+  // The button stays off until both are right, so the screen always says what is missing.
+  const nameBad = !nameOk(draft.name || '') && (left.name || phoneOk);
+  const phoneBad = !phoneOk && left.phone;
   const [busy, setBusy] = useState(false);
 
   const saveProfile = async () => {
     const name = (draft.name || '').trim();
-    if (!nameOk(name) || !phoneOk) return setShowErrors(true);
+    if (!contactOk) return;
     // Students from before phone numbers were asked for keep the exam and study plan they already have.
     const onlyPhone = !draft.time && Boolean(profile?.selected_exam && profile?.study_hours);
     setBusy(true);
@@ -634,21 +643,26 @@ export default function FlightOnboarding({ guest = false, isMobileView = false }
               <Title sub="Every account needs a name and a phone number.">Last check before printing</Title>
               <div className="fl-printer"><div><BoardingPass to={to} when={plan.dateLabel}>
                 <label className="fl-label" htmlFor="fl-name">Passenger</label>
-                <input id="fl-name" className={`fl-field ${showErrors && !nameOk(draft.name || '') ? 'is-bad' : ''}`} placeholder="Your full name" autoComplete="name" maxLength={60} value={draft.name || ''} onChange={(e) => update({ name: e.target.value })} />
-                {showErrors && !nameOk(draft.name || '') && <p className="fl-err" role="alert">Enter your name, using letters only.</p>}
+                <input id="fl-name" className={`fl-field ${nameBad ? 'is-bad' : ''}`} placeholder="Your full name" autoComplete="name" maxLength={60} value={draft.name || ''} onChange={(e) => update({ name: e.target.value })} onBlur={() => setLeft((l) => ({ ...l, name: true }))} />
+                {nameBad && <p className="fl-err" role="alert">Enter your name, using letters only.</p>}
                 <label className="fl-label" htmlFor="fl-phone">Phone number</label>
-                <div className={`fl-phone ${showErrors && !phoneOk ? 'is-bad' : ''}`}>
+                <div className={`fl-phone ${phoneBad ? 'is-bad' : ''}`}>
                   <label>+{country.dial}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
-                    <select aria-label="Country code" value={country.iso} onChange={(e) => update({ iso: e.target.value, phone: phoneDigits(draft.phone || '', COUNTRY_BY_ISO[e.target.value]) })}>
+                    <select aria-label="Country code" value={country.iso} onChange={(e) => update({ iso: e.target.value })}>
                       {ONBOARDING_COUNTRIES.map((c) => <option key={c.iso} value={c.iso}>{c.name} (+{c.dial})</option>)}
                     </select>
                   </label>
-                  <input id="fl-phone" type="tel" inputMode="tel" autoComplete="tel-national" placeholder={country.ex} value={draft.phone || ''} onChange={(e) => update({ phone: phoneDigits(e.target.value) })} />
+                  <input id="fl-phone" type="tel" inputMode="tel" autoComplete="tel-national" placeholder={country.ex} value={draft.phone || ''} onChange={(e) => update({ phone: phoneDigits(e.target.value) })} onBlur={() => setLeft((l) => ({ ...l, phone: true }))} aria-describedby="fl-phone-note" aria-invalid={phoneBad || undefined} />
+                  {phoneOk && <svg className="fl-phone-ok" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 13l5 5L19 7" /></svg>}
                 </div>
-                {showErrors && !phoneOk && <p className="fl-err" role="alert">{country.name} numbers have {[...new Set([Math.min(...country.lens), Math.max(...country.lens)])].join(' to ')} digits after +{country.dial}.</p>}
+                <p id="fl-phone-note" className={`fl-phone-note ${phoneBad ? 'is-bad' : ''}`} role="status">
+                  {phoneOk ? 'That number is complete.'
+                    : phoneLen ? `${phoneLen} of ${lensText(country.lens)} digits`
+                    : `${country.name} mobile numbers have ${lensText(country.lens)} digits after +${country.dial}.`}
+                </p>
               </BoardingPass></div></div>
             </div>
-            <div className="fl-foot"><Cta busy={busy} onClick={saveProfile}>Print my pass</Cta></div>
+            <div className="fl-foot"><Cta busy={busy} disabled={!contactOk} onClick={saveProfile}>Print my pass</Cta></div>
           </>
         )}
 

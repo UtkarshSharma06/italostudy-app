@@ -1,9 +1,10 @@
 
-import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import React, { useState, useEffect, useCallback } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Home, ClipboardList, BarChart3, Settings, Menu, Bell, Search, Play, Users, MessageCircle, Sun, Moon, Crown, ArrowRight, Bug, Target, Radar, X, Store } from 'lucide-react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, Bell, Sun, Moon, Crown, ArrowRight, Bug, Radar, Store } from 'lucide-react';
 import MobileSidebar from './MobileSidebar';
+import { Dock } from './Dock';
 import { Button } from '@/components/ui/button';
 import LatestNotificationPopup from '@/components/LatestNotificationPopup';
 import { supabase } from '@/integrations/supabase/client';
@@ -31,15 +32,6 @@ const PremiumSuccessAnimation = lazy(() => import('@/components/PremiumSuccessAn
 const FeedbackDialog = lazy(() => import('@/components/FeedbackDialog').then(m => ({ default: m.FeedbackDialog })));
 const SeatTrackerModal = lazy(() => import('@/components/SeatTrackerModal').then(m => ({ default: m.SeatTrackerModal })));
 const SupportWidget = lazy(() => import('@/components/SupportWidget'));
-const tabs = [
-  { id: 'courses', path: '/courses', icon: Play, label: 'Courses' },
-  { id: 'chat', path: '/mobile/community', icon: MessageCircle, label: 'Chat' },
-  { id: 'home', path: '/mobile/dashboard', icon: Home, label: 'Home' },
-  PURCHASES_ENABLED
-    ? { id: 'store', path: 'https://store.italostudy.com', icon: Store, label: 'Store', isExternal: true }
-    : { id: 'mocks', path: '/mobile/mock-exams', icon: Target, label: 'Mocks', isExternal: false },
-  { id: 'analytics', path: '/mobile/analytics', icon: BarChart3, label: 'Analytics' }
-];
 
 interface MobileLayoutProps {
   children?: React.ReactNode;
@@ -52,6 +44,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
   const [isNative, setIsNative] = useState<boolean | null>(null);
   const [isScrolledDown, setIsScrolledDown] = useState(false);
   const lastScrollY = React.useRef(0);
+  const mainRef = React.useRef<HTMLElement>(null);
   const [hasUnreadCommunity, setHasUnreadCommunity] = useState(false);
   const [hasUnreadAnnouncement, setHasUnreadAnnouncement] = useState(false);
   const [isTrackerModalOpen, setIsTrackerModalOpen] = useState(false);
@@ -68,10 +61,6 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
   const { openPricingModal } = usePricing();
 
   const isGlobal = profile?.selected_plan === 'global' || isGlobalPlan || isElite;
-
-  const currentPath = location.pathname;
-  const activeIndex = tabs.findIndex(t => currentPath.startsWith(t.path));
-  const safeActiveIndex = activeIndex >= 0 ? activeIndex : 2;
 
   useEffect(() => {
     if (!user || !activeExam) return;
@@ -383,7 +372,8 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
       )}
 
       {/* Main Content Area */}
-      <main 
+      <main
+        ref={mainRef}
         className={cn("flex-1 overflow-y-auto pb-32 safe-area-bottom relative", !isStorePage && !hideHeader && "h-[calc(100vh-140px)]")}
         onScroll={(e) => {
           const currentScrollY = e.currentTarget.scrollTop;
@@ -433,100 +423,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
         />
       </Suspense>
 
-      {/* Exact Sliding Pop-Out Dock */}
-      <div className="fixed bottom-0 left-0 right-0 px-4 pb-[calc(1rem+env(safe-area-inset-bottom,12px))] z-[45] pointer-events-none">
-        <motion.nav 
-          animate={{ height: isScrolledDown ? 56 : 72 }}
-          transition={{ type: "spring", stiffness: 400, damping: 30 }}
-          className="max-w-[380px] mx-auto w-[92%] relative flex items-end pointer-events-auto"
-        >
-          {/* Glassmorphic Dock Background */}
-          <div className="absolute inset-0 w-full h-full rounded-[34px] bg-[#ebe0ff]/90 dark:bg-[#31225c]/70 backdrop-blur-2xl shadow-[0_20px_50px_rgba(110,50,220,0.25)] dark:shadow-[0_20px_40px_rgba(0,0,0,0.6)] border-[1.5px] border-[#d4bfff] dark:border-[1px] dark:border-[#5f4994]/40 overflow-hidden" />
-
-          {/* Sliding Orb and Dots */}
-          <motion.div
-            className="absolute w-[20%] h-[90px] pointer-events-none z-20 flex flex-col items-center"
-            initial={false}
-            animate={{ 
-              left: `${safeActiveIndex * 20}%`,
-              top: isScrolledDown ? -10 : -18 
-            }}
-            transition={{ type: "spring", stiffness: 400, damping: 30 }}
-          >
-            <motion.div 
-              animate={{ scale: isScrolledDown ? 0.9 : 1 }}
-              className="relative flex items-center justify-center w-[52px] h-[52px] rounded-full bg-white/5 backdrop-blur-md border-[1.5px] border-white/20 shadow-[0_0_30px_rgba(255,77,141,0.7)] group-active:scale-95 transition-transform duration-300"
-            >
-              <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/30 to-transparent opacity-50" />
-              <div className="absolute inset-[4px] rounded-full bg-gradient-to-b from-[#ff6b9d] to-[#8a3ffc] shadow-[inset_0_0_10px_rgba(255,255,255,0.4)]" />
-              
-              {(() => {
-                const ActiveIcon = tabs[safeActiveIndex].icon;
-                return <ActiveIcon size={24} className="text-white relative z-10 drop-shadow-md" fill={safeActiveIndex === 2 ? "currentColor" : "none"} strokeWidth={safeActiveIndex === 2 ? 1 : 2} />;
-              })()}
-            </motion.div>
-            
-            {/* 4 dots at the bottom */}
-            <motion.div 
-              animate={{ opacity: isScrolledDown ? 0 : 1, y: isScrolledDown ? 10 : 0 }}
-              className="absolute bottom-[8px] flex gap-1"
-            >
-              <div className="w-[3px] h-[3px] rounded-full bg-[#ff4d8d] shadow-[0_0_4px_#ff4d8d]"></div>
-              <div className="w-[3px] h-[3px] rounded-full bg-white/30"></div>
-              <div className="w-[3px] h-[3px] rounded-full bg-white/30"></div>
-              <div className="w-[3px] h-[3px] rounded-full bg-white/30"></div>
-            </motion.div>
-          </motion.div>
-
-          {/* Nav Items */}
-          <div className="flex w-full h-full justify-between items-end relative z-10">
-            {tabs.map((tab, idx) => {
-              const isActive = safeActiveIndex === idx;
-              
-              const innerContent = (
-                  <>
-                  <motion.div 
-                    animate={{ top: isScrolledDown ? 18 : 16 }}
-                    className={cn(
-                      "absolute transition-all duration-300 flex flex-col items-center",
-                      isActive ? "opacity-0 translate-y-4" : "opacity-100 text-[#73639e] hover:text-[#2d1b54] dark:text-[#a08dc7] dark:hover:text-white/90"
-                    )}
-                  >
-                    <tab.icon size={22} strokeWidth={1.5} />
-                  </motion.div>
-                  <span className={cn(
-                    "absolute bottom-[16px] text-[9px] font-bold tracking-widest transition-all duration-300 whitespace-nowrap",
-                    isActive ? "text-[#2d1b54] dark:text-white opacity-100" : "text-[#73639e] dark:text-[#a08dc7] opacity-100",
-                    isScrolledDown ? "opacity-0 translate-y-4 pointer-events-none" : "opacity-100"
-                  )}>
-                    {tab.label}
-                  </span>
-                  </>
-              );
-
-              if (tab.isExternal) {
-                return (
-                  <a
-                    key={tab.id}
-                    id={tab.id === 'store' ? 'store-mobile-dock-btn' : undefined}
-                    href={tab.path}
-                    onClick={(e) => { if (IS_NATIVE_APP) { e.preventDefault(); Browser.open({ url: tab.path }); } }}
-                    className="flex-1 flex flex-col items-center h-full relative"
-                  >
-                    {innerContent}
-                  </a>
-                );
-              }
-
-              return (
-                <NavLink key={tab.id} to={tab.path} className="flex-1 flex flex-col items-center h-full relative">
-                  {innerContent}
-                </NavLink>
-              );
-            })}
-          </div>
-        </motion.nav>
-      </div>
+      <Dock compact={isScrolledDown} unreadChat={hasUnreadCommunity} onReselect={() => mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' })} />
 
       <Suspense fallback={null}>
         <SupportWidget />

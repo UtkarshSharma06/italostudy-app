@@ -1,4 +1,4 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useEffect, useState, useCallback, memo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import useEmblaCarousel from 'embla-carousel-react';
 import { getOptimizedImageUrl } from '@/lib/image-optimizer';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import LessonPlayer from '@/components/courses/LessonPlayer';
 import SecureYouTubePlayer from '@/components/courses/SecureYouTubePlayer';
 import { useAuth } from '@/lib/auth';
 import { usePricing } from '@/context/PricingContext';
@@ -215,7 +216,13 @@ export const DashboardShowcase = memo(({ examName, userId }: { examName?: string
             </div>
 
             {/* Video Player Modal */}
-            <Dialog open={!!playingVideo} onOpenChange={(open) => !open && setPlayingVideo(null)}>
+            {IS_NATIVE_APP && playingVideo && (
+                <LessonPlayer
+                    lessons={[{ id: playingVideo.id, title: playingVideo.title, videoId: playingVideo.youtube_video_id, poster: playingVideo.thumbnail_url }]}
+                    currentId={playingVideo.id} onClose={() => setPlayingVideo(null)}
+                />
+            )}
+            <Dialog open={!IS_NATIVE_APP && !!playingVideo} onOpenChange={(open) => !open && setPlayingVideo(null)}>
                 <DialogContent className="max-w-4xl p-0 overflow-hidden bg-black border-none [&>button]:text-white" aria-describedby={undefined}>
                     <DialogTitle className="sr-only">{playingVideo?.title || 'Video Player'}</DialogTitle>
                     {playingVideo && (

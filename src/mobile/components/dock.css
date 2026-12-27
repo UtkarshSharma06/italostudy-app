@@ -1,0 +1,29 @@
+@import '../../components/flight/fonts.css';
+
+.dk{--dk-bar:#1c0b3a;--dk-h:68px;position:fixed;inset:auto 0 0;z-index:45;pointer-events:none;padding:28px 14px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(to top,hsl(var(--background)) 34%,transparent)}
+.dark .dk{--dk-bar:#2a1656}
+.dk nav{pointer-events:auto;position:relative;display:grid;grid-template-columns:repeat(5,1fr);height:var(--dk-h);max-width:420px;margin:0 auto;padding:0 7px;border-radius:24px;background:var(--dk-bar);box-shadow:0 1px 0 #ffffff1f inset,0 16px 32px -10px #1c0b3a73;transition:height .28s cubic-bezier(.2,.8,.3,1),border-radius .28s}
+.dk nav>a{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;color:#d9cff2;text-decoration:none;-webkit-tap-highlight-color:transparent;transition:color .2s}
+.dk nav>a.is-on{color:#1c0b3a}
+.dk nav>a:active .dk-icon{transform:scale(.88)}
+.dk nav>a:focus-visible{outline:3px solid #ffd23f;outline-offset:-4px;border-radius:18px;box-shadow:none}
+.dk nav>a.is-on:focus-visible{outline-color:#1c0b3a}
+.dk b{font-family:'Instrument Flight',system-ui,sans-serif;font-weight:600;font-size:12px;line-height:16px;height:16px;margin-top:3px;letter-spacing:0;white-space:nowrap;overflow:hidden;transition:height .28s cubic-bezier(.2,.8,.3,1),margin .28s,opacity .16s}
+.dk .is-on b{font-weight:700}
+.dk-icon{position:relative;display:block;width:25px;height:25px;transition:transform .15s}
+.dk-icon svg{position:absolute;inset:0;width:100%;height:100%;transition:opacity .2s}
+.dk-solid,.dk .is-on .dk-line{opacity:0}
+.dk .is-on .dk-solid{opacity:1}
+.dk-icon em{position:absolute;top:-3px;right:-4px;width:11px;height:11px;border-radius:50%;background:#ff7a3d;border:2px solid var(--dk-bar)}
+
+/* The ticket: same punched edges as the buttons in the setup. */
+.dk-ticket{position:absolute;top:7px;bottom:7px;left:7px;width:calc((100% - 14px)/5)}
+.dk-ticket.is-ready{transition:transform .42s cubic-bezier(.3,1.35,.5,1)}
+.dk-ticket i{display:block;height:100%;border-radius:17px;background:#ffd23f;
+ -webkit-mask:radial-gradient(circle 6px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 6px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 6px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 6px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat}
+
+/* Scrolling down gives the page more room. */
+.dk.is-compact{--dk-h:52px}.is-compact nav{border-radius:20px}.is-compact .dk-ticket{top:6px;bottom:6px}.is-compact .dk-ticket i{border-radius:14px}
+.is-compact b{height:0;margin-top:0;opacity:0}
+
+@media(prefers-reduced-motion:reduce){.dk *{transition-duration:.01ms!important}}

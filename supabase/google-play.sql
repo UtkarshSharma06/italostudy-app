@@ -43,7 +43,7 @@ declare
   v_mine public.google_purchases;
   v_plan text; v_tier text; v_until timestamptz;
   v_ours boolean; v_live boolean; v_new_order boolean; v_back boolean := false;
-  v_note text; v_ledger uuid; v_state text := p_state;
+  v_note text; v_ledger uuid; v_state text := p_state; v_eur numeric := 0;
   v_meta jsonb := jsonb_build_object('source', 'google_play', 'product', p_product, 'test', p_test, 'amount', p_amount, 'currency', p_currency);
 begin
   -- One purchase of a student at a time: the app and Google often report the same one together.
@@ -61,6 +61,19 @@ begin
   on conflict (token) do update set state = excluded.state, expires_at = excluded.expires_at, renews = excluded.renews,
     order_id = coalesce(excluded.order_id, public.google_purchases.order_id), updated_at = now();
 
+  -- The admin panel counts courses in euros. Paid in other money, a course counts as its own euro price;
+  -- what the student really paid stays in metadata.
+  if p_course is not null then
+    if p_amount = 0 or p_currency = 'EUR' and p_amount is not null then v_eur := p_amount;
+    else
+      begin
+        select coalesce(nullif(discount_price_eur, 0), price_eur, 0) into v_eur from public.courses where id = p_course;
+        v_eur := coalesce(v_eur, 0);
+      exception when others then v_eur := 0;
+      end;
+    end if;
+  end if;
+
   -- Payment history. A problem here is written down but never stops a student getting what they paid for.
   if v_new_order then
     begin
@@ -69,7 +82,7 @@ begin
         values (p_user, p_plan, coalesce(p_amount, 0), coalesce(p_currency, 'EUR'), 'google_play', 'completed', 'purchased', p_order, p_duration, p_unit, v_meta);
       else
         insert into public.course_transactions (user_id, course_id, amount_eur, status, metadata)
-        values (p_user, p_course, case when p_currency = 'EUR' then coalesce(p_amount, 0) else 0 end, 'completed', v_meta || jsonb_build_object('order', p_order))
+        values (p_user, p_course, v_eur, 'completed', v_meta || jsonb_build_object('order', p_order))
         returning id into v_ledger;
       end if;
     exception when others then v_note := 'history: ' || sqlerrm;
@@ -91,10 +104,10 @@ begin
       if not found then
         begin
           insert into public.course_enrollments (user_id, course_id, status, expires_at, purchased_at, amount_paid_eur, transaction_id)
-          values (p_user, p_course, 'active', p_expires, now(), case when p_currency = 'EUR' then coalesce(p_amount, 0) else 0 end, v_ledger);
+          values (p_user, p_course, 'active', p_expires, now(), v_eur, v_ledger);
         exception when others then
           insert into public.course_enrollments (user_id, course_id, status, expires_at, purchased_at, amount_paid_eur)
-          values (p_user, p_course, 'active', p_expires, now(), case when p_currency = 'EUR' then coalesce(p_amount, 0) else 0 end);
+          values (p_user, p_course, 'active', p_expires, now(), v_eur);
         end;
       end if;
       update public.google_purchases set granted_until = p_expires where token = p_token;

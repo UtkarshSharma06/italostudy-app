@@ -4,8 +4,8 @@
 
 | Play Console field | File |
 |---|---|
-| App bundle | `italostudy-2.2.0-google-play.aab` (built, not stored in this repository) |
-| Never upload | `italostudy-2.2.0-full.apk`. It has the website's own checkout, for testing and downloads from our site. Build it with `npm run build:android:full`, then `./gradlew :app:assembleRelease` |
+| App bundle | `italostudy-2.2.1-google-play.aab` (built, not stored in this repository) |
+| Never upload | `italostudy-2.2.1-full.apk`. It has the website's own checkout, for testing and downloads from our site. Build it with `npm run build:android:full`, then `./gradlew :app:assembleRelease` |
 | App icon | `icon-512.png` |
 | Feature graphic | `feature-graphic-1024x500.png` |
 | Phone screenshots | `phone-1-question.png` to `phone-5-results.png` |

@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "cap:sync": "vite build && npx cap sync",
     "build:android": "vite build --mode android && npx cap sync android",
+    "build:android:full": "vite build --mode android-full && npx cap sync android",
     "cap:android": "npm run build:android && npx cap open android",
     "cap:android:run": "npm run build:android && npx cap run android",
     "cap:ios": "vite build && npx cap sync ios && npx cap open ios",

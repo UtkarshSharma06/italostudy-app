@@ -1,4 +1,5 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { Browser } from '@capacitor/browser';
+import { PURCHASES_ENABLED, IS_NATIVE_APP } from '@/lib/nativeApp';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -220,6 +221,10 @@ export default function AnnouncementBar({ previewData }: AnnouncementBarProps) {
         // Static HTML files or redirects we just added
         const staticPaths = ['/status', '/roadmap', '/updates', '/cent-s-mock', '/imat-mock'];
         if (href.endsWith('.html') || staticPaths.includes(href)) {
+            if (IS_NATIVE_APP) {
+                e.preventDefault();
+                Browser.open({ url: `https://app.italostudy.com${href}` });
+            }
             return; // Let browser handle it
         }
 

@@ -1,5 +1,5 @@
 
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import React, { useState, useEffect, useCallback } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Home, ClipboardList, BarChart3, Settings, Menu, Bell, Search, Play, Users, MessageCircle, Sun, Moon, Crown, ArrowRight, Bug, Target, Radar, X, Store } from 'lucide-react';
@@ -510,6 +510,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
                     key={tab.id}
                     id={tab.id === 'store' ? 'store-mobile-dock-btn' : undefined}
                     href={tab.path}
+                    onClick={(e) => { if (IS_NATIVE_APP) { e.preventDefault(); Browser.open({ url: tab.path }); } }}
                     className="flex-1 flex flex-col items-center h-full relative"
                   >
                     {innerContent}

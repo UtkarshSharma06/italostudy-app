@@ -9,6 +9,9 @@ const ROOT_PATHS = ['/', '/auth', '/mobile/auth', '/mobile/dashboard'];
 // Timed exams with no way back in once left.
 const EXAM_PATHS = /\/(sectioned-test|speaking)\/(?!history)[^/]+$/;
 
+// Razorpay and Dodo draw these over the page. Going back behind them would lose the payment.
+const PAYMENT_WINDOWS = '.razorpay-container, #dodo-checkout-outer-div';
+
 /**
  * Android back: closes an open dialog, then goes back a screen, then leaves the app.
  * A screen can mark its own back button with data-android-back, e.g. to ask before leaving a test.
@@ -22,8 +25,12 @@ export function NativeBackButton() {
     useEffect(() => {
         if (!IS_NATIVE_APP) return;
         const listener = CapApp.addListener('backButton', ({ canGoBack }) => {
-            const screenBack = document.querySelector<HTMLElement>('[data-android-back]');
-            if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) {
+            // The last one belongs to whatever opened on top.
+            const screenBack = [...document.querySelectorAll<HTMLElement>('[data-android-back]')].pop();
+            const payment = document.querySelector<HTMLElement>(PAYMENT_WINDOWS);
+            if (payment?.getClientRects().length) {
+                toast('Close the payment window first, or finish paying.');
+            } else if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], .sti-wrap')) {
                 document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
             } else if (screenBack) {
                 screenBack.click();

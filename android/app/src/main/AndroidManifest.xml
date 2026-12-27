@@ -43,6 +43,13 @@
         </provider>
     </application>
 
+    <!-- Lets the full build's checkout find Google Pay on the phone. -->
+    <queries>
+        <intent><action android:name="org.chromium.intent.action.PAY" /></intent>
+        <intent><action android:name="org.chromium.intent.action.IS_READY_TO_PAY" /></intent>
+        <intent><action android:name="org.chromium.intent.action.UPDATE_PAYMENT_DETAILS" /></intent>
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

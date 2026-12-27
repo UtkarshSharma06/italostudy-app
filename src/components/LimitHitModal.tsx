@@ -32,7 +32,7 @@ export default function LimitHitModal({ questionsUsed, dailyLimit, onClose }: Li
         >
             <div className="relative w-full max-w-md bg-white dark:bg-[#0f0f0f] rounded-3xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800">
                 <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-purple-500" />
-                <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-all z-10">
+                <button data-android-back onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-all z-10">
                     <X className="w-4 h-4" />
                 </button>
                 <div className="p-7 pt-6">

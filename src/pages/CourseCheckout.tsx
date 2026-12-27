@@ -1,3 +1,4 @@
+import { RAZORPAY_APP_OPTIONS } from '@/lib/nativeApp';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
@@ -166,6 +167,7 @@ export default function CourseCheckout() {
             if (!window.Razorpay) throw new Error('Razorpay not loaded. Please refresh.');
 
             const rzp = new window.Razorpay({
+                ...RAZORPAY_APP_OPTIONS,
                 key: rzpData.key_id, order_id: rzpData.order_id, amount: rzpData.amount, currency: rzpData.currency,
                 name: rzpData.name, description: rzpData.description,
                 prefill: { email: user?.email || '' },

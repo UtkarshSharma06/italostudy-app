@@ -60,7 +60,7 @@ function MobilePractice() {
                 .eq('id', user.id)
                 .maybeSingle();
             
-            setIsCollectorEnabled(!IS_NATIVE_APP && settings?.value === true);
+            setIsCollectorEnabled(PURCHASES_ENABLED && settings?.value === true);
             setUserProfile(profile as any);
         };
 

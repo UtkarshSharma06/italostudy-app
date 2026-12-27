@@ -1,4 +1,4 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PURCHASES_ENABLED, RAZORPAY_APP_OPTIONS } from '@/lib/nativeApp';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, ArrowLeft, ArrowRight, Check, Zap } from 'lucide-react';
@@ -591,6 +591,7 @@ export default function CheckoutModal({
 
             // 4. Open Razorpay Checkout (One-time order vs Subscription Auto-Pay)
             const options: Record<string, any> = {
+                ...RAZORPAY_APP_OPTIONS,
                 key: subData.key_id || data.key_id,
                 name: data.name,
                 description: isOneTimePlan ? `${planName} (Season Pass)` : data.description,
@@ -1093,7 +1094,7 @@ export default function CheckoutModal({
                                     Secure checkout
                                 </span>
                             </div>
-                            <button type="button" className="hub-close" aria-label="Close" onClick={onClose}>
+                            <button type="button" className="hub-close" aria-label="Close" data-android-back onClick={onClose}>
                                 <svg viewBox="0 0 16 16">
                                     <path d="M4 4l8 8M12 4l-8 8" />
                                 </svg>

@@ -4,8 +4,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 import path from "path";
 import fs from "fs";
 
-/** Removes website-only parts from the files packed into the Android app. */
-const androidBuild = (): Plugin => {
+/**
+ * Removes website-only parts from the files packed into the Android app.
+ * `full` keeps what buying needs; android/app/build.gradle reads its marker file.
+ */
+const androidBuild = (full: boolean): Plugin => {
   let outDir = '';
   return {
     name: 'android-build',
@@ -13,18 +16,18 @@ const androidBuild = (): Plugin => {
       outDir = path.resolve(config.root, config.build.outDir);
     },
     transformIndexHtml(html) {
-      return html
+      return (full ? html : html.replace(/<script src="\/js\/store-intro\.js[^>]*><\/script>/, ''))
         .replace(/<!-- Google tag \(gtag\.js\) -->[\s\S]*?gtag\('config'[\s\S]*?<\/script>/, '')
-        .replace(/<script src="\/js\/store-intro\.js[^>]*><\/script>/, '')
         .replace(/<link rel="manifest"[^>]*>/, '')
         // Android adds the status and navigation bar spacing itself.
         .replace(', viewport-fit=cover', '');
     },
     closeBundle() {
       const unused = [
-        'js/store-intro.js', 'payments', 'splash', 'logo_b64.txt',
+        ...(full ? ['images/mockups', 'images/hero', 'images/student-hero-bg.png', 'images/android-logo-3d.png', 'images/android-phone-mockup.png', 'images/apk-safety-status.png'] : ['js/store-intro.js', 'payments', 'images']),
+        'splash', 'logo_b64.txt',
         'delete-account.html', '.well-known', 'pwa-logo.png', 'pwa-logo-ios.png', '1.png',
-        'images', 'play-protect.png', 'play-protect.webp', 'history_3d_clock.png',
+        'play-protect.png', 'play-protect.webp', 'history_3d_clock.png',
         'italostudy-doubtster-intro-popup.html', 'OneSignalSDKWorker.js', 'manifest.webmanifest',
         'ads.txt', 'robots.txt', 'llms.txt', 'sitemap.xml', 'sitemap-core.xml',
         'screenshot-analytics.jpg', 'screenshot-analytics-dark.jpg',
@@ -37,12 +40,15 @@ const androidBuild = (): Plugin => {
       for (const file of unused) {
         fs.rmSync(path.join(outDir, file), { recursive: true, force: true });
       }
+      if (full) fs.writeFileSync(path.join(outDir, 'full-build.txt'), 'Has its own checkout. Not for Google Play.\n');
     },
   };
 };
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode }) => {
+  const isAndroid = mode === 'android' || mode === 'android-full';
+  return {
   server: {
     host: "0.0.0.0",
     port: 8080,
@@ -50,9 +56,9 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
-    mode === 'android' && androidBuild(),
+    isAndroid && androidBuild(mode === 'android-full'),
     // The app ships its own files, so a service worker would only serve old ones after an update.
-    mode !== 'android' && VitePWA({
+    !isAndroid && VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'script',
       includeAssets: ['favicon.ico', 'logo-dark-compact.png', 'italostudy-logo.png', 'sidebar-logo.png', 'pwa-logo.png', 'pwa-logo-ios.png'],
@@ -253,4 +259,5 @@ export default defineConfig(({ mode }) => ({
       'recharts',
     ],
   },
-}));
+};
+});

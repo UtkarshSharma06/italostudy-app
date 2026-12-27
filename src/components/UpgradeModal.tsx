@@ -106,6 +106,7 @@ export function UpgradeModal({
                             </Button>
                             <Button
                                 variant="ghost"
+                                data-android-back
                                 onClick={onClose}
                                 className="w-full h-12 text-slate-400 hover:text-slate-600 dark:hover:text-white font-black text-[9px] uppercase tracking-widest"
                             >

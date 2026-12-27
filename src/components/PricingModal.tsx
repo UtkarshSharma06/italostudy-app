@@ -656,7 +656,7 @@ export default function PricingModal() {
                   One plan covers <b>every</b> exam: IMAT, CEnT-S, TIL-I, Bocconi, IELTS, SAT and TOLC.
                 </div>
               )}
-              <button type="button" className="hub-close" aria-label="Close" onClick={closePricingModal}>
+              <button type="button" className="hub-close" aria-label="Close" data-android-back onClick={closePricingModal}>
                 <svg viewBox="0 0 16 16">
                   <path d="M4 4l8 8M12 4l-8 8" />
                 </svg>

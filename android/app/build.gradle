@@ -7,7 +7,17 @@ if (keystoreFile.exists()) {
     keystoreFile.withInputStream { keystoreProperties.load(it) }
 }
 
+// `npm run build:android:full` leaves this marker. That build has the website's own checkout,
+// which Google Play rejects, so it can only become an APK.
+def sellsInApp = file('src/main/assets/public/full-build.txt').exists()
+tasks.matching { it.name == 'bundleRelease' }.configureEach {
+    doFirst {
+        if (sellsInApp) throw new GradleException('This is the full build. Run "npm run build:android" before making the Google Play file.')
+    }
+}
+
 android {
+    buildFeatures { buildConfig = true }
     namespace = "com.italostudy.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
@@ -15,7 +25,8 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "2.1.1"
+        versionName "2.2.0" + (sellsInApp ? "-full" : "")
+        buildConfigField "boolean", "SELLS_IN_APP", "$sellsInApp"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -53,6 +64,7 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

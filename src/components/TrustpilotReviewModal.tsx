@@ -1,4 +1,4 @@
-import { IS_NATIVE_APP } from '@/lib/nativeApp';
+import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -104,7 +104,7 @@ export default function TrustpilotReviewModal({ isOpen, onClose, onSuccess }: Tr
 
     if (!isOpen) return null;
 
-    if (IS_NATIVE_APP) return null;
+    if (!PURCHASES_ENABLED) return null;
 
     return (
         <AnimatePresence>
@@ -133,6 +133,7 @@ export default function TrustpilotReviewModal({ isOpen, onClose, onSuccess }: Tr
                         </div>
                         <ShieldCheck className="w-16 h-16 text-white relative z-10" />
                         <button 
+                            data-android-back
                             onClick={onClose}
                             className="absolute top-6 right-6 p-2 bg-white/20 hover:bg-white/40 rounded-full text-white transition-colors"
                         >

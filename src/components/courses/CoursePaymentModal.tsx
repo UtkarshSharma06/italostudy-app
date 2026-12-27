@@ -1,4 +1,4 @@
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PURCHASES_ENABLED, RAZORPAY_APP_OPTIONS } from '@/lib/nativeApp';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -191,6 +191,7 @@ export default function CoursePaymentModal({ course, onClose }: CoursePaymentMod
             if (!window.Razorpay) throw new Error('Razorpay not loaded. Please refresh and try again.');
 
             const rzp = new window.Razorpay({
+                ...RAZORPAY_APP_OPTIONS,
                 key: rzpData.key_id,
                 order_id: rzpData.order_id,
                 amount: rzpData.amount,
@@ -323,7 +324,7 @@ export default function CoursePaymentModal({ course, onClose }: CoursePaymentMod
 
                 {/* Close button */}
                 {!isProcessing && (
-                    <button onClick={onClose}
+                    <button data-android-back onClick={onClose}
                         className="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors z-10">
                         <X className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                     </button>

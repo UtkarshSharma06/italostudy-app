@@ -1,7 +1,10 @@
 import { createRoot } from "react-dom/client";
 import { HelmetProvider } from 'react-helmet-async';
 import App from "./App.tsx";
+import { openPlainAddressInApp } from "./lib/nativeApp";
 import "./index.css";
+
+openPlainAddressInApp();
 
 // i18n is deferred — React mounts immediately, translations load async in background.
 // This prevents 134KB of inline translation data from blocking First Contentful Paint.

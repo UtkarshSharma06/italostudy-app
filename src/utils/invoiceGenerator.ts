@@ -1,3 +1,5 @@
+import { IS_NATIVE_APP } from '@/lib/nativeApp';
+import { shareFile } from '@/lib/savePdf';
 import { format } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -215,7 +217,7 @@ export const generateInvoice = async (
     courseTxn?: any,
 ) => {
     // Open window synchronously inside click gesture so browsers don't block the popup
-    const popup = typeof window !== 'undefined' ? window.open('', '_blank') : null;
+    const popup = typeof window !== 'undefined' && !IS_NATIVE_APP ? window.open('', '_blank') : null;
     if (popup) {
         popup.document.write('<html><body style="font-family:sans-serif;padding:40px;color:#475569;">Preparing your invoice...</body></html>');
     }
@@ -566,6 +568,11 @@ export const generateInvoice = async (
     </script>
 </body>
 </html>`;
+
+    if (IS_NATIVE_APP) {
+        await shareFile(`ItaloStudy-invoice-${shortId}.html`, html);
+        return;
+    }
 
     if (popup) {
         popup.document.open();

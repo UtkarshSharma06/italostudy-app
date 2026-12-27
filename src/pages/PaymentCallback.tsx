@@ -1,3 +1,5 @@
+import { Browser } from '@capacitor/browser';
+import { IS_NATIVE_APP } from '@/lib/nativeApp';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -81,7 +83,7 @@ export default function PaymentCallback() {
 
                     if (txn.status === 'completed') {
                         const store = txn.payment_method === 'store' ||
-                            !['global', 'elite', 'pro', 'explorer'].includes(txn.plan_id || '');
+                            !['global', 'global_plus', 'elite', 'pro', 'explorer'].includes(txn.plan_id || '');
                         setIsStoreOrder(store);
                         setPlanId(txn.plan_id);
                         setPollStatus('completed');
@@ -370,7 +372,12 @@ export default function PaymentCallback() {
                                             }
                                             if (uiStatus === 'success') {
                                                 if (isStoreOrder) {
-                                                    window.location.replace('https://store.italostudy.com/orders');
+                                                    if (IS_NATIVE_APP) {
+                                                        Browser.open({ url: 'https://store.italostudy.com/orders' });
+                                                        navigate('/', { replace: true });
+                                                    } else {
+                                                        window.location.replace('https://store.italostudy.com/orders');
+                                                    }
                                                 } else {
                                                     navigate('/dashboard?upgraded=1', { replace: true });
                                                 }

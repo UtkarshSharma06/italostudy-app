@@ -245,6 +245,17 @@ const StatusRedirect = () => {
   return null;
 };
 
+/** In the app: shows a website page on top of the app, which waits on its home screen. */
+const OpenOnTop = ({ site }: { site: string }) => {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    Browser.open({ url: site + pathname.replace(/^\/(mobile\/)?store/, '') });
+    navigate('/', { replace: true });
+  }, []);
+  return null;
+};
+
 const HardRedirectToMarketing = ({ path }: { path: string }) => {
   const { user } = useAuth();
   useEffect(() => {
@@ -441,8 +452,8 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       <Route path="/mobile/notifications" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileNotifications /></ProtectedRoute>} />
       
       {/* Coverage for all other features */}
-      <Route path="/resources" element={IS_NATIVE_APP ? <Navigate to="/" replace /> : <HardRedirectToMarketing path="resources" />} />
-      <Route path="/resources/:slug" element={IS_NATIVE_APP ? <Navigate to="/" replace /> : <HardRedirectToMarketing path="resources" />} />
+      <Route path="/resources" element={IS_NATIVE_APP ? (PURCHASES_ENABLED ? <OpenOnTop site="https://italostudy.com" /> : <Navigate to="/" replace />) : <HardRedirectToMarketing path="resources" />} />
+      <Route path="/resources/:slug" element={IS_NATIVE_APP ? (PURCHASES_ENABLED ? <OpenOnTop site="https://italostudy.com" /> : <Navigate to="/" replace />) : <HardRedirectToMarketing path="resources" />} />
       <Route path="/mobile/community" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileCommunity /></ProtectedRoute>} />
       <Route path="/mobile/community/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{PURCHASES_ENABLED ? <MobileCommunityUpgrade /> : <PlanUnavailablePage />}</ProtectedRoute>} />
       <Route path="/mobile/subjects" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSubjects /></ProtectedRoute>} />
@@ -461,8 +472,8 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       <Route path="/mobile/apply-university/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{PURCHASES_ENABLED ? <MobileConciergeUpgrade /> : <PlanUnavailablePage />}</ProtectedRoute>} />
       
       {/* Mobile Store native routes (Externalized) */}
-      <Route path="/mobile/store" element={PURCHASES_ENABLED ? <HardRedirectToStore /> : <PlanUnavailablePage />} />
-      <Route path="/mobile/store/*" element={PURCHASES_ENABLED ? <HardRedirectToStore /> : <PlanUnavailablePage />} />
+      <Route path="/mobile/store" element={!PURCHASES_ENABLED ? <PlanUnavailablePage /> : IS_NATIVE_APP ? <OpenOnTop site="https://store.italostudy.com" /> : <HardRedirectToStore />} />
+      <Route path="/mobile/store/*" element={!PURCHASES_ENABLED ? <PlanUnavailablePage /> : IS_NATIVE_APP ? <OpenOnTop site="https://store.italostudy.com" /> : <HardRedirectToStore />} />
 
       {/* Immersive Mobile Experiences */}
       <Route path="/mobile/labs" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLabs /></ProtectedRoute>} />

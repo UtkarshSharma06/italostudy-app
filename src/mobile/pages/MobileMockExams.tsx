@@ -158,7 +158,7 @@ export default function MobileMockExams() {
             .eq('id', user.id)
             .single();
         
-        setIsCollectorEnabled(!IS_NATIVE_APP && settings?.value === true);
+        setIsCollectorEnabled(PURCHASES_ENABLED && settings?.value === true);
         setUserProfile(profile as any);
     };
 

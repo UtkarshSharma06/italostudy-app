@@ -1,4 +1,5 @@
-import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PLAY_BILLING, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PlayPlans } from '@/app-ui/PlayPlans';
 import { planItem, PlansPopup } from '@/app-ui/pay';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -101,6 +102,7 @@ function CrossIcon() {
 }
 
 export default function PricingModal() {
+    if (PLAY_BILLING) return <PlayPlans />;
     if (!PURCHASES_ENABLED) return null;
 
   const {

@@ -1,4 +1,5 @@
-import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, IS_NATIVE_APP, PLAY_BILLING, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PlayCourseBar } from '@/app-ui/PlayPlans';
 import { BuyBar, CoursePage } from '@/app-ui/courses';
 import { Btn, Loading } from '@/app-ui/kit';
 import { useState, useEffect } from 'react';
@@ -54,7 +55,7 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
     const navigate = useNavigate();
     const { user, profile } = useAuth() as any;
     const { allExams } = useExam();
-    const { hasAccess, enrollment, isLoading: accessLoading } = useCourseAccess(courseId);
+    const { hasAccess, enrollment, isLoading: accessLoading, refetch: refetchAccess } = useCourseAccess(courseId);
 
     const [course, setCourse] = useState<Course | null>(null);
     const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -297,14 +298,14 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
         return (
             <CoursePage
                 title={course.title} img={course.thumbnail_url} about={examName ? `For ${examName}, in English` : 'For every exam, in English'} tab={activeTab} setTab={setActiveTab}
-                subjects={subjects} chapters={chapterCounts} access={hasAccess && enrollment?.expires_at ? `Until ${fmt(enrollment.expires_at)}` : formatExpiry(course.expiry_days)} oneTime={PURCHASES_ENABLED && paid}
+                subjects={subjects} chapters={chapterCounts} access={hasAccess && enrollment?.expires_at ? `Until ${fmt(enrollment.expires_at)}` : formatExpiry(course.expiry_days)} oneTime={paid}
                 type={course.lecture_type ? (course.lecture_type.toLowerCase() === 'live' ? 'Live' : course.lecture_type.charAt(0).toUpperCase() + course.lecture_type.slice(1)) : undefined} starts={isComingSoon ? course.launch_date : undefined} features={course.features || []} text={course.description}
                 onPreview={course.demo_video_url ? () => setShowDemoVideo(true) : undefined} onSubject={(id) => navigate(`/courses/${courseId}/subject/${id}`)} onBack={() => navigate('/courses')} onShare={handleShare}
                 offer={paid && <GlobalPlusUpsell subtitle="This course, every other one and all books for a year" />}
                 foot={hasAccess ? (
                     <BuyBar><Btn disabled={!subjects.length} onClick={() => { if (subjects.length > 0) navigate(`/courses/${courseId}/subject/${subjects[0].id}`); }}>Go to the lessons</Btn>{PURCHASES_ENABLED && BUNDLE_PLAN && !hasActiveBundleOrCoursePlan && <Btn soft onClick={openPricingModal}>See {BUNDLE_PLAN.name}</Btn>}</BuyBar>
-                ) : (!PURCHASES_ENABLED && !course.is_free) ? (
-                    <BuyBar note="This course isn’t in the plan on your account."><span /></BuyBar>
+                ) : PLAY_BILLING && !course.is_free && !isComingSoon ? (
+                    <PlayCourseBar courseId={course.id} onBought={refetchAccess} />
                 ) : isComingSoon ? (
                     <BuyBar note={isPreRegistered ? 'We’ll tell you when it opens.' : PURCHASES_ENABLED ? 'Join the list for the early price.' : 'Coming soon.'}><Btn busy={isPreRegistering} disabled={isPreRegistered} onClick={handlePreRegister}>{isPreRegistered ? 'You’re on the list' : 'Join the list'}</Btn></BuyBar>
                 ) : (

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PLANS_ENABLED, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { Btn, Chips, Empty, Icon, IconBtn, KV, LinkBtn, Meter, Page, PageBar, Row, Search, Section, Seg, Spin, Title } from './kit';
 
 export const Cover = ({ src, size }: { src?: string | null; size: number }) => (
@@ -32,8 +32,8 @@ export const CourseList = (p: CoursesProps) => (
         )}
         {p.count ? <div className="au-list">{p.rows}</div> : (
           <Empty icon="play" title={p.search ? 'No course with that name' : p.tab === 'My Batches' ? 'You don’t have a course yet' : p.tab === 'Completed' ? 'No finished course yet' : p.tab === 'Wishlist' ? 'Your wishlist is empty' : 'No courses yet'}
-            action={PURCHASES_ENABLED && !p.search && p.tab !== 'All Courses' ? <Btn onClick={() => p.setTab('All Courses')}>See all courses</Btn> : undefined}>
-            {p.search ? 'Check the spelling or try a shorter word.' : p.tab === 'Wishlist' ? 'Tap the heart on a course to keep it here.' : PURCHASES_ENABLED ? undefined : 'Courses on your account appear here.'}
+            action={PLANS_ENABLED && !p.search && p.tab !== 'All Courses' ? <Btn onClick={() => p.setTab('All Courses')}>See all courses</Btn> : undefined}>
+            {p.search ? 'Check the spelling or try a shorter word.' : p.tab === 'Wishlist' ? 'Tap the heart on a course to keep it here.' : PLANS_ENABLED ? undefined : 'Courses on your account appear here.'}
           </Empty>
         )}
         {p.offer}
@@ -99,7 +99,7 @@ interface LessonsProps {
   lessons: { id: string; title: string; youtube_video_id: string; thumbnail_url?: string; duration_seconds: number | null; is_preview: boolean }[]; done: Set<string>; onPlay: (l: any) => void;
   notes: { id: string; title: string; pdf_url: string; is_preview: boolean }[]; offer?: ReactNode; children?: ReactNode;
 }
-const NO_ACCESS = PURCHASES_ENABLED ? 'With the course' : 'Not in your plan';
+const NO_ACCESS = PLANS_ENABLED ? 'With the course' : 'Not in your plan';
 export const Lessons = (p: LessonsProps) => (
   <>
     <PageBar title={p.title} onBack={p.onBack} asks />

@@ -33,6 +33,7 @@ const config: CapacitorConfig = {
       '@capacitor/keyboard',
       '@capacitor/preferences',
       '@capacitor/share',
+      '@capgo/native-purchases',
     ],
     appendUserAgent: 'ItaloStudy-Android',
     allowMixedContent: false,

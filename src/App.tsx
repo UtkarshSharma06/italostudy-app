@@ -41,7 +41,7 @@ const readProfileCache = () => {
 };
 
 import { Lockout } from '@/app-ui/Lockout';
-import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, IS_NATIVE_APP, PLANS_ENABLED, PLAY_BILLING, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { NativeBackButton } from '@/components/NativeBackButton';
 import { PlanUnavailablePage } from '@/components/PlanNotice';
 import { PricingProvider, usePricing } from "@/context/PricingContext";
@@ -146,6 +146,8 @@ const MobileSubjects = lazy(() => import("./mobile/pages/MobileSubjects"));
 // Not in the app: students can't reach these on a computer either.
 const MobileLearning = APP_UI ? () => null : lazy(() => import("./mobile/pages/MobileLearning"));
 const MobileCommunity = lazy(() => import("./mobile/pages/MobileCommunity"));
+const PlaySync = lazy(() => import("./app-ui/PlayPlans"));
+const PlayPlansPage = lazy(() => import("./app-ui/PlayPlans").then((m) => ({ default: m.PlayPlansPage })));
 const MobileCommunityUpgrade = lazy(() => import("./mobile/pages/MobileCommunityUpgrade"));
 const MobileSettings = lazy(() => import("./mobile/pages/MobileSettings"));
 const MobileTest = lazy(() => import("./mobile/pages/MobileTest"));
@@ -455,7 +457,7 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       <Route path="/mobile/practice" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobilePractice /></ProtectedRoute>} />
       <Route path="/mobile/analytics" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Analytics /></ProtectedRoute>} />
       <Route path="/mobile/settings" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSettings /></ProtectedRoute>} />
-      <Route path="/mobile/billing" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{PURCHASES_ENABLED ? <MobileBilling /> : <PlanUnavailablePage />}</ProtectedRoute>} />
+      <Route path="/mobile/billing" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{PLANS_ENABLED ? <MobileBilling /> : <PlanUnavailablePage />}</ProtectedRoute>} />
       <Route path="/mobile/notifications" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileNotifications /></ProtectedRoute>} />
       
       {/* Coverage for all other features */}
@@ -494,7 +496,7 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       <Route path="/mobile/start-test" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStartTest /></ProtectedRoute>} />
       <Route path="/mobile/study-planner" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><StudyPlanner /></ProtectedRoute>} />
       <Route path="/mobile/onboarding" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>{APP_UI ? <FlightOnboarding isMobileView /> : <MobileOnboarding />}</ProtectedRoute>} />
-      <Route path="/mobile/pricing" element={PURCHASES_ENABLED ? <MobilePricing /> : <PlanUnavailablePage />} />
+      <Route path="/mobile/pricing" element={PURCHASES_ENABLED ? <MobilePricing /> : PLAY_BILLING ? <PlayPlansPage /> : <PlanUnavailablePage />} />
 
       {/* IELTS Mobile Experience */}
       <Route path="/mobile/reading/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileIELTSPlayer /></ProtectedRoute>} />
@@ -683,6 +685,7 @@ const App = () => {
       try {
         const criticalImports: Promise<any>[] = PURCHASES_ENABLED
           ? [import("@/components/PricingModal"), import("./pages/Pricing")]
+          : PLAY_BILLING ? [import("@/components/PricingModal")]
           : [];
         
         // If user is already authenticated, prioritize the Dashboard chunk
@@ -807,6 +810,7 @@ const AuthBridge = ({ isNative, isMobile }: any) => {
               <Suspense fallback={null}><SecurityEnforcer /></Suspense>
               <DeepLinkHandler />
               <NativeBackButton />
+              {PLAY_BILLING && user && <Suspense fallback={null}><PlaySync /></Suspense>}
               <MobileRouter user={user} isNative={isNative} authLoading={authLoading} />
               {(isPricingModalOpen || isCheckoutOpen) && (
                 <Suspense fallback={null}>

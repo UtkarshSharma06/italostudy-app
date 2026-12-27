@@ -1,4 +1,5 @@
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { courseProduct, usePlayPrices } from '@/lib/playBilling';
 import { CourseRow } from '@/app-ui/courses';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -69,6 +70,7 @@ export default function CourseCard({ course, index = 0, variant = 'default' }: C
         (!isNaN(Date.parse(course.launch_date)) && new Date(course.launch_date) > new Date())
     );
 
+    const playPrice = usePlayPrices().items[courseProduct(course.id) as `course_${string}`];
     const { user } = useAuth() as any;
     const [isWishlisted, setIsWishlisted] = useState(!!course.is_wishlisted);
 
@@ -119,7 +121,7 @@ export default function CourseCard({ course, index = 0, variant = 'default' }: C
             : [course.exam_model_name, isComingSoon ? undefined : `${formatExpiry(course.expiry_days).replace('yr', ' year').replace('mo', ' months').replace(/(\d)d$/, '$1 days')} access`].filter(Boolean).join(', ');
         return (
             <CourseRow title={course.title} img={course.thumbnail_url || course.banner_url} facts={facts} progress={isEnrolled && variant === 'batch' ? course.progress_percentage || 0 : undefined}
-                right={isEnrolled ? (variant === 'batch' ? null : 'Open') : isComingSoon ? 'Soon' : course.is_free ? 'Free' : PURCHASES_ENABLED ? formatPrice(finalLocal.amount, finalLocal.currency) : null}
+                right={isEnrolled ? (variant === 'batch' ? null : 'Open') : isComingSoon ? 'Soon' : course.is_free ? 'Free' : PURCHASES_ENABLED ? formatPrice(finalLocal.amount, finalLocal.currency) : playPrice?.text || null}
                 saved={isWishlisted} onSave={toggleWishlist} onOpen={() => (variant === 'batch' ? handleResume({ stopPropagation: () => { } } as React.MouseEvent) : navigate(`/courses/${course.id}`))} />
         );
     }

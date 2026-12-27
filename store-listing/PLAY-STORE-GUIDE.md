@@ -4,8 +4,8 @@
 
 | Play Console field | File |
 |---|---|
-| App bundle | `italostudy-2.3.0-google-play.aab` (built, not stored in this repository) |
-| Never upload | `italostudy-2.3.0-full.apk`. It has the website's own checkout, for testing and downloads from our site. Build it with `npm run build:android:full`, then `./gradlew :app:assembleRelease` |
+| App bundle | `italostudy-2.5.0-google-play.aab` (built, not stored in this repository) |
+| Never upload | `italostudy-2.5.0-full.apk`. It has the website's own checkout, for testing and downloads from our site. Build it with `npm run build:android:full`, then `./gradlew :app:assembleRelease` |
 | App icon | `icon-512.png` |
 | Feature graphic | `feature-graphic-1024x500.png` |
 | Phone screenshots | `phone-1-question.png` to `phone-5-results.png` |
@@ -62,7 +62,7 @@
 
 **Government app**: No. **Financial features**: None. **Health**: None. **News app**: No.
 
-**Content rating questionnaire**: category "All other app types". Violence, sexuality, language, drugs, gambling: No. Users can interact or exchange content: **Yes** (community chat). Shares location with other users: No. Digital purchases: **No**. Users can report messages and block people: **Yes**.
+**Content rating questionnaire**: category "All other app types". Violence, sexuality, language, drugs, gambling: No. Users can interact or exchange content: **Yes** (community chat). Shares location with other users: No. Digital purchases: **Yes** (Google Play payments, see google-payments.md). Users can report messages and block people: **Yes**.
 
 **Data safety**
 

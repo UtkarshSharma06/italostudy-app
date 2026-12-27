@@ -38,6 +38,7 @@
     "@capacitor/push-notifications": "^8.0.0",
     "@capacitor/share": "^8.0.0",
     "@capacitor/status-bar": "^8.0.0",
+    "@capgo/native-purchases": "8.11.2",
     "@hookform/resolvers": "^3.10.0",
     "@livekit/components-react": "^2.9.19",
     "@mediapipe/tasks-vision": "^0.10.32",

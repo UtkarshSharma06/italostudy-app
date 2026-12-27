@@ -1,5 +1,5 @@
 import { MathText } from '@/components/MathText';
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PLANS_ENABLED } from '@/lib/nativeApp';
 import { Btn, Chips, Empty, Icon, IconBtn, KV, Meter, Note, Page, PageBar, Row, Search, Section, Seg, Sheet, Spin, Title } from './kit';
 import { Checked, letter, Media, Passage } from './question';
 
@@ -25,7 +25,7 @@ export const SubjectNotes = (p: { title?: string; chapters: { id: string; title:
           <Section key={c.id} title={c.title}>
             {files.length ? <div className="au-lines">{files.map((f) => {
               const locked = !f.is_free && !p.all;
-              return <Row key={f.id} icon={locked ? 'lock' : 'file'} title={f.title} sub={locked ? (PURCHASES_ENABLED ? 'With a paid plan' : 'Not in your plan') : f.is_free && !p.all ? 'PDF, free' : 'PDF'} onClick={() => p.onFile(f)} right={p.busy === f.id ? <Spin /> : locked ? undefined : <Icon n="down" s={20} />} />;
+              return <Row key={f.id} icon={locked ? 'lock' : 'file'} title={f.title} sub={locked ? (PLANS_ENABLED ? 'With a paid plan' : 'Not in your plan') : f.is_free && !p.all ? 'PDF, free' : 'PDF'} onClick={() => p.onFile(f)} right={p.busy === f.id ? <Spin /> : locked ? undefined : <Icon n="down" s={20} />} />;
             })}</div> : <p className="au-mut">No files in this chapter yet.</p>}
           </Section>
         );

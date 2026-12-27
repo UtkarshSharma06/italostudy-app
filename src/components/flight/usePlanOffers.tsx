@@ -3,6 +3,9 @@ import CheckoutModal from '@/components/CheckoutModal';
 import { ONBOARDING_CONFIG } from '@/components/flight/onboardingData';
 import { usePricing } from '@/context/PricingContext';
 import { useCurrency } from '@/hooks/useCurrency';
+import { useBuyOnPlay } from '@/app-ui/PlayPlans';
+import { PLAY_BILLING } from '@/lib/nativeApp';
+import { moneyText, usePlayPrices } from '@/lib/playBilling';
 
 export type PlanChoice = 'global' | 'plus';
 export type Bill = 'quarterly' | 'monthly';
@@ -11,6 +14,7 @@ export type Bill = 'quarterly' | 'monthly';
 export function usePlanOffers() {
   const { config, isLoading } = usePricing();
   const { currency, formatPrice, getRegionalPrice } = useCurrency();
+  const { items: play } = usePlayPrices();
 
   return useMemo(() => {
     const money = (p: { amount: number; currency: string }) => formatPrice(p.amount, p.currency).replace(/[.,]00(?!\d)/, '');
@@ -25,6 +29,9 @@ export function usePlanOffers() {
       const price = found
         ? getRegionalPrice(found.price, found.regionalPrices || plan?.regionalPrices)
         : { amount: ONBOARDING_CONFIG.fallbackPrices[fallback][bill === 'quarterly' ? 'q' : 'm'], currency: fallback };
+      // Google Play has its own prices, in the currency of the student's Google account.
+      const google = PLAY_BILLING && play[bill];
+      if (google) return { found, price: google, months, total: google.text, perMonth: moneyText(Math.round((google.amount / months) * 100) / 100, google.currency) };
       return { found, price, months, total: money(price), perMonth: money({ ...price, amount: Math.round((price.amount / months) * 100) / 100 }) };
     };
     const quarterly = cycle('quarterly');
@@ -37,9 +44,9 @@ export function usePlanOffers() {
     return {
       isLoading,
       global: { name: plan?.name || 'Global', quarterly, monthly, save: Math.max(0, Math.round((1 - quarterly.price.amount / (monthly.price.amount * 3)) * 100)) },
-      plus: plus && plusPrice && {
+      plus: plus && plusPrice && !(PLAY_BILLING && !play.plus) && {
         name: plus.name || 'Global Plus',
-        total: money(plusPrice),
+        total: PLAY_BILLING ? play.plus!.text : money(plusPrice),
         length: plusCycle && !(plusCycle.durationUnit === 'years' && plusCycle.durationValue === 1) ? `${plusCycle.durationValue} ${plusCycle.durationUnit}` : '1 full year',
         renews: !(plusCycle?.isOneTime || plus.id === 'global_plus'),
         perks: [
@@ -65,7 +72,7 @@ export function usePlanOffers() {
               };
             })(),
     };
-  }, [config?.plans, currency.code, formatPrice, getRegionalPrice, isLoading]);
+  }, [config?.plans, currency.code, formatPrice, getRegionalPrice, isLoading, play]);
 }
 export type PlanOffers = ReturnType<typeof usePlanOffers>;
 
@@ -73,11 +80,13 @@ export type PlanOffers = ReturnType<typeof usePlanOffers>;
  * Opens the real checkout for a chosen plan. The modal is only mounted once a student asks for it,
  * because it logs an abandoned checkout whenever it is on the page and closed.
  */
-export function usePlanCheckout(offers: PlanOffers) {
+export function usePlanCheckout(offers: PlanOffers, onBought?: () => void) {
+  const { buy } = useBuyOnPlay(onBought);
   const [picked, setPicked] = useState<{ choice: PlanChoice; bill: Bill } | null>(null);
   const [open, setOpen] = useState(false);
   return {
     openCheckout: (choice: PlanChoice, bill: Bill) => {
+      if (PLAY_BILLING) return void buy(choice === 'plus' ? 'plus' : bill);
       setPicked({ choice, bill });
       setOpen(true);
     },

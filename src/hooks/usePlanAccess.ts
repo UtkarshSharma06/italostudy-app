@@ -279,6 +279,7 @@ export function usePlanAccess() {
         isPro,
         isElite,
         isGlobal,
+        isGlobalPlus,
         isAdmin,
         isRestrictedPlan,
         hasPremiumAccess,

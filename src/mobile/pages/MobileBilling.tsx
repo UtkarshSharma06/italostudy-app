@@ -1,4 +1,6 @@
-import { APP_UI } from '@/lib/nativeApp';
+import { APP_UI, PLAY_BILLING } from '@/lib/nativeApp';
+import { useRenewsOnPlay } from '@/app-ui/PlayPlans';
+import { manageOnPlay } from '@/lib/playBilling';
 import { Billing } from '@/app-ui/account';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -34,6 +36,7 @@ export default function MobileBilling() {
     const [isLoading, setIsLoading] = useState(true);
     const [transactionPage, setTransactionPage] = useState(1);
     const ITEMS_PER_PAGE = 10;
+    const renewsOnPlay = useRenewsOnPlay(user?.id);
 
     let parsedPhone = "Not linked";
     let matchedCountry: any = null;
@@ -115,7 +118,7 @@ export default function MobileBilling() {
                     email={user?.email} phone={matchedCountry ? parsedPhone.replace(/^\++/, '+') : parsedPhone === 'Not linked' ? 'Not added' : parsedPhone}
                     list={transactions.slice((transactionPage - 1) * ITEMS_PER_PAGE, transactionPage * ITEMS_PER_PAGE).map((bill) => ({ id: bill.id, name: name(bill.plan_id), date: day(bill.created_at), price: bill.amount === 0 ? 'Free' : formatPrice(bill.amount, bill.currency), onGet: () => generateInvoice(bill, { ...profile, email: profile?.email || user?.email }) }))}
                     page={transactionPage} pages={Math.ceil(transactions.length / ITEMS_PER_PAGE)} setPage={setTransactionPage}
-                    onChange={() => navigate('/mobile/settings', { state: { section: 'subscription' } })} onCancel={() => navigate('/mobile/pricing', { state: { plan: 'explorer' } })}
+                    onChange={() => navigate('/mobile/settings', { state: { section: 'subscription' } })} onCancel={!PLAY_BILLING ? () => navigate('/mobile/pricing', { state: { plan: 'explorer' } }) : renewsOnPlay ? manageOnPlay : undefined}
                     onSecurity={() => navigate('/mobile/settings', { state: { section: 'security' } })} onAccount={() => navigate('/mobile/settings', { state: { section: 'account' } })} onBack={() => navigate('/mobile/settings')}
                 />
             </MobileLayout>

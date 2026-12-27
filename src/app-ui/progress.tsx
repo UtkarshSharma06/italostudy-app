@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PLANS_ENABLED } from '@/lib/nativeApp';
 import { Btn, Chips, Empty, Icon, KV, Meter, Note, Nums, Page, Section, Seg, Title } from './kit';
 
 type Span = '7d' | '30d' | '6m';
@@ -43,8 +43,8 @@ export function Progress(p: Props) {
     return (
       <Page>
         {!p.embedded && <Title>{title}</Title>}
-        <Empty icon="bars" title={PURCHASES_ENABLED ? 'See where you lose marks' : 'Not in your plan'} action={PURCHASES_ENABLED ? <Btn onClick={p.upgrade}>See plans</Btn> : undefined}>
-          {PURCHASES_ENABLED ? 'Accuracy by subject and topic, your rank, and how your mocks are going. It comes with a paid plan.' : 'Your plan doesn’t include the progress report.'}
+        <Empty icon="bars" title={PLANS_ENABLED ? 'See where you lose marks' : 'Not in your plan'} action={PLANS_ENABLED ? <Btn onClick={p.upgrade}>See plans</Btn> : undefined}>
+          {PLANS_ENABLED ? 'Accuracy by subject and topic, your rank, and how your mocks are going. It comes with a paid plan.' : 'Your plan doesn’t include the progress report.'}
         </Empty>
       </Page>
     );

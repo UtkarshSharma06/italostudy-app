@@ -1,4 +1,5 @@
-import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PLANS_ENABLED, PLAY_BILLING, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { loadPlayPrices } from '@/lib/playBilling';
 import { CourseList } from '@/app-ui/courses';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -166,8 +167,7 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
 
     // Sort logic
     const sortedFiltered = [...filtered]
-        // The app only lists courses the student can already open.
-        .filter(c => PURCHASES_ENABLED || c.enrolled || c.is_free)
+        .filter(c => PLANS_ENABLED || c.enrolled || c.is_free)
         .sort((a, b) => {
         const orderA = getCourseOrder(a);
         const orderB = getCourseOrder(b);
@@ -216,6 +216,8 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
     } else if (activeTab === 'Wishlist') {
         displayCourses = wishlistCourses;
     }
+
+    useEffect(() => { if (PLAY_BILLING && courses.length) loadPlayPrices(courses.filter((c) => !c.is_free).map((c) => c.id)); }, [courses]);
 
     if (APP_UI) {
         return (

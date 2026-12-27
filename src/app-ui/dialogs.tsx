@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { usePricing } from '@/context/PricingContext';
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PLANS_ENABLED } from '@/lib/nativeApp';
 import { Btn, Icon, Sheet } from './kit';
 
 /** Says what the plan doesn't include. The Play version leaves out the way to buy. */
@@ -10,8 +10,8 @@ export function PlanSheet({ open, onClose, title, children }: { open: boolean; o
     <Sheet open={open} onClose={onClose} title={title}>
       <p className="au-body au-mut">{children}</p>
       <div className="au-stack">
-        {PURCHASES_ENABLED && <Btn onClick={() => { onClose(); openPricingModal(); }}>See plans</Btn>}
-        <Btn soft={PURCHASES_ENABLED} onClick={onClose}>{PURCHASES_ENABLED ? 'Not now' : 'OK'}</Btn>
+        {PLANS_ENABLED && <Btn onClick={() => { onClose(); openPricingModal(); }}>See plans</Btn>}
+        <Btn soft={PLANS_ENABLED} onClick={onClose}>{PLANS_ENABLED ? 'Not now' : 'OK'}</Btn>
       </div>
     </Sheet>
   );
@@ -25,11 +25,11 @@ export function LimitSheet({ onClose, limit }: { onClose: () => void; limit: num
       <div className="au-empty is-short">
         <i><b className="au-lim">{limit}</b></i>
         <h1>That’s your {limit} for today</h1>
-        <p>New free questions arrive tomorrow.{PURCHASES_ENABLED && ' A paid plan has no daily limit.'}</p>
+        <p>New free questions arrive tomorrow.{PLANS_ENABLED && ' A paid plan has no daily limit.'}</p>
       </div>
       <div className="au-stack">
-        {PURCHASES_ENABLED && <Btn onClick={() => { onClose(); openPricingModal(); }}>See plans</Btn>}
-        <Btn soft={PURCHASES_ENABLED} onClick={onClose}>{PURCHASES_ENABLED ? 'Wait until tomorrow' : 'OK'}</Btn>
+        {PLANS_ENABLED && <Btn onClick={() => { onClose(); openPricingModal(); }}>See plans</Btn>}
+        <Btn soft={PLANS_ENABLED} onClick={onClose}>{PLANS_ENABLED ? 'Wait until tomorrow' : 'OK'}</Btn>
       </div>
     </Sheet>
   );
@@ -61,5 +61,5 @@ export const ReportSheet = (p: ReportProps) => (
 
 /** What a free plan can't see, in place of the content. */
 export const Locked = ({ children, action }: { children: ReactNode; action?: { label: string; run: () => void } }) => (
-  <div className="au-locked"><Icon n="lock" s={22} /><p>{children}</p>{action && PURCHASES_ENABLED && <Btn small onClick={action.run}>{action.label}</Btn>}</div>
+  <div className="au-locked"><Icon n="lock" s={22} /><p>{children}</p>{action && PLANS_ENABLED && <Btn small onClick={action.run}>{action.label}</Btn>}</div>
 );

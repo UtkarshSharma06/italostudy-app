@@ -7,7 +7,7 @@ import { MOCK_TOTAL_LIMIT, PRACTICE_DAILY_LIMIT } from '@/hooks/usePlanAccess';
 import { useCurrency } from '@/hooks/useCurrency';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PLAY_BILLING, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { Setup } from '@/app-ui/start';
 import {
   COUNTRY_BY_ISO, ONBOARDING_CONFIG, ONBOARDING_COUNTRIES, examKeyFromSlug, guessIsoFromTimezone, resolveOnboardingExam,
@@ -17,6 +17,7 @@ import {
   CITIES, CityId, Draft, StepId, TIMES, buildPlan, cityName, clearDraft, fallbackExams, firstOpenStep, hasActivePaidPlan,
   loadDraft, monthOptions, nameOk, plannerLevels, routeStops, saveDraft, sectionFor, splitName, suggestUsername, suggestedDate,
 } from './flightPlan';
+import { loadPlayPrices, usePlayPrices } from '@/lib/playBilling';
 import { Bill, PlanChoice, usePlanCheckout, usePlanOffers } from './usePlanOffers';
 
 const IN_PROGRESS = 'italostudy_onboarding_in_progress';
@@ -45,7 +46,8 @@ export default function FlightOnboarding({ guest = false, isMobileView = false }
   const { currency } = useCurrency();
   const { config } = usePricing();
   const offers = usePlanOffers();
-  const { openCheckout, checkoutModal } = usePlanCheckout(offers);
+  const { openCheckout, checkoutModal } = usePlanCheckout(offers, () => go('takeoff'));
+  const { items: playPrices } = usePlayPrices();
   const navigate = useNavigate();
   const location = useLocation();
   const userId = guest ? undefined : user?.id;
@@ -65,7 +67,7 @@ export default function FlightOnboarding({ guest = false, isMobileView = false }
   }, [userId]);
 
   const paid = hasActivePaidPlan(profile);
-  const showPlans = PURCHASES_ENABLED && !paid;
+  const showPlans = (PURCHASES_ENABLED || (PLAY_BILLING && Boolean(playPrices.monthly && playPrices.quarterly))) && !paid;
 
   /* ---- where to begin ---- */
   const [firstStep] = useState<StepId>(() => {
@@ -84,6 +86,7 @@ export default function FlightOnboarding({ guest = false, isMobileView = false }
   useEffect(() => {
     if (!guest) sessionStorage.setItem(IN_PROGRESS, '1');
     refreshExams().finally(() => setExamsReady(true));
+    loadPlayPrices();
     // On slow internet the exams the app was built with are shown first. The live list replaces them when it arrives.
     const slow = window.setTimeout(() => setExamsReady(true), 1500);
     return () => clearTimeout(slow);

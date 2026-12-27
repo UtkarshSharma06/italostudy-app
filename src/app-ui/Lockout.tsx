@@ -5,6 +5,9 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { PlanEnded } from '@/app-ui/pay';
+import { usePricing } from '@/context/PricingContext';
+import { PLAY_BILLING } from '@/lib/nativeApp';
+import { usePlayPrices } from '@/lib/playBilling';
 
 /** Covers the app once a paid plan has run out: renew, or carry on for free. */
 export const Lockout = () => {
@@ -13,6 +16,10 @@ export const Lockout = () => {
   const { toast } = useToast();
   const offers = usePlanOffers();
   const { openCheckout, checkoutModal } = usePlanCheckout(offers);
+  const { openPricingModal } = usePricing();
+  const { items: play } = usePlayPrices();
+  // Until Google has sent its prices, the button opens the plans page, which can ask again.
+  const noPrices = PLAY_BILLING && !play.quarterly;
   const hadPlus = /plus/i.test(profile?.selected_plan || '');
   const [picked, setPicked] = useState<PlanChoice>();
   const [busy, setBusy] = useState(false);
@@ -47,5 +54,5 @@ export const Lockout = () => {
     ...(offers.plus ? [{ id: 'plus', name: offers.plus.name, text: 'Global, every course and every book', price: offers.plus.total, per: offers.plus.renews ? offers.plus.length : 'once, for one year', features: [] }] : []),
   ];
   const pick = items.find((p) => p.id === choice) || items[0];
-  return <PlanEnded plan={planName} items={items} value={choice} onPick={(id) => setPicked(id as PlanChoice)} buy={`Get ${pick.name}, ${pick.price} ${choice === 'plus' ? 'once' : pick.per}`} onBuy={() => openCheckout(choice, 'quarterly')} busy={busy} onFree={continueFree} onSignOut={() => signOut()}>{checkoutModal}</PlanEnded>;
+  return <PlanEnded plan={planName} items={noPrices ? [] : items} value={choice} onPick={(id) => setPicked(id as PlanChoice)} buy={noPrices ? 'See plans' : `Get ${pick.name}, ${pick.price} ${choice === 'plus' ? 'once' : pick.per}`} onBuy={() => (noPrices ? openPricingModal() : openCheckout(choice, 'quarterly'))} terms={PLAY_BILLING && !noPrices ? (choice === 'plus' ? 'Global Plus is one payment. It doesn’t renew.' : 'Global renews every 3 months until you cancel.') : undefined} busy={busy} onFree={continueFree} onSignOut={() => signOut()}>{checkoutModal}</PlanEnded>;
 };

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PLANS_ENABLED } from '@/lib/nativeApp';
 import { Avatar, Bar, Btn, Chips, Empty, Field, Icon, IconBtn, KV, LinkBtn, Loading, Message, Page, PageBar, Row, Screen, Section, Sheet, Spin, Switch, Title } from './kit';
 
 
@@ -85,13 +85,13 @@ export const Security = (p: SecurityProps) => (
 );
 
 /* ---- plan and billing ---- */
-interface BillingProps { plan: string; until: string; free: boolean; email?: string; phone: string; list: { id: string; name: string; date: string; price: string; onGet: () => void }[]; page: number; pages: number; setPage: (n: number) => void; onChange: () => void; onCancel: () => void; onSecurity: () => void; onAccount: () => void; onBack: () => void }
+interface BillingProps { plan: string; until: string; free: boolean; email?: string; phone: string; list: { id: string; name: string; date: string; price: string; onGet: () => void }[]; page: number; pages: number; setPage: (n: number) => void; onChange: () => void; /** Missing when the plan can’t be cancelled here. */ onCancel?: () => void; onSecurity: () => void; onAccount: () => void; onBack: () => void }
 export const Billing = (p: BillingProps) => (
   <>
     <PageBar title="Plan and billing" onBack={p.onBack} />
     <Page>
       <Title sub={p.until}>{p.plan}</Title>
-      {PURCHASES_ENABLED && <div className={p.free ? '' : 'au-pair'}>{!p.free && <Btn soft onClick={p.onCancel}>Cancel plan</Btn>}<Btn onClick={p.onChange}>{p.free ? 'See plans' : 'Change plan'}</Btn></div>}
+      {PLANS_ENABLED && <div className={p.free || !p.onCancel ? '' : 'au-pair'}>{!p.free && p.onCancel && <Btn soft onClick={p.onCancel}>Cancel plan</Btn>}<Btn onClick={p.onChange}>{p.free ? 'See plans' : 'Change plan'}</Btn></div>}
       <Section title="Payments">
         {p.list.length ? <div className="au-lines">{p.list.map((t) => <div className="au-row" key={t.id}><span className="au-row-t"><b>{t.name}</b><small>{t.date}</small></span><strong>{t.price}</strong><IconBtn n="down" label={`Invoice for ${t.name}, ${t.date}`} onClick={t.onGet} /></div>)}</div> : <p className="au-mut">No payments yet.</p>}
         {p.pages > 1 && <div className="au-pager"><Btn soft small disabled={p.page === 1} onClick={() => p.setPage(p.page - 1)}>Newer</Btn><span>{p.page} of {p.pages}</span><Btn soft small disabled={p.page === p.pages} onClick={() => p.setPage(p.page + 1)}>Older</Btn></div>}
@@ -104,7 +104,7 @@ export const Billing = (p: BillingProps) => (
 /* ---- profile ---- */
 /** A part of the app that needs a paid plan. */
 export const NeedsPlan = ({ title, children, onPlans, onBack }: { title: string; children: ReactNode; onPlans: () => void; onBack: () => void }) => (
-  <><PageBar onBack={onBack} /><Page><Empty icon="lock" title={title} action={PURCHASES_ENABLED ? <Btn onClick={onPlans}>See plans</Btn> : undefined}>{PURCHASES_ENABLED ? children : 'It isn’t in the plan on your account.'}</Empty></Page></>
+  <><PageBar onBack={onBack} /><Page><Empty icon="lock" title={title} action={PLANS_ENABLED ? <Btn onClick={onPlans}>See plans</Btn> : undefined}>{PLANS_ENABLED ? children : 'It isn’t in the plan on your account.'}</Empty></Page></>
 );
 
 export const Profile = (p: { state: 'loading' | 'missing' | 'ready'; name?: string; username?: string; avatar?: string; since?: string; onBack: () => void; children?: ReactNode }) => (p.state === 'missing'

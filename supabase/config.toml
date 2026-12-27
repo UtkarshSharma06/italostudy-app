@@ -2,3 +2,6 @@ project_id = "jyjhpqtqbwtxxgijxetq"
 
 [functions.seat-scraper]
 verify_jwt = false
+
+[functions.google-play]
+verify_jwt = false

@@ -13,16 +13,18 @@ export const APP_UI = import.meta.env.MODE === 'android' || import.meta.env.MODE
 /**
  * There are two Android builds of the same code:
  *
- * - `npm run build:android` is for Google Play. It sells nothing: students use whatever plan is
- *   already on their account. Google Play rejects apps that only offer another payment page.
+ * - `npm run build:android` is for Google Play. Plans and courses are paid for with Google Play and
+ *   nothing else: Google rejects apps that send students to another payment page.
  * - `npm run build:android:full` has everything the website has, with the website's checkout.
  *   It is for downloads from our own site and for testing, never for Google Play.
  *
- * Every price, checkout, upgrade button and store link checks PURCHASES_ENABLED, so keep new
- * purchase UI behind it too.
+ * PURCHASES_ENABLED is for the website's own prices, checkout and store links. PLAY_BILLING is for
+ * Google Play payments. PLANS_ENABLED is true with either: use it for "See plans" buttons.
  */
 const SELLS_IN_APP = import.meta.env.MODE === 'android-full';
 export const PURCHASES_ENABLED = !IS_NATIVE_APP || SELLS_IN_APP;
+export const PLAY_BILLING = import.meta.env.MODE === 'android' && IS_NATIVE_APP;
+export const PLANS_ENABLED = PURCHASES_ENABLED || PLAY_BILLING;
 
 /** Lets Razorpay open the student's UPI app from inside our app. */
 export const RAZORPAY_APP_OPTIONS = IS_NATIVE_APP ? { webview_intent: true } : {};

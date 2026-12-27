@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PLANS_ENABLED } from '@/lib/nativeApp';
 import { Bar, Btn, Cta, Icon, KV, LinkBtn, Loading, Message, Page, Row, Seg, Sheet, Spin, Title } from './kit';
 import { Cover, PlusCard } from './courses';
 
@@ -38,7 +38,7 @@ export const PlanPick = ({ items, value, onPick }: { items: PlanItem[]; value: s
     {items.map((p) => <button type="button" role="radio" key={p.id} aria-checked={value === p.id} onClick={() => onPick(p.id)}><span><b>{p.name}</b>{p.text}</span><strong>{p.price}<small>{p.current ? 'your plan' : p.per}</small></strong></button>)}
   </div>
 );
-interface PlansProps { items: PlanItem[]; first?: string; cycles?: { id: string; label: string }[]; cycle?: string; setCycle?: (id: string) => void; busy: string | null; onBuy: (id: string) => void; onCourses: () => void; onBooks?: () => void }
+interface PlansProps { items: PlanItem[]; first?: string; cycles?: { id: string; label: string }[]; cycle?: string; setCycle?: (id: string) => void; busy: string | null; onBuy: (id: string) => void; onCourses: () => void; onBooks?: () => void; /** Under the list, in the Google Play version. */ more?: ReactNode }
 /** The list of plans, what the picked one includes, and one button. `foot` goes under the scrolling part. */
 export function usePlans(p: PlansProps): { body: ReactNode; foot: ReactNode } {
   const firstFree = p.items.find((x) => x.id === 'global' && !x.current) || p.items.find((x) => x.id !== 'explorer' && !x.current) || p.items[0];
@@ -54,6 +54,7 @@ export function usePlans(p: PlansProps): { body: ReactNode; foot: ReactNode } {
       <div className="au-gap-s"><PlanPick items={p.items} value={plan.id} onPick={setPicked} /></div>
       <section className="au-sec"><h2>What’s in {plan.name}</h2><div className="au-ticks">{plan.features.map((f, k) => <p key={k}><Icon n="ok" s={20} w={2.2} />{f}</p>)}</div></section>
       <div className="au-list au-gap-s"><Row icon="play" title={plan.plus ? 'See the courses' : 'Buy a single course'} onClick={p.onCourses} />{plan.plus && p.onBooks && <Row icon="bag" title="See the books" onClick={p.onBooks} />}</div>
+      {p.more}
       <Sheet open={sure} onClose={() => setSure(false)} title="Cancel your plan?"><p className="au-mut">Your payments stop and your account changes to Explorer now: {EXPLORER}. Your results and saved questions stay.</p><div className="au-sheet-foot"><Btn danger busy={p.busy === 'explorer'} onClick={() => p.onBuy('explorer')}>Cancel my plan</Btn></div></Sheet>
     </>
   );
@@ -125,12 +126,12 @@ export const Paid = (p: PaidProps) => (
 );
 
 /* ---- plan ended ---- */
-interface EndedProps { plan: string; items: PlanItem[]; value: string; onPick: (id: string) => void; buy: string; onBuy: () => void; busy: boolean; onFree: () => void; onSignOut: () => void; children?: ReactNode }
+interface EndedProps { plan: string; items: PlanItem[]; value: string; onPick: (id: string) => void; buy: string; onBuy: () => void; /** When and how it renews. */ terms?: string; busy: boolean; onFree: () => void; onSignOut: () => void; children?: ReactNode }
 export const PlanEnded = (p: EndedProps) => (
   <>
     <Cover100 label="Your plan has ended" bar={<header className="au-bar"><span style={{ flex: 1 }} /><LinkBtn onClick={p.onSignOut}>Sign out</LinkBtn></header>}
-      foot={<Cta note={`Explorer: ${EXPLORER}`}>{PURCHASES_ENABLED && <Btn disabled={p.busy} onClick={p.onBuy}>{p.buy}</Btn>}<Btn soft={PURCHASES_ENABLED} busy={p.busy} onClick={p.onFree}>Continue for free</Btn></Cta>}>
-      <div className="au-pg au-mid"><div className="au-empty"><i><Icon n="clock" s={32} /></i><h1>Your {p.plan} plan has ended</h1><p>Your results and saved questions are safe.</p></div>{PURCHASES_ENABLED && p.items.length > 1 && <PlanPick items={p.items} value={p.value} onPick={p.onPick} />}</div>
+      foot={<Cta note={<>{p.terms && <>{p.terms}<br /></>}Explorer: {EXPLORER}</>}>{PLANS_ENABLED && <Btn disabled={p.busy} onClick={p.onBuy}>{p.buy}</Btn>}<Btn soft={PLANS_ENABLED} busy={p.busy} onClick={p.onFree}>Continue for free</Btn></Cta>}>
+      <div className="au-pg au-mid"><div className="au-empty"><i><Icon n="clock" s={32} /></i><h1>Your {p.plan} plan has ended</h1><p>Your results and saved questions are safe.</p></div>{PLANS_ENABLED && p.items.length > 1 && <PlanPick items={p.items} value={p.value} onPick={p.onPick} />}</div>
     </Cover100>
     {p.children}
   </>

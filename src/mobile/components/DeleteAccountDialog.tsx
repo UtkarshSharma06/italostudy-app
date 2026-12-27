@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { PLAY_BILLING } from '@/lib/nativeApp';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/hooks/use-toast';
@@ -52,6 +53,7 @@ export function DeleteAccountDialog({ isOpen, onClose }: DeleteAccountDialogProp
                             This removes your profile, test results, notes, chat messages and any active plan. It can't be undone.
                         </p>
                         <p>You'll be signed out now, and everything is deleted within 30 days.</p>
+                        {PLAY_BILLING && <p>A plan you pay for with Google Play keeps renewing until you cancel it in Google Play.</p>}
                     </div>
                 </DialogDescription>
                 <div className="mt-2 flex flex-col gap-2">

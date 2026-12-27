@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PLANS_ENABLED } from '@/lib/nativeApp';
 import { Bar, Btn, Chips, Cta, Icon, IconBtn, KV, LinkBtn, Marks, Meter, Nums, Page, PageBar, Row, Screen, Section, Seg, Spin, Title, type Mark } from './kit';
 import { Locked } from './dialogs';
 import { SolutionScreen, clock } from './question';
@@ -19,7 +19,7 @@ export const PracticeSubjects = (p: PracticeProps) => (
     <div className="au-list is-tall">
       {p.subjects.map((s) => <Row key={s.name} title={s.name} sub={`${s.solved} of ${s.total.toLocaleString('en')} solved`} onClick={() => p.onSubject(s.name)} />)}
     </div>
-    {p.isExplorer && PURCHASES_ENABLED && <LinkBtn onClick={p.upgrade}>Practise without a daily limit</LinkBtn>}
+    {p.isExplorer && PLANS_ENABLED && <LinkBtn onClick={p.upgrade}>Practise without a daily limit</LinkBtn>}
   </Page>
 );
 
@@ -31,7 +31,7 @@ export const PracticeLength = ({ subject, remaining, isExplorer, onStart, onBack
       <div className="au-list is-tall">
         {[5, 10, 15, 20].map((n) => {
           const off = isExplorer && n > remaining;
-          return <Row key={n} title={`${n} questions`} sub={off ? (PURCHASES_ENABLED ? 'With a paid plan' : 'Not in your plan') : `About ${n} minutes`} disabled={off} right={off ? <Icon n="lock" s={18} /> : undefined} onClick={() => onStart(n)} />;
+          return <Row key={n} title={`${n} questions`} sub={off ? (PLANS_ENABLED ? 'With a paid plan' : 'Not in your plan') : `About ${n} minutes`} disabled={off} right={off ? <Icon n="lock" s={18} /> : undefined} onClick={() => onStart(n)} />;
         })}
       </div>
     </Page>
@@ -148,7 +148,7 @@ export const ResultScreen = (p: ResultProps) => {
               <Section title={p.isMock ? 'Sections' : 'Subjects'} right={p.showDetail ? <LinkBtn onClick={p.onDetail}>More detail</LinkBtn> : undefined}>
                 {p.showDetail ? (
                   <div className="au-lines">{p.sections.filter((s) => s.questionCount).map((s) => <Row key={s.name} title={s.name} sub={`${s.correct} right, ${s.incorrect} wrong, ${s.skipped} skipped, ${clock(s.timeSecs)}`} right={<strong>{s.score}</strong>} />)}</div>
-                ) : <Locked action={{ label: 'See plans', run: p.onUpgrade }}>{PURCHASES_ENABLED ? 'See which subjects cost you marks with a paid plan.' : 'Results by section aren’t in your plan.'}</Locked>}
+                ) : <Locked action={{ label: 'See plans', run: p.onUpgrade }}>{PLANS_ENABLED ? 'See which subjects cost you marks with a paid plan.' : 'Results by section aren’t in your plan.'}</Locked>}
               </Section>
             )}
             {(p.best || p.average) && (
@@ -190,7 +190,7 @@ export const Solutions = (p: SolutionsProps) => {
     <SolutionScreen
       title={q ? `Question ${q.question_number}` : 'Solutions'} onClose={p.onClose} q={q} chosen={q?.user_answer} html
       explanation={p.canExplain ? q?.explanation || 'We haven’t written an explanation for this question yet.' : null}
-      lock={<Locked action={{ label: 'See plans', run: p.onUpgrade }}>{PURCHASES_ENABLED ? 'Step-by-step explanations come with a paid plan.' : 'Explanations aren’t in your plan. You can still see your answer and the right one.'}</Locked>}
+      lock={<Locked action={{ label: 'See plans', run: p.onUpgrade }}>{PLANS_ENABLED ? 'Step-by-step explanations come with a paid plan.' : 'Explanations aren’t in your plan. You can still see your answer and the right one.'}</Locked>}
       saved={q && p.saved(q.id)} onSave={() => p.onSave(q)} onReport={(r, d) => p.onReport(q, r, d)}
       first={p.index === 0} last={p.index >= p.shown.length - 1} onBack={() => p.setIndex(p.index - 1)} onNext={() => p.setIndex(p.index + 1)}
       list={

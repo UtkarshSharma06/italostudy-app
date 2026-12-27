@@ -1,4 +1,4 @@
-import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, IS_NATIVE_APP, PLANS_ENABLED, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { Account, Security, Settings } from '@/app-ui/account';
 import { clearBlockedUsers, getBlockedUsers } from '@/lib/blockedUsers';
 import { DeleteAccountDialog } from '@/mobile/components/DeleteAccountDialog';
@@ -166,7 +166,7 @@ export default function MobileSettings() {
                 setActiveView('security');
             } else if (APP_UI && location.state.section === 'account') {
                 setActiveView('account');
-            } else if (PURCHASES_ENABLED && location.state.section === 'subscription') {
+            } else if (PLANS_ENABLED && location.state.section === 'subscription') {
                 openPricingModal();
             } else if (PURCHASES_ENABLED && location.state.section === 'payment') {
                 setIsPaymentModalOpen(true);
@@ -566,7 +566,7 @@ export default function MobileSettings() {
             <MobileLayout isLoading={!profile}>
                 <Settings
                     name={displayName || profile?.display_name || 'Student'} email={user?.email} avatar={getOptimizedImageUrl(avatarUrl || profile?.avatar_url, 128)} plan={({ elite: 'Global', pro: 'Exam Prep', free: 'Explorer', global_plus: 'Global Plus' } as Record<string, string>)[plan] || plan.charAt(0).toUpperCase() + plan.slice(1)} secured={isMFAEnabled} dark={theme === 'dark'} onDark={toggleTheme}
-                    onAccount={() => setActiveView('account')} onSecurity={() => setActiveView('security')} onBilling={PURCHASES_ENABLED ? () => navigate('/mobile/billing') : undefined} onHelp={openHelp} onInvite={handleInvite} blocked={blockedCount} onUnblock={handleUnblockAll}
+                    onAccount={() => setActiveView('account')} onSecurity={() => setActiveView('security')} onBilling={PLANS_ENABLED ? () => navigate('/mobile/billing') : undefined} onHelp={openHelp} onInvite={handleInvite} blocked={blockedCount} onUnblock={handleUnblockAll}
                     onPrivacy={openPrivacy} onDelete={() => setIsDeleteDialogOpen(true)} onSignOut={() => signOut()} onBack={() => navigate(-1)}
                     subjects={subjectOptions} subject={resetSubject} setSubject={setResetSubject} reset={showResetConfirm} setReset={setShowResetConfirm} onReset={showResetConfirm === 'all' ? handleResetAllQuestions : handleResetWrongQuestions} resetting={isResettingAll || isResettingWrong}
                 >

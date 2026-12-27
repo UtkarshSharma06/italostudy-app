@@ -1,4 +1,5 @@
-import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PLANS_ENABLED, PLAY_BILLING } from '@/lib/nativeApp';
+import { usePlayPrices } from '@/lib/playBilling';
 import { PlusCard } from '@/app-ui/courses';
 import { ArrowRight, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -27,12 +28,13 @@ export default function GlobalPlusUpsell({
   onDismiss,
   className,
 }: GlobalPlusUpsellProps) {
-    if (!PURCHASES_ENABLED) return null;
+    if (!PLANS_ENABLED) return null;
 
   const { user, profile, loading: authLoading } = useAuth() as any;
   const { config, openPricingModal } = usePricing();
   const { formatPrice, getRegionalPrice } = useCurrency();
   const { isGlobalPlus } = usePlanAccess();
+  const { items: play } = usePlayPrices();
 
   if (authLoading || (user && !profile) || isGlobalPlus) return null;
 
@@ -51,7 +53,8 @@ export default function GlobalPlusUpsell({
   const basePrice = plusCycle?.price ?? plusPlan.monthlyPrice ?? 109;
   const regMap = plusCycle?.regionalPrices || plusPlan.regionalPrices;
   const regional = getRegionalPrice(basePrice, regMap);
-  const priceLabel = formatPrice(regional.amount, regional.currency);
+  if (PLAY_BILLING && !play.plus) return null;
+  const priceLabel = PLAY_BILLING ? play.plus!.text : formatPrice(regional.amount, regional.currency);
   const planName = plusPlan.name || 'Global Plus';
 
   const handleClick = () => {

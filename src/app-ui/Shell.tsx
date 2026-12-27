@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import { Browser } from '@capacitor/browser';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PLANS_ENABLED } from '@/lib/nativeApp';
 import { usePricing } from '@/context/PricingContext';
 import { Bar, BarSlot, Icon, LinkBtn, Skeleton, type IconName } from './kit';
 import { AppMenu } from './AppMenu';
@@ -83,7 +83,7 @@ export function Shell({ children, isLoading, hideHeader, mainRef, unreadChat, un
   const [reporting, setReporting] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [unreadHelp, setUnreadHelp] = useState(0);
-  const upgrade = PURCHASES_ENABLED && canUpgrade;
+  const upgrade = PLANS_ENABLED && canUpgrade;
 
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   let top: ReactNode = null;

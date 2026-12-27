@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { PLANS_ENABLED } from '@/lib/nativeApp';
 import { Btn, Chips, Cta, Dial, Empty, Icon, IconBtn, KV, LinkBtn, Note, Nums, Page, PageBar, Bar, Row, Screen, Section, Seg, Title } from './kit';
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n).replace('-', '−'));
@@ -43,16 +43,16 @@ export function Mocks(p: MocksProps) {
                   <header><b>{s.title}</b>{s.isLive ? <em className="au-wrong">Live</em> : <span>{s.isPast ? 'Open' : `in ${p.left(s)}`}</span>}</header>
                   <p>{facts}{s.isLive && `. Closes in ${p.left(s)}`}</p>
                   <footer>
-                    {shut ? <Btn small soft onClick={p.onShut}><Icon n="lock" s={17} />{PURCHASES_ENABLED ? 'See plans' : 'Not in your plan'}</Btn>
+                    {shut ? <Btn small soft onClick={p.onShut}><Icon n="lock" s={17} />{PLANS_ENABLED ? 'See plans' : 'Not in your plan'}</Btn>
                       : p.taken(s) ? <><Btn small soft={s.isPast} onClick={() => p.onAgain(s)}>{s.isPast ? 'Take again' : 'Enter'}</Btn><Btn small soft onClick={() => p.onResult(s)}>See result</Btn></>
-                        : <Btn small soft={s.isPast || p.outOfMocks} busy={p.busy === s.id} onClick={() => p.onOpen(s)}>{p.outOfMocks ? (PURCHASES_ENABLED ? 'See plans' : 'No mocks left') : s.isPast ? 'Practise' : s.isLive || s.isUpcoming || p.isJoined(s) ? 'Enter' : 'Join'}</Btn>}
+                        : <Btn small soft={s.isPast || p.outOfMocks} busy={p.busy === s.id} onClick={() => p.onOpen(s)}>{p.outOfMocks ? (PLANS_ENABLED ? 'See plans' : 'No mocks left') : s.isPast ? 'Practise' : s.isLive || s.isUpcoming || p.isJoined(s) ? 'Enter' : 'Join'}</Btn>}
                   </footer>
                 </article>
               );
             })}
           </div>
         ) : <Empty icon="file" title={insideSeries ? 'No mocks in this series yet' : NOTHING[p.tab]} />}
-        {p.isExplorer && PURCHASES_ENABLED && !insideSeries && <LinkBtn className="au-below" onClick={p.upgrade}>Get every mock</LinkBtn>}
+        {p.isExplorer && PLANS_ENABLED && !insideSeries && <LinkBtn className="au-below" onClick={p.upgrade}>Get every mock</LinkBtn>}
       </Page>
       {p.children}
     </>
@@ -137,7 +137,7 @@ export function HistoryList(p: HistoryProps) {
         })}
       </div>
       {p.pages > 1 && !p.limited && <div className="au-pager"><Btn small soft disabled={p.page === 0} onClick={() => p.setPage(Math.max(0, p.page - 1))}>Newer</Btn><span>{p.page + 1} of {p.pages}</span><Btn small soft disabled={p.page >= p.pages - 1} onClick={() => p.setPage(Math.min(p.pages - 1, p.page + 1))}>Older</Btn></div>}
-      {p.limited && p.tests.length > 0 && (PURCHASES_ENABLED ? <div className="au-locked au-gap"><Icon n="lock" s={20} /><p>The free plan shows your last 2 tests of each kind.</p><Btn small onClick={p.upgrade}>See plans</Btn></div> : <Note icon="lock">Your plan shows your last 2 tests of each kind.</Note>)}
+      {p.limited && p.tests.length > 0 && (PLANS_ENABLED ? <div className="au-locked au-gap"><Icon n="lock" s={20} /><p>The free plan shows your last 2 tests of each kind.</p><Btn small onClick={p.upgrade}>See plans</Btn></div> : <Note icon="lock">Your plan shows your last 2 tests of each kind.</Note>)}
     </Page>
   );
 }

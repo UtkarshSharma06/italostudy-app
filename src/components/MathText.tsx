@@ -3,6 +3,20 @@ import 'katex/dist/katex.min.css';
 // KaTeX and DOMPurify are now dynamically imported for better initial performance
 import { cn } from '@/lib/utils';
 
+// In a formula a bare % starts a comment and hides what follows. In normal text it is just a percent sign.
+const escapePercent = (math: string) => math.replace(/(?<!\\)%/g, '\\%');
+
+/** Some questions are saved with \% outside a formula. Show those as a plain % too. */
+const cleanPercent = (root: Node) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (node.nodeValue?.includes('\\%') && !node.parentElement?.closest('.katex, .katex-error')) {
+            node.nodeValue = node.nodeValue.replace(/\\%/g, '%');
+        }
+    }
+};
+
 interface MathTextProps extends HTMLAttributes<HTMLDivElement> {
     content: string;
     isHtml?: boolean;
@@ -40,8 +54,11 @@ export const MathText = memo(({ content, className, isHtml = false, variant = 'p
                         errorColor: '#cc0000',
                         trust: true,
                         strict: false,
-                        fleqn: false
+                        fleqn: false,
+                        preProcess: escapePercent
                     });
+
+                    cleanPercent(containerRef.current);
 
                     // Re-insert tables back into their original positions
                     tablePlaceholders.forEach(({ placeholder, table }) => {
@@ -62,8 +79,10 @@ export const MathText = memo(({ content, className, isHtml = false, variant = 'p
                                     errorColor: '#cc0000',
                                     trust: true,
                                     strict: false,
-                                    fleqn: false
+                                    fleqn: false,
+                                    preProcess: escapePercent
                                 });
+                                cleanPercent(table);
                             }
                         }, 0);
                     });
@@ -88,8 +107,6 @@ export const MathText = memo(({ content, className, isHtml = false, variant = 'p
                         processedContent = `\\[ ${processedContent} \\]`;
                     }
                 }
-
-                processedContent = processedContent.replace(/(?<!\\)%/g, '\\%');
 
                 if (isHtml) {
                     containerRef.current.innerHTML = DOMPurify.sanitize(processedContent);

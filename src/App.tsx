@@ -761,9 +761,13 @@ const AppProviders = ({ children }: { children: React.ReactNode }) => {
 // Isolated component — usePlanAccess re-renders never propagate up to the router.
 // Previously this lived inside AuthBridge which caused the entire router tree
 // (and Dashboard) to re-render each time its 3 DB queries resolved.
+// It must be rendered inside a router: SubscriptionLockout navigates.
+// Signing in, renewing and paying have to stay reachable once a plan has expired.
+const OPEN_WHEN_EXPIRED = /^\/(mobile\/)?(auth|reset-password|pricing|billing|payment|course-payment|bundle-payment)(\/|$)/;
 const PlanGuard = () => {
   const { shouldBlockAccess } = usePlanAccess();
-  return shouldBlockAccess ? <SubscriptionLockout /> : null;
+  const { pathname } = useLocation();
+  return shouldBlockAccess && !OPEN_WHEN_EXPIRED.test(pathname) ? <SubscriptionLockout /> : null;
 };
 
 // Internal component to handle auth-sensitive routing
@@ -784,9 +788,6 @@ const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isM
 
   return (
     <>
-      {/* SubscriptionLockout: isolated in PlanGuard to prevent router re-renders */}
-      <PlanGuard />
-
       <Suspense fallback={(isInitialPublic || !initialAuthHint) ? null : <PageLoader />}>
         {isMobile ? (
           // Use HashRouter ONLY for Native APK, BrowserRouter for Mobile Web
@@ -794,6 +795,7 @@ const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isM
             <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <GlobalActivityTracker />
               <ToasterProvider />
+              <PlanGuard />
               <Suspense fallback={null}><SecurityEnforcer /></Suspense>
               <DeepLinkHandler />
               <MobileRouter user={user} isNative={isNative} authLoading={authLoading} />
@@ -807,6 +809,7 @@ const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isM
             <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <GlobalActivityTracker />
               <ToasterProvider />
+              <PlanGuard />
               <Suspense fallback={null}><SecurityEnforcer /></Suspense>
               <MobileRouter user={user} isNative={isNative} authLoading={authLoading} />
               {(isPricingModalOpen || isCheckoutOpen) && (
@@ -820,6 +823,7 @@ const AuthBridge = ({ isNative, onboardingCompleted, setOnboardingCompleted, isM
           <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <GlobalActivityTracker />
             <ToasterProvider />
+            <PlanGuard />
             <Suspense fallback={null}><SecurityEnforcer /></Suspense>
             <WebRouter user={user} authLoading={authLoading} />
             {(isPricingModalOpen || isCheckoutOpen) && (

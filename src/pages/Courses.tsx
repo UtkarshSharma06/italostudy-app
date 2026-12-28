@@ -1,5 +1,5 @@
 import { APP_UI, PLANS_ENABLED, PLAY_BILLING, PURCHASES_ENABLED } from '@/lib/nativeApp';
-import { loadPlayPrices } from '@/lib/playBilling';
+import { courseProduct, loadPlayPrices } from '@/lib/playBilling';
 import { CourseList } from '@/app-ui/courses';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -217,7 +217,7 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
         displayCourses = wishlistCourses;
     }
 
-    useEffect(() => { if (PLAY_BILLING && courses.length) loadPlayPrices(courses.filter((c) => !c.is_free).map((c) => c.id)); }, [courses]);
+    useEffect(() => { if (PLAY_BILLING && courses.length) loadPlayPrices(courses.filter((c) => !c.is_free).map((c) => courseProduct(c.id))); }, [courses]);
 
     if (APP_UI) {
         return (

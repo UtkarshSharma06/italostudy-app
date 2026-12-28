@@ -1,13 +1,13 @@
-import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PLANS_ENABLED } from '@/lib/nativeApp';
+import { BookStrip } from '@/app-ui/widgets';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Strip } from '@/app-ui/widgets';
 import { useCurrency } from '@/hooks/useCurrency';
 
 export const DynamicStoreAd = ({ placementId, onStatusChange }: { placementId: string, onStatusChange?: (isActive: boolean) => void }) => {
-    if (!PURCHASES_ENABLED) return null;
+    if (!PLANS_ENABLED) return null;
 
     const { formatPrice } = useCurrency();
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -120,10 +120,7 @@ export const DynamicStoreAd = ({ placementId, onStatusChange }: { placementId: s
     if (!adProducts || adProducts.length === 0) return null;
 
     if (APP_UI) {
-        return (
-            <Strip title="Recommended for you" onAll={() => window.open('https://store.italostudy.com', '_blank', 'noopener,noreferrer')}
-                cards={adProducts.map((p: any) => ({ key: p.id, img: p.images?.[0], title: p.title, sub: formatPrice(p.price), href: `https://store.italostudy.com/${p.slug}` }))} />
-        );
+        return <BookStrip books={adProducts} />;
     }
 
     const hasOverflow = canScrollLeft || canScrollRight;

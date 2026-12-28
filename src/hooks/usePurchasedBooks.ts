@@ -17,6 +17,15 @@ export function usePurchasedBooks() {
     const { config } = usePricing();
     const [books, setBooks] = useState<PurchasedBookItem[]>([]);
     const [isLoading, setIsLoading] = useState(false);
+    // The app asks these before it sells a book: is the list there, and is it complete?
+    const [ready, setReady] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const [turn, setTurn] = useState(0);
+    useEffect(() => {
+        const again = () => setTurn((t) => t + 1);
+        window.addEventListener('books-changed', again);
+        return () => window.removeEventListener('books-changed', again);
+    }, []);
 
     useEffect(() => {
         if (!user?.id) {
@@ -29,7 +38,7 @@ export function usePurchasedBooks() {
         const load = async () => {
             setIsLoading(true);
             try {
-                const { data: ordersData } = await (supabase as any)
+                const { data: ordersData, error: ordersError } = await (supabase as any)
                     .from('store_orders')
                     .select(`
                         id,
@@ -80,12 +89,15 @@ export function usePurchasedBooks() {
                     ? activePlan!.includedProductIds!
                     : [];
 
+                let incomplete = Boolean(ordersError);
                 const extraIds = Array.from(new Set([...bundleIdsToFetch, ...planProductIds]));
                 if (extraIds.length > 0) {
-                    const { data: extraProds } = await (supabase as any)
+                    const { data: extraProds, error: extraError } = await (supabase as any)
                         .from('store_products')
                         .select('id, title, type, images, is_bundle, bundle_items')
                         .in('id', extraIds);
+
+                    if (extraError) incomplete = true;
 
                     const nestedBundleIds: string[] = [];
                     (extraProds || []).forEach((prod: any) => {
@@ -127,17 +139,19 @@ export function usePurchasedBooks() {
 
                 if (!cancelled) {
                     setBooks(Array.from(collected.values()));
+                    setFailed(incomplete);
                 }
             } catch (err) {
                 console.warn('Failed to fetch purchased books for sidebar:', err);
+                if (!cancelled) setFailed(true);
             } finally {
-                if (!cancelled) setIsLoading(false);
+                if (!cancelled) { setIsLoading(false); setReady(true); }
             }
         };
 
         load();
         return () => { cancelled = true; };
-    }, [user?.id, profile?.selected_plan, profile?.subscription_expiry_date, config?.plans]);
+    }, [user?.id, profile?.selected_plan, profile?.subscription_expiry_date, config?.plans, turn]);
 
-    return { books, isLoading };
+    return { books, isLoading, ready, failed };
 }

@@ -241,7 +241,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
     '/mobile/history', '/mobile/settings', '/mobile/learning',
     '/courses', '/course-payment',
   ].some(p => location.pathname.startsWith(p));
-  const isStorePage = location.pathname.includes('/store');
+  const isStorePage = location.pathname.includes('/store') || (APP_UI && location.pathname.startsWith('/bookstore'));
   const hasOnboarded = isAdmin || Boolean(
     profile?.selected_exam &&
     profile?.selected_plan &&
@@ -256,7 +256,9 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
       target: '#store-mobile-dock-btn',
       delayMs: 950,
       onVisit: () => {
-        if (Capacitor.isNativePlatform()) {
+        if (APP_UI) {
+          navigate('/bookstore');
+        } else if (Capacitor.isNativePlatform()) {
           Browser.open({ url: 'https://store.italostudy.com' });
         } else {
           window.open('https://store.italostudy.com', '_blank', 'noopener,noreferrer');

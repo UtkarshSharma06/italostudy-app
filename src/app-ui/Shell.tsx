@@ -1,7 +1,6 @@
 import { Suspense, lazy, useState, type ReactNode, type RefObject } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
-import { Browser } from '@capacitor/browser';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { PLANS_ENABLED } from '@/lib/nativeApp';
 import { usePricing } from '@/context/PricingContext';
@@ -12,21 +11,20 @@ const AnnouncementBar = lazy(() => import('@/components/AnnouncementBar'));
 const FeedbackDialog = lazy(() => import('@/components/FeedbackDialog').then((m) => ({ default: m.FeedbackDialog })));
 const SupportWidget = lazy(() => import('@/components/SupportWidget'));
 
-const STORE = 'https://store.italostudy.com';
 const TABS: { icon: IconName; label: string; path: string }[] = [
   { icon: 'play', label: 'Courses', path: '/courses' },
   { icon: 'chat', label: 'Chat', path: '/mobile/community' },
   { icon: 'home', label: 'Home', path: '/mobile/dashboard' },
-  { icon: 'bag', label: 'Store', path: STORE },
+  { icon: 'bag', label: 'Store', path: '/bookstore' },
   { icon: 'bars', label: 'Analytics', path: '/mobile/analytics' },
 ];
 
 // These open with the logo and menu. Every other page has a back arrow and its own name.
-const MAIN_PAGES = ['/mobile/dashboard', '/mobile/practice', '/mobile/mock-exams', '/mobile/analytics', '/courses'];
+const MAIN_PAGES = ['/mobile/dashboard', '/mobile/practice', '/mobile/mock-exams', '/mobile/analytics', '/courses', '/bookstore'];
 const TITLES: [RegExp, string][] = [
   [/mobile\/notes/, 'Notes and PDFs'], [/subjects/, 'Subjects'], [/learning/, 'Lessons and files'], [/labs/, 'Virtual labs'],
   [/history/, 'History'], [/bookmarks/, 'Saved questions'], [/settings/, 'Settings'], [/billing/, 'Plan and billing'],
-  [/notifications/, 'Notifications'], [/apply-university/, 'University admission'], [/bookstore/, 'Book store'], [/pricing/, 'Plans'],
+  [/notifications/, 'Notifications'], [/apply-university/, 'University admission'], [/pricing/, 'Plans'],
   [/community/, 'Student chat'], [/study-planner/, 'Study plan'],
 ];
 
@@ -48,10 +46,8 @@ export function AppDock({ unreadChat, onReselect }: { unreadChat: boolean; onRes
             {tab.icon === 'chat' && unreadChat && <span className="sr-only">, unread messages</span>}
           </>
         );
-        return tab.path === STORE ? (
-          <a key={tab.label} id="store-mobile-dock-btn" href={STORE} onClick={(e) => { tap(); e.preventDefault(); Browser.open({ url: STORE }); }}>{inside}</a>
-        ) : (
-          <NavLink key={tab.label} to={tab.path} className={on ? 'on' : ''} onClick={(e) => { tap(); if (pathname === tab.path) { e.preventDefault(); onReselect(); } }}>{inside}</NavLink>
+        return (
+          <NavLink key={tab.label} id={tab.icon === 'bag' ? 'store-mobile-dock-btn' : undefined} to={tab.path} className={on ? 'on' : ''} onClick={(e) => { tap(); if (pathname === tab.path) { e.preventDefault(); onReselect(); } }}>{inside}</NavLink>
         );
       })}
     </nav>

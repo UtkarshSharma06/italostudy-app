@@ -64,6 +64,7 @@ const NotesAndPdfs = lazy(() => import("./pages/NotesAndPdfs"));
 const Community = lazy(() => import("./pages/Community"));
 const Courses = lazy(() => import("./pages/Courses"));
 const BookStore = lazy(() => import("./pages/BookStore"));
+const AppStore = APP_UI ? lazy(() => import("./app-ui/store")) : BookStore; // the website never loads the app's one
 
 // Lazy Load Pages
 const Auth = lazy(() => import("./pages/Auth"));
@@ -481,8 +482,8 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       {!APP_UI && <Route path="/mobile/apply-university/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileConciergeUpgrade /></ProtectedRoute>} />}
       
       {/* Mobile Store native routes (Externalized) */}
-      <Route path="/mobile/store" element={!PURCHASES_ENABLED ? <PlanUnavailablePage /> : IS_NATIVE_APP ? <OpenOnTop site="https://store.italostudy.com" /> : <HardRedirectToStore />} />
-      <Route path="/mobile/store/*" element={!PURCHASES_ENABLED ? <PlanUnavailablePage /> : IS_NATIVE_APP ? <OpenOnTop site="https://store.italostudy.com" /> : <HardRedirectToStore />} />
+      <Route path="/mobile/store" element={APP_UI ? <Navigate to="/bookstore" replace /> : <HardRedirectToStore />} />
+      <Route path="/mobile/store/*" element={APP_UI ? <Navigate to="/bookstore" replace /> : <HardRedirectToStore />} />
 
       {/* Immersive Mobile Experiences */}
       {!APP_UI && <Route path="/mobile/labs" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLabs /></ProtectedRoute>} />}
@@ -548,11 +549,12 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       <Route path="/start-test" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileStartTest /></ProtectedRoute>} />
 
       {/* Courses & Mini Book Store — wrapped in MobileLayout for native header + dock */}
-      <Route path="/bookstore" element={
+      {/* One address for the list and its books, so the list stays as it was. */}
+      {APP_UI ? <Route path="/bookstore/:id?" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLayout><AppStore /></MobileLayout></ProtectedRoute>} /> : <Route path="/bookstore" element={
         <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
-          {PURCHASES_ENABLED ? <MobileLayout><BookStore isMobileLayout={true} /></MobileLayout> : <PlanUnavailablePage />}
+          <MobileLayout><BookStore isMobileLayout={true} /></MobileLayout>
         </ProtectedRoute>
-      } />
+      } />}
       <Route path="/courses" element={
         <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
           <MobileLayout><Courses isMobileLayout={true} /></MobileLayout>

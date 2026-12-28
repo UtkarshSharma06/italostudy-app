@@ -13,7 +13,7 @@ export const APP_UI = import.meta.env.MODE === 'android' || import.meta.env.MODE
 /**
  * There are two Android builds of the same code:
  *
- * - `npm run build:android` is for Google Play. Plans and courses are paid for with Google Play and
+ * - `npm run build:android` is for Google Play. Plans, courses and books are paid for with Google Play and
  *   nothing else: Google rejects apps that send students to another payment page.
  * - `npm run build:android:full` has everything the website has, with the website's checkout.
  *   It is for downloads from our own site and for testing, never for Google Play.

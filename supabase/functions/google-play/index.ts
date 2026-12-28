@@ -12,7 +12,7 @@ const GOOGLE = Deno.env.get('GOOGLE_API_BASE') || 'https://androidpublisher.goog
 const API = `${GOOGLE}/androidpublisher/v3/applications/${APP}`;
 const HOUR = 3600_000;
 
-/** What each product in Play Console unlocks. Courses are course_ and the course id without dashes. */
+/** What each product in Play Console unlocks. Courses are course_ and the course id without dashes, books are book_ and the store product's id. */
 const SUBSCRIPTION = 'global';
 const YEAR_PASS = 'global_plus_1y';
 
@@ -54,12 +54,14 @@ async function google(path: string, body?: unknown) {
 const amount = (m?: { units?: string; nanos?: number }) => (m ? Math.round((Number(m.units || 0) + (m.nanos || 0) / 1e9) * 100) / 100 : null);
 
 /* ---- unlocking ---- */
-interface Grant { user?: string; product: string; plan: string | null; course: string | null; state: 'active' | 'ended' | 'refunded'; expires: Date; renews: boolean; order: string | null; amount: number | null; currency: string | null; duration: number; unit: string; test: boolean }
+interface Grant { user?: string; product: string; plan: string | null; course: string | null; book?: string | null; state: 'active' | 'ended' | 'refunded'; expires: Date; renews: boolean; order: string | null; amount: number | null; currency: string | null; duration: number; unit: string; test: boolean }
 
 async function save(token: string, user: string, g: Grant) {
   const { data, error } = await db.rpc('google_play_apply', {
     p_token: token, p_user: user, p_product: g.product, p_plan: g.plan, p_course: g.course, p_state: g.state, p_expires: g.expires.toISOString(), p_renews: g.renews,
     p_order: g.order, p_amount: g.amount, p_currency: g.currency, p_duration: g.duration, p_unit: g.unit, p_test: g.test,
+    // Left out for everything else, so plans and courses keep working if the SQL is still the older one.
+    ...(g.book ? { p_book: g.book } : {}),
   });
   if (error) throw new Error(`Database: ${error.message}`);
   if (data?.error) throw new Problem(data.error, 409);
@@ -98,13 +100,15 @@ async function product(token: string, caller: string | null, refunded = false) {
   const p = await google(`/purchases/productsv2/tokens/${encodeURIComponent(token)}`);
   const item = p.productLineItem?.[0] || {};
   const id: string = item.productId || '';
-  const uuid = id.match(/^course_([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/);
+  const uuid = id.match(/^(?:course|book)_([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/);
   if (id !== YEAR_PASS && !uuid) throw new Problem('unknown_product');
   const user = owner(p.obfuscatedExternalAccountId, caller);
   const state = p.purchaseStateContext?.purchaseState;
   if (state === 'PENDING') return { state: 'pending' };
   const back = refunded || state === 'CANCELLED';
-  const course = uuid ? uuid.slice(1).join('-') : null;
+  const itemId = uuid ? uuid.slice(1).join('-') : null;
+  const course = id.startsWith('course_') ? itemId : null;
+  const book = id.startsWith('book_') ? itemId : null;
   let days = 0;
   if (course) {
     const { data, error } = await db.from('courses').select('expiry_days').eq('id', course).maybeSingle();
@@ -112,20 +116,25 @@ async function product(token: string, caller: string | null, refunded = false) {
     if (!data) throw new Problem('unknown_product');
     days = data.expiry_days || 365;
   }
+  if (book) {
+    const { data, error } = await db.from('store_products').select('id').eq('id', book).maybeSingle();
+    if (error) throw new Error(`Database: ${error.message}`);
+    if (!data) throw new Problem('unknown_product');
+  }
   // Counted from when it was paid, so checking the same purchase twice never adds time.
-  const expires = new Date(p.purchaseCompletionTime || Date.now());
-  if (course) expires.setUTCDate(expires.getUTCDate() + days); else expires.setUTCFullYear(expires.getUTCFullYear() + 1);
+  const expires = book ? new Date('9999-01-01') : new Date(p.purchaseCompletionTime || Date.now());
+  if (book) { /* a book is theirs for good */ } else if (course) expires.setUTCDate(expires.getUTCDate() + days); else expires.setUTCFullYear(expires.getUTCFullYear() + 1);
   const done = back || expires.getTime() <= Date.now();
   // The price is only for the payment history, so a purchase never waits for it.
   const order = done || !p.orderId ? null : await google(`/orders/${encodeURIComponent(p.orderId)}`).catch((e) => (console.error('No price:', e.message), null));
   await save(token, user, {
-    product: id, plan: course ? null : 'global_plus', course, state: back ? 'refunded' : done ? 'ended' : 'active', expires, renews: false, order: p.orderId || null,
-    amount: amount(order?.total), currency: order?.total?.currencyCode || null, duration: course ? days : 1, unit: course ? 'days' : 'years', test: Boolean(p.testPurchaseContext),
+    product: id, plan: itemId ? null : 'global_plus', course, book, state: back ? 'refunded' : done ? 'ended' : 'active', expires, renews: false, order: p.orderId || null,
+    amount: amount(order?.total), currency: order?.total?.currencyCode || null, duration: course ? days : 1, unit: course ? 'days' : book ? 'forever' : 'years', test: Boolean(p.testPurchaseContext),
   });
   if (back) return { state: 'refunded', user };
   // "Consumed" also confirms the sale, and lets the student buy it again when the time is over.
   if (item.productOfferDetails?.consumptionState !== 'CONSUMPTION_STATE_CONSUMED') await google(`/purchases/products/${id}/tokens/${encodeURIComponent(token)}:consume`, {});
-  if (!course && !done) await stopGlobal(user);
+  if (!itemId && !done) await stopGlobal(user);
   return { state: done ? 'ended' : 'active', user };
 }
 

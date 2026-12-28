@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { bookName, picture, useBookPrices, type Book } from './books';
 import { Icon, LinkBtn, Note, Row, Section } from './kit';
 
 export interface Card { key: string; img?: string | null; title: string; sub?: React.ReactNode; onClick?: () => void; href?: string; play?: boolean; locked?: boolean }
@@ -22,6 +23,16 @@ export const Strip = ({ title, onAll, cards, wide }: { title: string; onAll?: ()
     </div>
   </Section>
 );
+
+/** Books from the store on the home screen. */
+export function BookStrip({ books }: { books: Book[] }) {
+  const navigate = useNavigate();
+  const { price } = useBookPrices(books);
+  return (
+    <Strip title="Recommended for you" onAll={() => navigate('/bookstore')}
+      cards={books.map((b) => ({ key: b.id, img: b.images?.[0] && picture(b.images[0], 360), title: bookName(b)[0], sub: price(b), onClick: () => navigate(`/bookstore/${b.id}`) }))} />
+  );
+}
 
 interface Task { name: string; topic: string; minsPerDay: number; practiceLink: string; completed: boolean; autoCompleted: boolean; questionsAnsweredToday: number; isCarryover: boolean; isWeakSpot: boolean; isReview: boolean }
 interface PlanProps { daysLeft: number; phase: string; tasks: Task[]; goal: number; onToggle: (name: string) => void; onHow: () => void; onRemove: () => void }

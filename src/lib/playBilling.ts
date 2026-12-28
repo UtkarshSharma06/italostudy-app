@@ -13,9 +13,10 @@ import { PLAY_BILLING } from '@/lib/nativeApp';
  */
 const GLOBAL = 'global'; // a subscription with two base plans, monthly and quarterly
 const YEAR_PASS = 'global_plus_1y'; // a one-time product
-export const courseProduct = (id: string) => `course_${id.replace(/-/g, '')}`;
+export const courseProduct = (id: string) => `course_${id.replace(/-/g, '')}` as const;
+export const bookProduct = (id: string) => `book_${id.replace(/-/g, '')}` as const; // a book, mock pack or bundle from the store
 
-export type PlayItem = 'monthly' | 'quarterly' | 'plus' | `course_${string}`;
+export type PlayItem = 'monthly' | 'quarterly' | 'plus' | `course_${string}` | `book_${string}`;
 export interface PlayPrice { text: string; amount: number; currency: string }
 interface Prices { state: 'idle' | 'loading' | 'ready' | 'failed'; items: Partial<Record<PlayItem, PlayPrice>> }
 
@@ -30,10 +31,14 @@ const short = (s: string) => s.replace(/[.,]00(?!\d)/, '');
 const toPrice = (p: any): PlayPrice => ({ text: short(p.priceString), amount: p.price, currency: p.currencyCode });
 export const moneyText = (amount: number, currency: string) => short(new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount));
 
-/** Prices come from Google, in the currency of the student's Google account. */
-export async function loadPlayPrices(courseIds: string[] = [], again = false) {
-  if (!PLAY_BILLING || prices.state === 'loading') return;
-  const products = courseIds.map(courseProduct);
+/** Prices come from Google, in the currency of the student's Google account. `products` are courses and books. */
+export function loadPlayPrices(products: PlayItem[] = [], again = false) {
+  if (!PLAY_BILLING) return;
+  // One at a time, and nothing is skipped: two screens can ask for different products.
+  queue = queue.then(() => load(products, again));
+}
+let queue: Promise<void> = Promise.resolve();
+async function load(products: PlayItem[], again: boolean) {
   if (!again && prices.state === 'ready' && products.every((id) => asked.has(id))) return;
   const known = prices.state === 'ready' && !again;
   setPrices({ ...prices, state: known ? 'ready' : 'loading' });
@@ -41,7 +46,10 @@ export async function loadPlayPrices(courseIds: string[] = [], again = false) {
     const { NativePurchases: store } = await plugin();
     // One after the other: the plugin keeps a single connection to Google Play.
     const plans = known ? [] : (await store.getProducts({ productIdentifiers: [GLOBAL], productType: 'subs' as any })).products as any[];
-    const once = (await store.getProducts({ productIdentifiers: [YEAR_PASS, ...products], productType: 'inapp' as any })).products as any[];
+    const wanted = [...(known ? [] : [YEAR_PASS]), ...products.filter((id) => again || !asked.has(id))];
+    const once: any[] = [];
+    // Google answers for at most 20 products at a time.
+    for (let i = 0; i < wanted.length; i += 20) once.push(...(await store.getProducts({ productIdentifiers: wanted.slice(i, i + 20), productType: 'inapp' as any })).products as any[]);
     const items = { ...prices.items };
     for (const p of plans) if (!p.offerId && (p.identifier === 'monthly' || p.identifier === 'quarterly')) items[p.identifier as PlayItem] = toPrice(p);
     for (const p of once) items[p.identifier === YEAR_PASS ? 'plus' : (p.identifier as PlayItem)] ??= toPrice(p);
@@ -63,7 +71,7 @@ async function confirm(token: string, type: 'subs' | 'inapp', tries = 3): Promis
     if (i) await new Promise((r) => setTimeout(r, 1500 * i));
     const { data, error } = await supabase.functions.invoke('google-play', { body: { token, type } });
     if (!error) {
-      if (data?.state === 'active') invalidatePlanCache();
+      if (data?.state === 'active') { invalidatePlanCache(); window.dispatchEvent(new Event('books-changed')); }
       return data?.state === 'active' ? 'done' : data?.state === 'pending' ? 'waiting' : 'failed';
     }
     const why = await (error as any).context?.json?.().catch(() => null);
@@ -72,7 +80,7 @@ async function confirm(token: string, type: 'subs' | 'inapp', tries = 3): Promis
   return 'unlocking';
 }
 
-/** Opens Google's payment window. Resolves once the plan or course is open, or says why it isn't. */
+/** Opens Google's payment window. Resolves once the plan, course or book is open, or says why it isn't. */
 export async function buyOnPlay(item: PlayItem, userId: string, onPaid?: () => void): Promise<BuyResult> {
   const type = item === 'monthly' || item === 'quarterly' ? 'subs' : 'inapp';
   try {

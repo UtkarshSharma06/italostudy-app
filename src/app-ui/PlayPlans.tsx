@@ -26,7 +26,7 @@ export function useBuyOnPlay(onBought?: () => void) {
       toast.dismiss(wait);
       if (result === 'done') {
         await refreshProfile();
-        toast.success(item.startsWith('course_') ? 'Your course is open' : 'Your plan is active');
+        toast.success(item.startsWith('course_') ? 'Your course is open' : item.startsWith('book_') ? 'It’s yours. Tap Read to open it.' : 'Your plan is active');
         onBought?.();
       } else tell(result);
     } finally {
@@ -65,7 +65,7 @@ export function PlayPlans({ onClose }: { onClose?: () => void }) {
   const { buy, busy } = useBuyOnPlay(close);
   useEffect(() => { loadPlayPrices(); }, []);
 
-  const onSale = Object.keys(prices).some((k) => !k.startsWith('course_'));
+  const onSale = Boolean(prices.monthly || prices.quarterly || prices.plus);
   if (isLoading || state === 'idle' || (state === 'loading' && !onSale)) return <Cover100 label="Plans" bar={<Bar title="Plans" onBack={close} close />}><Loading /></Cover100>;
 
   const running = !isSubscriptionExpired;
@@ -104,7 +104,7 @@ export function PlayPlans({ onClose }: { onClose?: () => void }) {
     <PlansPopup
       loading={false} busy={busy === 'plus' ? 'global_plus' : busy ? 'global' : null} onClose={close} items={plans}
       cycles={prices.monthly && prices.quarterly ? [{ id: 'quarterly', label: '3 months' }, { id: 'monthly', label: 'Monthly' }] : undefined} cycle={cycle} setCycle={(id) => setCycle(id as 'quarterly' | 'monthly')}
-      onBuy={(id) => buy(id === 'global_plus' ? 'plus' : months === 3 ? 'quarterly' : 'monthly')} onCourses={() => { close(); navigate('/courses'); }}
+      onBuy={(id) => buy(id === 'global_plus' ? 'plus' : months === 3 ? 'quarterly' : 'monthly')} onCourses={() => { close(); navigate('/courses'); }} onBooks={() => { close(); navigate('/bookstore'); }}
       more={<>
         <div className="au-list">
           <Row icon="refresh" title="Restore purchases" sub={restoring ? 'Checking Google Play' : undefined} onClick={restore} />
@@ -122,16 +122,19 @@ export function PlayPlansPage() {
   return <PlayPlans onClose={() => (key === 'default' ? navigate('/mobile/dashboard', { replace: true }) : navigate(-1))} />;
 }
 
-/** Price and button of a course that isn't open for this student yet. */
-export function PlayCourseBar({ courseId, onBought }: { courseId: string; onBought: () => void }) {
-  const { openPricingModal } = usePricing();
+/** Price and button of something the student doesn't have yet. `none` is for when it isn't sold in Play Console but comes with a plan. */
+export function PlayBuyBar({ item, label, none, onPlans, onBought }: { item: PlayItem; label: string; none?: string; onPlans: () => void; onBought?: () => void }) {
   const { state, items } = usePlayPrices();
   const { buy, busy } = useBuyOnPlay(onBought);
-  useEffect(() => { loadPlayPrices([courseId]); }, [courseId]);
-  const item = courseProduct(courseId) as PlayItem;
-  if (items[item]) return <BuyBar price={items[item]!.text}><Btn busy={busy === item} onClick={() => buy(item)}>Buy course</Btn></BuyBar>;
-  if (state === 'loading' || state === 'idle') return <BuyBar><Btn busy>Buy course</Btn></BuyBar>;
-  return <BuyBar note="This course comes with Global Plus."><Btn onClick={openPricingModal}>See plans</Btn></BuyBar>;
+  useEffect(() => { loadPlayPrices([item]); }, [item]);
+  if (items[item]) return <BuyBar price={items[item]!.text}><Btn busy={busy === item} onClick={() => buy(item)}>{label}</Btn></BuyBar>;
+  if (state === 'loading' || state === 'idle') return <BuyBar><Btn busy>{label}</Btn></BuyBar>;
+  if (none) return <BuyBar note={none}><Btn onClick={onPlans}>See plans</Btn></BuyBar>;
+  return <BuyBar note="We couldn’t get the price from Google Play."><Btn onClick={() => loadPlayPrices([item], true)}>Try again</Btn></BuyBar>;
+}
+export function PlayCourseBar({ courseId, onBought }: { courseId: string; onBought: () => void }) {
+  const { openPricingModal } = usePricing();
+  return <PlayBuyBar item={courseProduct(courseId)} label="Buy course" none="This course comes with Global Plus." onPlans={openPricingModal} onBought={onBought} />;
 }
 
 /** Runs once per start: opens anything that was paid for but not unlocked, and picks up renewals. */

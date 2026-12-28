@@ -84,7 +84,7 @@ export function PlanSetup(p: SetupProps) {
     <Screen name={`plan-${p.step}`} bar={<Bar title={`Step ${at + 1} of ${STEPS.length}`} onBack={p.onBack} close={at === 0} asks />}
       foot={<Cta>{p.step === 'review' ? <Btn busy={p.saving} onClick={p.onSave}>Save my plan</Btn> : <Btn disabled={!p.ready} onClick={p.onNext}>Continue</Btn>}</Cta>}>
       <Page>
-        {p.step === 'exam' && <><Title sub="We split your time by what counts most in the exam.">Which exam is the plan for?</Title><div className="au-opts" role="radiogroup" aria-label="Exam">{EXAMS.filter((e) => !p.activeExam || p.activeExam.includes(e.id)).map((e) => <button type="button" role="radio" key={e.id} aria-checked={p.exam === e.id} onClick={() => p.setExam(e.id)}><span><b>{e.label}</b>{e.full}</span><i /></button>)}</div></>}
+        {p.step === 'exam' && <><Title sub="We split your time by what counts most in the exam.">Which exam is the plan for?</Title><div className="au-opts" role="radiogroup" aria-label="Exam">{EXAMS.filter((e) => p.activeExam?.includes(e.id)).map((e) => <button type="button" role="radio" key={e.id} aria-checked={p.exam === e.id} onClick={() => p.setExam(e.id)}><span><b>{e.label}</b>{e.full}</span><i /></button>)}</div></>}
         {p.step === 'date' && <><Title sub="A plan needs at least 7 days.">When is your exam?</Title><Calendar value={p.date} onPick={p.setDate} min={min} />{p.date && <Section title={`${p.daysLeft} days left`}><Phases start={p.start} total={p.total} /></Section>}</>}
         {p.step === 'hours' && (
           <>

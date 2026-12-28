@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import logo from './logo-white.webp';
-import { Bar, Btn, Cta, Dial, Field, Icon, IconBtn, LinkBtn, Nums, Note, Row, Ruler, Screen, Seg, Spin, Title, cx } from './kit';
+import { Bar, Btn, Cta, Dial, Empty, Field, Icon, IconBtn, LinkBtn, Nums, Note, Row, Ruler, Screen, Seg, Spin, Title, cx } from './kit';
 import { PlanPick } from './pay';
 
 /* ---- parts ---- */
@@ -45,7 +45,7 @@ interface Quiz { subject: string; q: string; opts: string[]; a: number; first: s
 export interface SetupProps {
   step: string; pct: number; onBack?: () => void; busy: boolean;
   resume: boolean; onStart: () => void; onLogin: () => void;
-  exams: PickItem[]; exam?: string; onExam: (id: string) => void; afterExam: () => void;
+  exams: PickItem[]; examsFailed: boolean; onExamsAgain: () => void; exam?: string; onExam: (id: string) => void; afterExam: () => void;
   cities: PickItem[]; city: string; onCity: (id: string) => void; afterCity: () => void;
   months: { key: string; label: string; weeks: number }[]; date?: string; onDate: (key: string) => void; afterDate: () => void;
   level?: string; onLevel: (id: any) => void; worry?: string; onWorry: (id: any) => void; onNext: () => void;
@@ -75,7 +75,7 @@ export function Setup(p: SetupProps) {
         <main><h1>Italy is one<br />exam away</h1><p>Practice, mocks and lessons for the CEnT-S and IMAT.</p><button type="button" className="au-wel-b" onClick={p.onStart}>{p.resume ? 'Carry on' : 'Get started'}</button><button type="button" className="au-wel-l" onClick={p.onLogin}>I already have an account</button></main>
       </div>
     );
-    case 'exam': return page(<><Title>Which exam are you taking?</Title>{p.exams.length ? <Picks label="Your exam" items={p.exams} value={p.exam} onPick={p.onExam} /> : <div className="au-load"><Spin /></div>}</>, go('Continue', p.afterExam, !p.exams.some((e) => e.id === p.exam)));
+    case 'exam': return page(<><Title>Which exam are you taking?</Title>{p.exams.length ? <Picks label="Your exam" items={p.exams} value={p.exam} onPick={p.onExam} /> : p.examsFailed ? <Empty icon="wifi" title="The exams didn’t load" action={<Btn onClick={p.onExamsAgain}>Try again</Btn>}>Check your internet.</Empty> : <div className="au-load"><Spin /></div>}</>, go('Continue', p.afterExam, !p.exams.some((e) => e.id === p.exam)));
     case 'city': return page(<><Title>Where do you want to study?</Title><Picks label="City" items={p.cities} value={p.city} onPick={p.onCity} /></>, go('Continue', p.afterCity));
     case 'when': return page(<><Title sub="You can change this later.">When is your exam?</Title><Picks label="Exam month" items={[...p.months.map((m) => ({ id: m.key, label: m.label, right: weeks(m.weeks) })), { id: 'tbd', label: 'Not sure yet', right: '12 weeks' }]} value={p.date} onPick={p.onDate} /></>, go('Set my date', p.afterDate, !p.date));
     case 'level': return page(<><Title>How ready are you today?</Title><Picks label="Your level" items={LEVEL} value={p.level} onPick={p.onLevel} /></>, go('Continue', p.onNext, !p.level));

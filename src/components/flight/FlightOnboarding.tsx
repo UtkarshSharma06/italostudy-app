@@ -14,7 +14,7 @@ import {
 } from '@/components/flight/onboardingData';
 import AccountStep from './AccountStep';
 import {
-  CITIES, CityId, Draft, StepId, TIMES, buildPlan, cityName, clearDraft, fallbackExams, firstOpenStep, hasActivePaidPlan,
+  CITIES, CityId, Draft, StepId, TIMES, buildPlan, cityName, clearDraft, examBefore, firstOpenStep, hasActivePaidPlan,
   loadDraft, monthOptions, nameOk, plannerLevels, routeStops, saveDraft, sectionFor, splitName, suggestUsername, suggestedDate,
 } from './flightPlan';
 import { loadPlayPrices, usePlayPrices } from '@/lib/playBilling';
@@ -67,7 +67,7 @@ export default function FlightOnboarding({ guest = false, isMobileView = false }
   }, [userId]);
 
   const paid = hasActivePaidPlan(profile);
-  const showPlans = (PURCHASES_ENABLED || (PLAY_BILLING && Boolean(playPrices.monthly && playPrices.quarterly))) && !paid;
+  const showPlans = config?.plans?.find((p) => p.id === 'global')?.isVisible !== false && (PURCHASES_ENABLED || (PLAY_BILLING && Boolean(playPrices.monthly && playPrices.quarterly))) && !paid;
 
   /* ---- where to begin ---- */
   const [firstStep] = useState<StepId>(() => {
@@ -85,30 +85,44 @@ export default function FlightOnboarding({ guest = false, isMobileView = false }
 
   useEffect(() => {
     if (!guest) sessionStorage.setItem(IN_PROGRESS, '1');
-    refreshExams().finally(() => setExamsReady(true));
+    loadExams();
     loadPlayPrices();
-    // On slow internet the exams the app was built with are shown first. The live list replaces them when it arrives.
-    const slow = window.setTimeout(() => setExamsReady(true), 1500);
-    return () => clearTimeout(slow);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => track('onboarding_step_view', { step }), [step]);
 
   /* ---- exam and plan ---- */
-  const [examsReady, setExamsReady] = useState(false);
+  // Only exams that are live in the admin panel can be picked, so there is no built-in list to fall back on.
+  const [examsAre, setExamsAre] = useState<'loading' | 'here' | 'failed'>('loading');
+  const loadExams = useCallback(async () => {
+    setExamsAre('loading');
+    // The request goes on after this, and its exams still show when they arrive.
+    const late = window.setTimeout(() => setExamsAre((now) => (now === 'loading' ? 'failed' : now)), 6000);
+    const list = await refreshExams();
+    clearTimeout(late);
+    setExamsAre(Object.keys(list).length ? 'here' : 'failed');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const exams = useMemo(() => {
     const live = Object.values(allExams || {}).filter((e) => e.isLive !== false && !e.isSoon);
-    if (!live.length) return examsReady ? fallbackExams() : [];
-    const rank = (id: string) => ['imat', 'cent-s', 'til-i'].findIndex((k) => id.includes(k)) >>> 0;
+    const rank = (id: string) => ['cent-s', 'imat', 'til-i'].findIndex((k) => id.includes(k)) >>> 0;
     return live.sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name)).map(resolveOnboardingExam);
-  }, [allExams, examsReady]);
+  }, [allExams]);
   const picked = exams.find((e) => e.slug === draft.exam);
-  const exam = picked || exams[0] || fallbackExams()[0];
+  const exam = picked || examBefore(draft.exam) || exams[0] || examBefore('cent-s-prep')!;
   const plan = useMemo(() => buildPlan(draft, exam), [draft, exam]);
   const months = useMemo(() => monthOptions(), []);
   const to = cityName(draft.city);
   const onlyTurin = examKeyFromSlug(exam.slug) === 'tili';
   const firstName = splitName(draft.name || '').first;
+
+  // An exam that was picked before and isn't live any more has to be picked again.
+  useEffect(() => {
+    const over = draft.exam && examsAre === 'here' && exams.length > 0 && !picked;
+    if (!over || profile?.study_hours || ORDER.indexOf(step) >= ORDER.indexOf('building')) return;
+    update({ exam: undefined, quiz: [], date: undefined, city: undefined });
+    if (step !== 'welcome' && step !== 'exam') go('exam', true);
+  }, [draft.exam, examsAre, exams, picked, profile?.study_hours, step, update, go]);
 
   /* ---- moving between steps ---- */
   const next = (from: StepId = step) => {
@@ -309,7 +323,7 @@ export default function FlightOnboarding({ guest = false, isMobileView = false }
     <>
       <Setup step={step} pct={pct} busy={busy} onBack={(location.state as any)?.step ? () => navigate(-1) : undefined} onNext={() => next()}
         resume={Boolean(draft.exam)} onStart={begin} onLogin={() => navigate('/auth')}
-        exams={exams.map((e) => ({ id: e.slug, label: e.name, sub: e.subtitle }))} exam={draft.exam} onExam={pickExam} afterExam={afterExam}
+        exams={exams.map((e) => ({ id: e.slug, label: e.name, sub: e.subtitle }))} examsFailed={examsAre === 'failed' || (examsAre === 'here' && !exams.length)} onExamsAgain={loadExams} exam={draft.exam} onExam={pickExam} afterExam={afterExam}
         cities={CITIES.map((c) => ({ id: c.id, label: c.id === 'unsure' ? 'Not sure yet' : c.name }))} city={city} onCity={(id) => update({ city: id as CityId })} afterCity={afterCity}
         months={months} date={date} onDate={(key) => update({ date: key })} afterDate={afterDate}
         level={draft.level} onLevel={(level) => update({ level })} worry={draft.worry} onWorry={(worry) => update({ worry })}

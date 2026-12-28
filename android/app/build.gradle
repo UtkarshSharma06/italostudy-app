@@ -24,8 +24,8 @@ android {
         applicationId "com.italostudy.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 9
-        versionName "2.6.1" + (sellsInApp ? "-full" : "")
+        versionCode 10
+        versionName "2.6.2" + (sellsInApp ? "-full" : "")
         buildConfigField "boolean", "SELLS_IN_APP", "$sellsInApp"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

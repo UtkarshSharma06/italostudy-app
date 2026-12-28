@@ -21,7 +21,7 @@ interface Props {
 /** Everything that isn't on the bottom bar, plus the exam switch, dark mode and sign out. */
 export function AppMenu({ open, onClose, onSeats, onReport, onHelp, unreadHelp }: Props) {
   const { profile, signOut } = useAuth() as any;
-  const { activeExam, setActiveExam, allExams } = useExam();
+  const { activeExam, setActiveExam, allExams, refreshExams } = useExam();
   const { theme, setTheme } = useTheme();
   const { books } = usePurchasedBooks();
   const navigate = useNavigate();
@@ -62,7 +62,7 @@ export function AppMenu({ open, onClose, onSeats, onReport, onHelp, unreadHelp }
         <button type="button" className="au-ib" onClick={onClose} aria-label="Close menu"><Icon n="x" s={24} w={2} /></button>
       </header>
       <Row lead={<Avatar name={profile?.display_name} src={profile?.avatar_url} />} title={profile?.display_name || 'Student'} sub="View profile" onClick={() => go('/mobile/settings')} />
-      <Row icon="swap" className="is-slim" title="Exam" right={<small>{activeExam?.name || 'Choose'}</small>} onClick={() => setPickingExam(true)} />
+      <Row icon="swap" className="is-slim" title="Exam" right={<small>{activeExam?.name || 'Choose'}</small>} onClick={() => { setPickingExam(true); refreshExams(); }} />
       <div className="au-group" style={{ borderTop: '1px solid var(--line)' }}>
         {items.filter((x) => PURCHASES_ENABLED || !x.sells).map((x) => (
           <Row key={x.label} icon={x.icon} className="is-slim" title={x.label} plain right={x.right && <small>{x.right}</small>} onClick={() => go(x.path)} />
@@ -78,7 +78,9 @@ export function AppMenu({ open, onClose, onSeats, onReport, onHelp, unreadHelp }
       </div>
 
       <Sheet open={pickingExam} onClose={() => setPickingExam(false)} title="Your exam">
+        {/* Live and "soon" exams from the admin panel. Drafts stay hidden. */}
         {Object.values(allExams as Record<string, any>)
+          .filter((exam) => exam.isLive !== false || exam.isSoon)
           .sort((a, b) => (a.isSoon === b.isSoon ? 0 : a.isSoon ? 1 : -1))
           .slice(0, 5)
           .map((exam) => (

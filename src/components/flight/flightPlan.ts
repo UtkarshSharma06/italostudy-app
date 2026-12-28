@@ -199,7 +199,8 @@ export function suggestUsername(full: string) {
   return `${base}${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
-export const fallbackExams = () => Object.values(ONBOARDING_EXAMS);
+/** What the app knows by itself about an exam that was picked earlier, until the live list is there. */
+export const examBefore = (slug?: string) => Object.values(ONBOARDING_EXAMS).find((e) => e.slug === slug);
 
 /** Paying right now: these students never see a plans screen. */
 export function hasActivePaidPlan(profile: any): boolean {

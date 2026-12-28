@@ -12,7 +12,7 @@ import { PLAY_BILLING } from '@/lib/nativeApp';
 import { bookProduct } from '@/lib/playBilling';
 import { bookName, picture, readingAt, useBookPrices, type Book } from './books';
 import { BuyBar } from './courses';
-import { Btn, Chips, Empty, Icon, IconBtn, Loading, Meter, Page, PageBar, Row, Search, Section, Title } from './kit';
+import { Btn, Chips, Empty, Icon, IconBtn, Loading, Meter, Note, Page, PageBar, Row, Search, Section, Title } from './kit';
 import { PlayBuyBar } from './PlayPlans';
 import { Orders, Reviews, Slides, Thumb, useSaved, type Banner } from './storeExtras';
 
@@ -21,16 +21,17 @@ const SITE = 'https://store.italostudy.com';
 
 /** The store's products and categories, the same ones the website shows. */
 const useCatalog = () => useQuery({
-  queryKey: ['app-store'], staleTime: 10 * 60_000, retry: false,
+  queryKey: ['app-store'], staleTime: 60_000, retry: false,
   queryFn: async () => {
     const db = supabase as any;
-    const [books, groups, banners] = await Promise.all([
+    const [books, groups, banners, setting] = await Promise.all([
       db.from('store_products').select('id, title, slug, description, price, discount_price, category_id, images, is_bundle, bundle_items, whats_included, faqs, sample_url, download_url').eq('is_active', true).order('created_at', { ascending: false }),
       db.from('store_categories').select('id, name').order('created_at', { ascending: true }),
       db.from('store_banners').select('id, title, image_url, mobile_image_url, link_url').eq('is_active', true).order('display_order'),
+      db.from('system_settings').select('value').eq('key', 'store_config').maybeSingle(),
     ]);
     if (books.error || groups.error) throw books.error || groups.error;
-    return { books: books.data as Book[], groups: groups.data as { id: string; name: string }[], banners: (banners.data || []) as Banner[] };
+    return { books: books.data as Book[], groups: groups.data as { id: string; name: string }[], banners: (banners.data || []) as Banner[], closed: Boolean(setting.data?.value?.maintenance_mode) };
   },
 });
 const groupName = (name: string) => name.replace(/cent-s/i, 'CEnT-S').replace(/\bMOCKS\b/, 'mocks');
@@ -58,7 +59,9 @@ export default function Store() {
   const { data, isLoading, refetch } = useCatalog();
   const mine = usePurchasedBooks();
   const prices = useBookPrices(data?.books);
-  const [show, setShow] = useState('all');
+  const [picked, setShow] = useState('all');
+  // Closed in the store admin: nothing is sold, but students can still read their own books.
+  const show = data?.closed ? 'mine' : picked;
   const [search, setSearch] = useState('');
   const [reading, setReading] = useState<Opened | null>(null);
   const saved = useSaved();
@@ -149,6 +152,8 @@ export default function Store() {
         </Page>
         {yours && parts.length > 0 ? null : yours ? (
           <BuyBar note={at ? `Page ${at.page} of ${at.of}` : 'It’s yours'}><Btn disabled={!isReady(book)} onClick={() => read(book)}>{!isReady(book) ? 'Coming soon' : at ? 'Continue' : 'Read'}</Btn></BuyBar>
+        ) : data.closed ? (
+          <BuyBar note="The store is closed for now."><Btn disabled>{book.is_bundle ? 'Buy bundle' : 'Buy'}</Btn></BuyBar>
         ) : !isReady(book) ? (
           <BuyBar note="This one isn’t finished yet."><Btn disabled>Coming soon</Btn></BuyBar>
         ) : !mine.ready || mine.failed ? (
@@ -183,7 +188,7 @@ export default function Store() {
         <div className="au-shop"><Title>Store</Title><IconBtn n="heart" label="Saved" onClick={() => go('saved')} /><IconBtn n="file" label="Orders" onClick={() => go('orders')} /></div>
         <Search value={search} onChange={setSearch} placeholder="Search books and mocks" />
         {show === 'all' && !q && data.banners.length > 0 && <Slides items={data.banners} onOpen={leadsTo} />}
-        <Chips<string> scroll label="Show" items={chips} value={show} onPick={setShow} />
+        {data.closed ? <div className="au-gap-s"><Note>The store is closed for now. You can still read your own books.</Note></div> : <Chips<string> scroll label="Show" items={chips} value={show} onPick={setShow} />}
         {show === 'mine' ? (
           !mine.ready ? <Loading /> : mine.failed && !shelf.length ? (
             <Empty icon="wifi" title="Your books didn’t load" action={<Btn onClick={() => window.dispatchEvent(new Event('books-changed'))}>Try again</Btn>}>Check your internet.</Empty>
@@ -195,7 +200,7 @@ export default function Store() {
               return <Row key={b.id} lead={<Thumb src={b.image} />} title={bookName(b)[0]} disabled={soon} onClick={() => read(b)}
                 sub={soon ? 'Coming soon' : at ? <span className="au-inline"><Meter v={(at.page / at.of) * 100} w={92} />Page {at.page} of {at.of}</span> : b.source === 'plan' ? 'With your plan' : 'PDF book'} right={soon ? <span /> : undefined} />;
             })}</div>
-          ) : <Empty icon="blog" title={q ? 'No book with that name' : 'You don’t have a book yet'} action={q ? undefined : <Btn onClick={() => setShow('all')}>See all books</Btn>}>{q ? 'Check the spelling or try a shorter word.' : 'Books you buy here or on the website open here.'}</Empty>
+          ) : <Empty icon="blog" title={q ? 'No book with that name' : 'You don’t have a book yet'} action={q || data.closed ? undefined : <Btn onClick={() => setShow('all')}>See all books</Btn>}>{q ? 'Check the spelling or try a shorter word.' : 'Books you buy here or on the website open here.'}</Empty>
         ) : sections.length ? sections.map((g) => (
           <Section key={g.id} title={g.name}><div className="au-books">{g.books.map((b) => <Card key={b.id} book={b} right={label(b)} onOpen={() => open(b)} />)}</div></Section>
         )) : <Empty icon="bag" title={q ? 'No book with that name' : 'No books yet'}>{q ? 'Check the spelling or try a shorter word.' : 'They’ll appear here when they’re ready.'}</Empty>}

@@ -20,6 +20,7 @@ const TROUBLE: Record<Trouble, [title: string, text: string]> = {
   file: ['This file can’t be opened', 'We may still be adding it. Write to info@italostudy.com if it stays like this.'],
 };
 
+const plain = (label: string | null) => { try { return decodeURIComponent(label || ''); } catch { return label; } };
 /** Gets a book from the store's own server, which checks that it belongs to this student. Samples are open to everyone. */
 async function load(id: string, sample: string | undefined, onPart: (part: number) => void, signal: AbortSignal) {
   let res: Response;
@@ -50,7 +51,7 @@ async function load(id: string, sample: string | undefined, onPart: (part: numbe
       if (size) onPart(Math.min(99, Math.round((got / size) * 100)));
     }
   } catch { throw 'internet' satisfies Trouble; }
-  return { file: new Blob(parts, { type: 'application/pdf' }), mark: res.headers.get('x-pdf-watermarked') === 'false' ? res.headers.get('x-watermark-label') : null };
+  return { file: new Blob(parts, { type: 'application/pdf' }), mark: sample || res.headers.get('x-pdf-watermarked') === 'true' ? null : plain(res.headers.get('x-watermark-label')) || 'ItaloStudy' };
 }
 
 /**
@@ -98,7 +99,7 @@ function PdfPage({ doc, n, shape, width, mark }: { doc: PDFDocumentProxy; n: num
     }).catch((e) => { if (e?.name !== 'RenderingCancelledException') console.warn('Page', n, 'was not drawn:', e); });
     return () => { here = false; task?.cancel(); };
   }, [near, doc, n, width]);
-  return <div ref={box} data-page={n} className="au-rd-page" style={{ aspectRatio: String(ownShape) }}><canvas ref={canvas} role="img" aria-label={`Page ${n}`} />{mark && <span>{mark}</span>}</div>;
+  return <div ref={box} data-page={n} className="au-rd-page" style={{ aspectRatio: String(ownShape) }}><canvas ref={canvas} role="img" aria-label={`Page ${n}`} />{mark && <span aria-hidden>{mark}</span>}</div>;
 }
 
 /** Reads a book: scroll through the pages, pinch or double-tap to zoom, tap once to hide the bars. */
@@ -228,7 +229,8 @@ export default function Reader({ id, title, sample, onClose }: { id: string; tit
       <header>
         <button type="button" className="au-ib" onClick={onClose} aria-label="Close the book"><Icon n="x" s={24} w={2} /></button>
         <p><b>{title}</b>{sample && <small>Sample</small>}</p>
-        {book && !sample && <IconBtn n="share" label="Save or send the PDF" disabled={saving} onClick={save} />}
+        {/* The server writes the student's name on every page. A file too big for that is only shown, with the name over it. */}
+        {book && !sample && !book.mark && <IconBtn n="share" label="Save or send the PDF" disabled={saving} onClick={save} />}
       </header>
       <div ref={area} className="au-rd-in" onScroll={onScroll} tabIndex={0} aria-label="Pages">
         {trouble ? <Empty icon={trouble === 'internet' ? 'wifi' : trouble === 'not_yours' ? 'lock' : 'file'} title={TROUBLE[trouble][0]} action={<Btn onClick={() => setTurn((t) => t + 1)}>Try again</Btn>}>{TROUBLE[trouble][1]}</Empty>

@@ -14,6 +14,7 @@ import { bookName, picture, readingAt, useBookPrices, type Book } from './books'
 import { BuyBar } from './courses';
 import { Btn, Chips, Empty, Icon, IconBtn, Loading, Meter, Page, PageBar, Row, Search, Section, Title } from './kit';
 import { PlayBuyBar } from './PlayPlans';
+import { Orders, Reviews, Slides, Thumb, useSaved, type Banner } from './storeExtras';
 
 const Reader = lazy(() => import('./Reader'));
 const SITE = 'https://store.italostudy.com';
@@ -23,12 +24,13 @@ const useCatalog = () => useQuery({
   queryKey: ['app-store'], staleTime: 10 * 60_000, retry: false,
   queryFn: async () => {
     const db = supabase as any;
-    const [books, groups] = await Promise.all([
+    const [books, groups, banners] = await Promise.all([
       db.from('store_products').select('id, title, slug, description, price, discount_price, category_id, images, is_bundle, bundle_items, whats_included, faqs, sample_url, download_url').eq('is_active', true).order('created_at', { ascending: false }),
       db.from('store_categories').select('id, name').order('created_at', { ascending: true }),
+      db.from('store_banners').select('id, title, image_url, mobile_image_url, link_url').eq('is_active', true).order('display_order'),
     ]);
     if (books.error || groups.error) throw books.error || groups.error;
-    return { books: books.data as Book[], groups: groups.data as { id: string; name: string }[] };
+    return { books: books.data as Book[], groups: groups.data as { id: string; name: string }[], banners: (banners.data || []) as Banner[] };
   },
 });
 const groupName = (name: string) => name.replace(/cent-s/i, 'CEnT-S').replace(/\bMOCKS\b/, 'mocks');
@@ -59,6 +61,7 @@ export default function Store() {
   const [show, setShow] = useState('all');
   const [search, setSearch] = useState('');
   const [reading, setReading] = useState<Opened | null>(null);
+  const saved = useSaved();
   const top = useRef<HTMLSpanElement>(null);
   const listAt = useRef(0);
 
@@ -87,16 +90,31 @@ export default function Store() {
   /** Some packs are listed before their file is added. Nobody should pay for those yet. */
   const isReady = (b: Book): boolean => (b.is_bundle ? inside(b).length > 0 && inside(b).length === b.bundle_items!.length && inside(b).every(isReady) : Boolean(b.download_url));
   const label = (b: Book) => (isMine(b) ? 'Yours' : isReady(b) ? prices.price(b) : 'Coming soon');
-  const open = (b: Book) => { if (!id) listAt.current = top.current?.closest('main')?.scrollTop || 0; navigate(`/bookstore/${b.id}`); };
+  const go = (to: string) => { if (!id) listAt.current = top.current?.closest('main')?.scrollTop || 0; navigate(`/bookstore/${to}`); };
+  const open = (b: Book) => go(b.id);
+  /** Banners link to the website's pages. The app opens its own page of the same product. */
+  const leadsTo = ({ link_url }: Banner) => {
+    const link = link_url?.trim();
+    if (!link) return undefined;
+    const slug = link.replace(/^https?:\/\/store\.italostudy\.com/i, '').replace(/^\/(store\/)?|[/?#].*$/g, '');
+    const book = data?.books.find((b) => b.slug === slug);
+    if (book) return () => open(book);
+    return PLAY_BILLING ? undefined : () => { Browser.open({ url: /^https?:/i.test(link) ? link : `${SITE}/${link.replace(/^\//, '')}` }); };
+  };
   const read = (b: { id: string; title: string }) => setReading({ id: b.id, title: bookName(b)[0] });
   const reader = reading && <Suspense fallback={null}><Reader key={reading.id + reading.sample} {...reading} onClose={() => setReading(null)} /></Suspense>;
 
   if (isLoading) return <><span ref={top} />{id && <PageBar onBack={() => navigate('/bookstore')} />}<Loading /></>;
   if (!data) return <><span ref={top} />{id && <PageBar onBack={() => navigate('/bookstore')} />}<Page><Empty icon="wifi" title="The store didn’t load" action={<Btn onClick={() => refetch()}>Try again</Btn>}>Check your internet.</Empty></Page></>;
 
+  const back = () => (key === 'default' ? navigate('/bookstore', { replace: true }) : navigate(-1));
+  if (id === 'orders') return <><span ref={top} /><PageBar onBack={back} asks /><Page><Title>Orders</Title><Orders all={byId} plan={mine.books.filter((b) => b.source === 'plan' && !byId.get(b.id)?.is_bundle).length} onOpen={open} onMine={() => { listAt.current = 0; setShow('mine'); navigate('/bookstore'); }} /></Page></>;
+  if (id === 'saved') {
+    const list = data.books.filter((b) => saved.ids.includes(b.id));
+    return <><span ref={top} /><PageBar onBack={back} asks /><Page><Title>Saved</Title>{list.length ? <div className="au-books">{list.map((b) => <Card key={b.id} book={b} right={label(b)} onOpen={() => open(b)} />)}</div> : <Empty icon="heart" title="Nothing saved yet">Tap the heart on a book to keep it here.</Empty>}</Page></>;
+  }
   if (id) {
     const book = byId.get(id);
-    const back = () => (key === 'default' ? navigate('/bookstore', { replace: true }) : navigate(-1));
     if (!book) return <><span ref={top} /><PageBar onBack={back} asks /><Page><Empty icon="bag" title="This book isn’t in the store any more" action={<Btn onClick={() => navigate('/bookstore', { replace: true })}>See the store</Btn>} /></Page></>;
     const [name, facts] = bookName(book);
     const parts = inside(book);
@@ -109,7 +127,7 @@ export default function Store() {
     return (
       <>
         <span ref={top} />
-        <PageBar onBack={back} asks>{!PLAY_BILLING && <IconBtn n="share" label="Share" onClick={() => { Share.share({ title: name, url: `${SITE}/${book.slug}` }).catch(() => {}); }} />}</PageBar>
+        <PageBar onBack={back} asks><IconBtn n="heart" label={saved.ids.includes(book.id) ? 'Saved' : 'Save'} on={saved.ids.includes(book.id)} onClick={() => saved.toggle(book)} />{!PLAY_BILLING && <IconBtn n="share" label="Share" onClick={() => { Share.share({ title: name, url: `${SITE}/${book.slug}` }).catch(() => {}); }} />}</PageBar>
         <Page className="au-grow">
           {pictures.length > 0 && <div className="au-pics" tabIndex={0} role="group" aria-label="Pictures of the book">{pictures.map((src, k) => <img key={src} src={picture(src, 900)} alt={k ? `Page ${k + 1} about ${name}` : `Cover of ${name}`} loading={k > 1 ? 'lazy' : undefined} onError={(e) => { e.currentTarget.style.display = 'none'; }} />)}</div>}
           <div className="au-bhead"><h1>{name}</h1><p>{[group && !book.is_bundle && groupName(group.name), facts].filter(Boolean).join(', ')}</p></div>
@@ -126,6 +144,7 @@ export default function Store() {
           {(book.whats_included?.length ?? 0) > 0 && <Section title="What’s inside"><div className="au-ticks">{book.whats_included!.map((f, k) => <p key={k}><Icon n="ok" s={20} w={2.2} />{f.replace(/^[^\p{L}\p{N}]+/u, '')}</p>)}</div></Section>}
           {book.description && <Section title="About"><p className="au-body au-pre">{book.description.trim()}</p></Section>}
           {(book.faqs?.length ?? 0) > 0 && <Section title="Questions">{book.faqs!.map((q, k) => <div className="au-topic" key={k}><b>{q.question}</b><p>{q.answer}</p></div>)}</Section>}
+          <Reviews key={book.id} book={book} yours={yours} />
           {!yours && inPlus.has(book.id) && <GlobalPlusUpsell subtitle="This one, all other books and every course for a year" />}
         </Page>
         {yours && parts.length > 0 ? null : yours ? (
@@ -161,8 +180,9 @@ export default function Store() {
     <>
       <span ref={top} />
       <Page>
-        <Title>Store</Title>
+        <div className="au-shop"><Title>Store</Title><IconBtn n="heart" label="Saved" onClick={() => go('saved')} /><IconBtn n="file" label="Orders" onClick={() => go('orders')} /></div>
         <Search value={search} onChange={setSearch} placeholder="Search books and mocks" />
+        {show === 'all' && !q && data.banners.length > 0 && <Slides items={data.banners} onOpen={leadsTo} />}
         <Chips<string> scroll label="Show" items={chips} value={show} onPick={setShow} />
         {show === 'mine' ? (
           !mine.ready ? <Loading /> : mine.failed && !shelf.length ? (
@@ -185,5 +205,3 @@ export default function Store() {
     </>
   );
 }
-
-const Thumb = ({ src }: { src?: string }) => <span className="au-bthumb">{src ? <img src={picture(src, 160)} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : <Icon n="blog" />}</span>;

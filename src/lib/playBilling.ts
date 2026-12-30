@@ -11,7 +11,7 @@ import { PLAY_BILLING } from '@/lib/nativeApp';
  *
  * These ids must be exactly the same in Play Console and in the server function.
  */
-const GLOBAL = 'global'; // a subscription with two base plans, monthly and quarterly
+const GLOBAL = 'monthly_1.'; // the Global subscription, with two base plans, monthly and quarterly. The id really ends in a dot, and Google never lets it change.
 const YEAR_PASS = 'global_plus_1y'; // a one-time product
 export const courseProduct = (id: string) => `course_${id.replace(/-/g, '')}` as const;
 export const bookProduct = (id: string) => `book_${id.replace(/-/g, '')}` as const; // a book, mock pack or bundle from the store

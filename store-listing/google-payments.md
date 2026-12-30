@@ -6,7 +6,7 @@ Do the steps in this order. Until step 5 is finished, students see "Plans aren't
 Play Console, **Settings, Payments profile**. Add your business name, address and bank account.
 
 ## 2. Upload the app
-Play Console, **Test and release, Internal testing, Create new release**. Upload `italostudy-2.6.2-google-play.aab`. Google only lets you make products after an app with payments has been uploaded.
+Play Console, **Test and release, Internal testing, Create new release**. Upload `italostudy-2.6.3-google-play.aab`. Google only lets you make products after an app with payments has been uploaded.
 
 ## 3. Make the products
 Copy the IDs exactly. They can't be changed later, and the app won't find a product with another ID.
@@ -15,9 +15,11 @@ Copy the IDs exactly. They can't be changed later, and the app won't find a prod
 
 | Product ID | Name |
 |---|---|
-| `global` | Global |
+| `monthly_1.` | Global |
 
-Inside it, add two base plans, both **Auto-renewing**, then activate both:
+The dot at the end is part of the ID. This one is already made, so don't make it again.
+
+Inside it, add two base plans, both **Auto-renewing** with **Resubscribe** set to **Don't allow**, then activate both:
 
 | Base plan ID | Renews | Euro | India | Pakistan | Bangladesh |
 |---|---|---|---|---|---|

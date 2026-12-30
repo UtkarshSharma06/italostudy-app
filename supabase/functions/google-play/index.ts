@@ -13,7 +13,7 @@ const API = `${GOOGLE}/androidpublisher/v3/applications/${APP}`;
 const HOUR = 3600_000;
 
 /** What each product in Play Console unlocks. Courses are course_ and the course id without dashes, books are book_ and the store product's id. */
-const SUBSCRIPTION = 'global';
+const SUBSCRIPTION = 'monthly_1.'; // the Global plan. The id really ends in a dot.
 const YEAR_PASS = 'global_plus_1y';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });

@@ -1,3 +1,5 @@
+import { isDesk } from '@/desk/on';
+import { CameraSign } from '@/desk/mocks';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/lib/auth';
 import {
@@ -88,6 +90,16 @@ export default function ProctoringSystem({ testId, onViolationThresholdReached, 
         { label: 'No Phone', ok: !aiState.phoneDetected, icon: Smartphone },
         { label: 'One Person', ok: aiState.faceCount <= 1, icon: ShieldAlert },
     ];
+
+    if (isDesk()) {
+        return (
+            <>
+                <video ref={hiddenVideoRef} autoPlay muted playsInline style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
+                <CameraSign open={!isMinimized} onOpen={() => setIsMinimized(!isMinimized)} video={videoRef} warnings={violationCount} max={MAX_WARNINGS} full={isFullscreen} onFull={enterFullscreen}
+                    items={[{ label: 'Camera', ok: cameraAllowed }, { label: 'Full screen', ok: isFullscreen }, { label: 'Face', ok: aiState.facePresent }, { label: 'Eyes here', ok: aiState.screenFocused }, { label: 'No phone', ok: !aiState.phoneDetected }, { label: 'Alone', ok: aiState.faceCount <= 1 }]} />
+            </>
+        );
+    }
 
     return (
         <div className="fixed bottom-28 left-4 z-[60]">

@@ -1,3 +1,5 @@
+import { isDesk } from '@/desk/on';
+import { ReportPick } from '@/desk/progress';
 import { savePdf } from '@/lib/savePdf';
 import React, { useState } from 'react';
 import {
@@ -568,6 +570,13 @@ export default function ReportDownloadDialog({ userData, syllabus, trigger }: Re
             setIsGenerating(false);
         }
     };
+
+    if (isDesk()) return (
+        <>
+            <span onClick={() => setIsOpen(true)}>{trigger}</span>
+            <ReportPick open={isOpen} onClose={() => setIsOpen(false)} subjects={userData.subjectData.map(s => s.subject)} picked={selectedSubjects} toggle={toggleSubject} mocks={includeMocks} setMocks={setIncludeMocks} busy={isGenerating} make={generatePDF} />
+        </>
+    );
 
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>

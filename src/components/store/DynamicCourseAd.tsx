@@ -1,4 +1,6 @@
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { isDesk } from '@/desk/on';
+import { CourseShelf } from '@/desk/widgets';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { GraduationCap, ChevronLeft, ChevronRight, Bell, CheckCircle2 } from 'lucide-react';
@@ -229,6 +231,24 @@ export const DynamicCourseAd = ({
                     sub: owned ? 'Yours' : isComingSoon(course.launch_date)
                         ? (preRegistered[course.id] ? 'You’re on the list' : <button type="button" className="au-link" disabled={preRegistering[course.id]} onClick={(e) => handlePreRegister(e, course.id)}>Tell me when it opens</button>)
                         : price != null ? formatPrice(price) : 'Free',
+                };
+            })} />
+        );
+    }
+
+    if (!APP_UI && isDesk()) {
+        return (
+            <CourseShelf onAll={() => navigate('/courses')} items={adCourses.map((course: any) => {
+                const owned = enrolledCourseIds.has(course.id) || getPlanCourseEntitlement(profile, config, course.id).covered;
+                const soon = isComingSoon(course.launch_date);
+                const price = course.discount_price_eur > 0 && course.discount_price_eur < course.price_eur ? course.discount_price_eur : course.price_eur;
+                const open = () => navigate(`/courses/${course.id}`);
+                return {
+                    id: course.id, img: course.thumbnail_url, title: course.title, onOpen: open,
+                    note: soon ? 'Coming soon' : owned ? 'Yours' : price != null ? formatPrice(price).replace(/[.,]00(?!\d)/, '') : 'Free',
+                    act: owned ? 'Open' : soon ? (preRegistered[course.id] ? 'You’re on the list' : 'Tell me when it opens') : 'See the course',
+                    onAct: !owned && soon ? (e: any) => handlePreRegister(e, course.id) : open,
+                    busy: preRegistering[course.id], done: !owned && soon && preRegistered[course.id],
                 };
             })} />
         );

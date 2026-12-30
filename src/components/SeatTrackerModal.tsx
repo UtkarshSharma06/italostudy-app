@@ -1,3 +1,5 @@
+import { isDesk } from '@/desk/on';
+import { SeatsWindow } from '@/desk/popups';
 import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, VisuallyHidden } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -88,6 +90,15 @@ export function SeatTrackerModal({ isOpen, onClose, isGlobal, isExpired }: SeatT
             });
         }
     };
+
+    if (isDesk()) {
+        const link = `https://t.me/ItaloStudyBot${profile?.telegram_verification_token ? `?start=${profile.telegram_verification_token}` : ''}`;
+        return (
+            <SeatsWindow open={isOpen} onClose={onClose} state={!isGlobal ? 'off' : isExpired ? 'expired' : 'on'} slots={availableSlots} loading={isLoadingSlots} onRefresh={refreshSlots}
+                linked={Boolean(profile?.telegram_chat_id)} onTelegram={() => window.open(link, '_blank')} onUnlink={handleUnlinkTelegram} onPlans={() => { onClose(); openPricingModal(); }}
+                onBook={() => window.open('https://testcisia.it/studenti_tolc/login_sso.php', '_blank')} />
+        );
+    }
 
     if (isGlobal) {
         if (isExpired) {

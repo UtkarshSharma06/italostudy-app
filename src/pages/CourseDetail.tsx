@@ -1,4 +1,9 @@
 import { APP_UI, IS_NATIVE_APP, PLAY_BILLING, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { short } from '@/app-ui/pay';
+import { isDesk } from '@/desk/on';
+import { CoursePage as DeskCourse, SampleVideo, untilDay } from '@/desk/courses';
+import { examShort } from '@/desk/shop';
+import { Loading as DeskLoading } from '@/desk/kit';
 import { PlayCourseBar } from '@/app-ui/PlayPlans';
 import { BuyBar, CoursePage } from '@/app-ui/courses';
 import { Btn, Loading } from '@/app-ui/kit';
@@ -211,6 +216,7 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
 
     // ── Loading state ────────────────────────────────────────────────────────
     if ((isLoading || accessLoading) && APP_UI) return <Loading />;
+    if ((isLoading || accessLoading) && !isMobileLayout && isDesk()) return <Layout showFooter={false}><DeskLoading /></Layout>;
     if (isLoading || accessLoading) {
         const loader = isMobileLayout ? (
             <div className="min-h-screen bg-[#f3f4f6] dark:bg-slate-950 pb-[100px] animate-pulse">
@@ -314,6 +320,19 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
             >
                 {DemoVideoModal}
             </CoursePage>
+        );
+    }
+
+    if (!isMobileLayout && isDesk()) {
+        return (
+            <Layout showFooter={false}>
+                <DeskCourse id={courseId!} title={course.title.trim()} img={course.thumbnail_url} exam={examName ? examShort(examName) : null} text={course.description} features={course.features || []} subjects={subjects}
+                    hasAccess={hasAccess} until={hasAccess ? untilDay(enrollment?.expires_at || profile?.subscription_expiry_date) : undefined} length={formatExpiry(course.expiry_days)} type={course.lecture_type?.toLowerCase() === 'live' ? 'Live' : undefined}
+                    isFree={!!course.is_free} soon={!!isComingSoon} opens={isComingSoon ? untilDay(course.launch_date) : undefined} price={short(formatPrice(finalLocal.amount, finalLocal.currency))} was={hasDiscount && originalLocal.amount > finalLocal.amount ? short(formatPrice(originalLocal.amount, originalLocal.currency)) : undefined}
+                    sample={course.demo_video_url ? () => setShowDemoVideo(true) : undefined} onBuy={handleEnroll} buying={enrolling} listed={isPreRegistered} listing={isPreRegistering} onList={handlePreRegister} onShare={handleShare}>
+                    {showDemoVideo && course.demo_video_url && <SampleVideo title="Free lesson" videoId={ytId || undefined} src={course.demo_video_url} onClose={() => setShowDemoVideo(false)} />}
+                </DeskCourse>
+            </Layout>
         );
     }
 

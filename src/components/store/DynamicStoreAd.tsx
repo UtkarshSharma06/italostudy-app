@@ -1,5 +1,7 @@
 import { APP_UI, PLANS_ENABLED } from '@/lib/nativeApp';
 import { BookStrip } from '@/app-ui/widgets';
+import { isDesk } from '@/desk/on';
+import { StoreShelf } from '@/desk/widgets';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
@@ -122,6 +124,8 @@ export const DynamicStoreAd = ({ placementId, onStatusChange }: { placementId: s
     if (APP_UI) {
         return <BookStrip books={adProducts} />;
     }
+
+    if (!APP_UI && isDesk()) return <StoreShelf books={adProducts} />;
 
     const hasOverflow = canScrollLeft || canScrollRight;
 

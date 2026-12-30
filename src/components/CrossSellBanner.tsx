@@ -8,6 +8,8 @@
  * - Has both                        → nothing
  */
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { isDesk } from '@/desk/on';
+import { Offer as DeskOffer } from '@/desk/widgets';
 import { Offer } from '@/app-ui/courses';
 import { useState, useEffect } from 'react';
 import { X, Sparkles, ArrowRight, Tag, GraduationCap, Zap, Star, Calendar } from 'lucide-react';
@@ -183,6 +185,13 @@ export default function CrossSellBanner({ variant = 'banner', onUpgradeClick }: 
         if (mode === 'course_to_sub') return <Offer title="15% off a plan" action={copied ? 'Copied' : 'Copy code'} onClick={copyCode} onClose={handleDismiss}>Use the code UPGRADE15</Offer>;
         const course = launchedCourses[0];
         return course ? <Offer title={course.title} action="View" onClick={() => navigate(`/courses/${course.id}`)} onClose={handleDismiss}>€{course.discount_price_eur || course.price_eur}, one payment</Offer> : null;
+    }
+
+    if (!APP_UI && isDesk()) {
+        if (mode === 'free_to_paid') return null; // the free home page already shows the plan
+        if (mode === 'course_to_sub') return <DeskOffer title="15% off a plan" action={copied ? 'Copied' : 'Copy the code'} onClick={copyCode} onClose={handleDismiss}>You have a course, so UPGRADE15 works at checkout</DeskOffer>;
+        const course = launchedCourses[0];
+        return course ? <DeskOffer title={course.title} action="See the course" onClick={() => navigate(`/courses/${course.id}`)} onClose={handleDismiss}>€{course.discount_price_eur || course.price_eur}, one payment</DeskOffer> : null;
     }
 
     const dismissBtn = (

@@ -1,5 +1,7 @@
 import { APP_UI, PLANS_ENABLED, PLAY_BILLING, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { courseProduct, loadPlayPrices } from '@/lib/playBilling';
+import { isDesk } from '@/desk/on';
+import { CourseList as DeskCourses } from '@/desk/courses';
 import { CourseList } from '@/app-ui/courses';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -226,6 +228,17 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
                 picks={(activeTab === 'My Batches' || (activeTab === 'All Courses' && displayCourses.length > recommendedCourses.length)) && recommendedCourses.length > 0 ? recommendedCourses.map((c) => <CourseCard key={c.id} course={c} />) : null}
                 offer={isBannerVisible && <GlobalPlusUpsell subtitle="Every course and book for one year" onDismiss={() => { setIsBannerVisible(false); sessionStorage.setItem('hideCourseBanner', 'true'); }} />}
             />
+        );
+    }
+
+    if (!isMobileLayout && isDesk()) {
+        return (
+            <Layout showFooter={false}>
+                <DeskCourses tab={activeTab} setTab={setActiveTab} search={search} setSearch={setSearch} sort={sortBy} setSort={(s) => setSortBy(s as any)} loading={isLoading} count={displayCourses.length}
+                    rows={displayCourses.map((c) => <CourseCard key={c.id} course={c} variant={(activeTab === 'My Batches' || activeTab === 'Completed') ? 'batch' : 'default'} />)}
+                    picks={activeTab === 'My Batches' && recommendedCourses.some((c) => !c.enrolled) ? recommendedCourses.filter((c) => !c.enrolled).map((c) => <CourseCard key={c.id} course={c} />) : null}
+                    banner={isBannerVisible} hideBanner={() => { setIsBannerVisible(false); sessionStorage.setItem('hideCourseBanner', 'true'); }} />
+            </Layout>
         );
     }
 

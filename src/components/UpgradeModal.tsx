@@ -1,6 +1,8 @@
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { PlanSheet } from '@/app-ui/dialogs';
 import { PlanNotice } from '@/components/PlanNotice';
+import { isDesk } from '@/desk/on';
+import { PlanWindow } from '@/desk/dialogs';
 import { useNavigate } from 'react-router-dom';
 import {
     Dialog,
@@ -35,6 +37,7 @@ export function UpgradeModal({
         openPricingModal();
     };
 
+    if (!APP_UI && PURCHASES_ENABLED && isDesk()) return <PlanWindow open={isOpen} onClose={onClose} feature={feature} />;
     if (APP_UI) {
         const [heading, text] = {
             'Unlimited Practice': ['That’s your practice for today', 'New free questions arrive tomorrow.'],

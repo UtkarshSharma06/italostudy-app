@@ -1,5 +1,7 @@
 import { APP_UI } from '@/lib/nativeApp';
 import { CurrentPlan, PlanSetup } from '@/app-ui/planner';
+import { isDesk } from '@/desk/on';
+import { PlanSteps, PlanWeek } from '@/desk/planner';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -342,6 +344,11 @@ export default function StudyPlanner() {
         return true;
     }, [step, examDate, exam]);
 
+    const removePlan = () => {
+        localStorage.removeItem(`study_plan_${activeExam?.id || 'imat'}_${user?.id}`);
+        setExistingPlan(null);
+        window.location.reload();
+    };
     const deletePlan = () => {
         if (window.confirm(APP_UI ? "Make a new plan? This one is deleted. Your results stay." : "Are you sure? This will permanently erase your current progress and adaptive settings.")) {
             localStorage.removeItem(`study_plan_${activeExam?.id || 'imat'}_${user?.id}`);
@@ -349,6 +356,15 @@ export default function StudyPlanner() {
             window.location.reload();
         }
     };
+
+    if (!APP_UI && isDesk()) {
+        if (existingPlan) return <Layout><PlanWeek uid={user?.id} plan={existingPlan} daysLeft={daysLeft} phase={phase.label} split={weeklyPlan} onEdit={() => { setTargetScore(existingPlan.targetScore ?? targetScore); setExistingPlan(null); setStep('review'); }} onDelete={removePlan} /></Layout>;
+        return (
+            <PlanSteps step={step} setStep={setStep} onBack={step === 'exam' ? () => navigate('/dashboard') : prevStep} onNext={nextStep} ready={canProceed} onSave={handleSave} saving={saving}
+                exam={exam} setExam={setExam} activeExam={activeExam?.id} date={examDate} setDate={setExamDate} daysLeft={daysLeft} hours={hoursPerDay} setHours={setHoursPerDay} bestHours={recommendedHours}
+                subjects={subjects} levels={levels} setLevel={(s, level) => setLevels(prev => ({ ...prev, [s]: level }))} stats={masteryData} advice={getRecommendation} onFill={autoFillMastery} target={targetScore} setTarget={setTargetScore} />
+        );
+    }
 
     if (APP_UI) {
         if (existingPlan) return <Layout><CurrentPlan plan={existingPlan} start={startDate} total={totalDaysPreview} daysLeft={daysLeft} phase={phase.label} split={weeklyPlan} onDelete={deletePlan} onBack={() => navigate('/dashboard')} onPractise={() => navigate('/practice')} /></Layout>;

@@ -1,6 +1,8 @@
+import { isDesk } from '@/desk/on';
+import { Solutions as DeskSolutions } from '@/desk/test';
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { Solutions } from '@/app-ui/practice';
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Bookmark, AlertTriangle, CheckCircle2, XCircle, MinusCircle, Layout as LayoutIcon, Columns, Target, Brain, Menu, X, Zap, Lock, Sparkles, Star, BookOpen, BarChart2, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MathText } from '@/components/MathText';
@@ -38,6 +40,8 @@ interface SolutionsViewerProps {
   onBookmark: (question: Question) => void;
   onReport: (question: Question, reason: string, details?: string) => void;
   onUpgrade: () => void;
+  /** Number of the question to open first. */
+  startAt?: number;
 }
 
 export default function SolutionsViewer({ 
@@ -48,7 +52,8 @@ export default function SolutionsViewer({
   onClose, 
   onBookmark,
   onReport, 
-  onUpgrade 
+  onUpgrade,
+  startAt
 }: SolutionsViewerProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [filter, setFilter] = useState<'all' | 'correct' | 'incorrect' | 'skipped'>('all');
@@ -56,7 +61,8 @@ export default function SolutionsViewer({
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
   const [showMobilePalette, setShowMobilePalette] = useState(false);
 
-  const [selectedSubject] = useState('All');
+  const [selectedSubject, setSelectedSubject] = useState('All');
+  useEffect(() => { if (startAt === undefined) return; const i = questions.findIndex((q) => q.question_number === startAt); if (i > 0) setCurrentIndex(i); }, [startAt]);
 
   const filteredQuestions = useMemo(() => {
     return questions.filter(q => {
@@ -75,6 +81,15 @@ export default function SolutionsViewer({
   const totalSkipped = questions.filter(q => q.user_answer === null).length;
 
   if (!questions.length) return null;
+
+  if (!APP_UI && isDesk()) {
+    return (
+      <DeskSolutions questions={questions} shown={filteredQuestions} index={currentIndex} setIndex={setCurrentIndex} filter={filter} setFilter={setFilter}
+        subjects={['All', ...Array.from(new Set(questions.map((q) => q.subject || q.section_name || 'General')))]} subject={selectedSubject} setSubject={setSelectedSubject}
+        right={totalCorrect} wrong={totalIncorrect} skipped={totalSkipped} canExplain={canViewExplanations} saved={(id) => bookmarkedIds.has(id)}
+        onSave={onBookmark} onReport={onReport} onUpgrade={onUpgrade} onClose={onClose} />
+    );
+  }
 
   if (APP_UI) {
     return (

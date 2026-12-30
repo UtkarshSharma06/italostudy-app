@@ -1,3 +1,6 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { isDesk } from '@/desk/on';
+import { SupportPanel } from '@/desk/popups';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -196,6 +199,14 @@ export default function SupportWidget({ open, onOpenChange, onUnread }: Props = 
     };
 
     if (!user) return null;
+
+    if (!APP_UI && isDesk()) {
+        return (
+            <SupportPanel open={isOpen} setOpen={setIsOpen} button={open === undefined} unread={unreadCount} view={view} setView={setView} topics={topics} topic={selectedTopic} setTopic={setSelectedTopic}
+                tickets={tickets} ticket={selectedTicket} setTicket={setSelectedTicket} messages={messages} loading={isMessagesLoading} end={messagesEndRef}
+                subject={newSubject} setSubject={setNewSubject} text={newMessage} setText={setNewMessage} busy={isSending} onCreate={handleCreateTicket} onReply={handleReplyTicket} />
+        );
+    }
 
     return (
         <>

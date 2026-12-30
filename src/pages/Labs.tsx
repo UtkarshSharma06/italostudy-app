@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import Layout from '@/components/Layout';
+import { Labs as DeskLabs } from '@/desk/learn';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
@@ -140,192 +141,10 @@ export default function Labs() {
         { id: 'reasoning', name: 'Reasoning', icon: Brain, color: 'indigo' }
     ];
 
-    return (
-        <Layout>
-            <div className="h-[calc(100vh-72px)] lg:h-[calc(100vh-72px)] bg-[#020617] p-4 lg:p-10 flex flex-col lg:flex-row gap-6 lg:gap-8 animate-in fade-in duration-1000 overflow-hidden relative">
-                {/* Mobile Toggle Buttons */}
-                <div className="lg:hidden absolute top-6 right-6 z-50 flex flex-col gap-3">
-                    <button
-                        onClick={() => setIsLibraryOpen(true)}
-                        className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/20 active:scale-90 transition-transform"
-                    >
-                        <Box className="w-6 h-6" />
-                    </button>
-                    {currentModel && (
-                        <button
-                            onClick={() => setIsInfoOpen(!isInfoOpen)}
-                            className={cn(
-                                "w-12 h-12 rounded-2xl flex items-center justify-center shadow-lg active:scale-90 transition-all",
-                                isInfoOpen ? "bg-white text-slate-900" : "bg-white/5 text-white border border-white/10"
-                            )}
-                        >
-                            <Info className="w-6 h-6" />
-                        </button>
-                    )}
-                </div>
-
-                {/* Sidebar */}
-                <motion.div
-                    initial={false}
-                    animate={{
-                        x: typeof window !== 'undefined' && window.innerWidth < 1024
-                            ? (isLibraryOpen ? 0 : -400)
-                            : 0
-                    }}
-                    transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                    className={cn(
-                        "lg:w-96 flex flex-col gap-8 h-full bg-[#020617] lg:bg-transparent z-[60] lg:z-0 shrink-0 custom-scrollbar",
-                        "fixed lg:relative inset-0 lg:inset-auto p-8 lg:p-0 overflow-y-auto"
-                    )}
-                >
-                    <div className="flex items-center justify-between lg:block space-y-4">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                                <Activity className="w-5 h-5 text-white" />
-                            </div>
-                            <h1 className="text-3xl font-black text-white tracking-tighter uppercase leading-none">Virtual <span className="text-indigo-500">Labs.</span></h1>
-                            <motion.div
-                                animate={{ opacity: [1, 0.4, 1] }}
-                                transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
-                                className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/30 text-amber-400 text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 shadow-[0_0_15px_rgba(245,158,11,0.1)]"
-                            >
-                                <AlertTriangle className="w-2.5 h-2.5" />
-                                Under Development
-                            </motion.div>
-                        </div>
-                        <button
-                            onClick={() => setIsLibraryOpen(false)}
-                            className="lg:hidden p-2 rounded-xl bg-white/5 text-slate-400"
-                        >
-                            <X size={24} />
-                        </button>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                        <p className="text-slate-400 font-bold text-sm leading-relaxed hidden lg:block">Interactive 3D simulators mapped to official syllabi.</p>
-                        <p className="text-[10px] font-bold text-amber-500/80 uppercase tracking-widest hidden lg:block flex items-center gap-2">
-                            <AlertTriangle className="w-3 h-3 animate-pulse" />
-                            Warning: Experiencing frequent updates.
-                        </p>
-                    </div>
-
-                    {/* Subject Selector */}
-                    <div className="flex gap-2 overflow-x-auto pb-4 no-scrollbar lg:flex-wrap shrink-0">
-                        {subjects.map((s) => (
-                            <button
-                                key={s.id}
-                                onClick={() => {
-                                    setActiveSubject(s.id as Subject);
-                                    const subjectTopics = modelsBySubject[s.id as Subject] || {};
-                                    const allModels = Object.values(subjectTopics).flat();
-                                    if (allModels.length > 0) {
-                                        setSelectedModelId(allModels[0].id);
-                                    } else {
-                                        setSelectedModelId(null);
-                                    }
-                                }}
-                                className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-black uppercase tracking-widest transition-all shrink-0 ${activeSubject === s.id
-                                    ? 'bg-white text-slate-900 shadow-xl'
-                                    : 'bg-white/5 text-slate-400 hover:bg-white/10'
-                                    }`}
-                            >
-                                <s.icon className={`w-3.5 h-3.5 ${activeSubject === s.id ? 'text-indigo-600' : ''}`} />
-                                {s.name}
-                            </button>
-                        ))}
-                    </div>
-
-                    {/* Model List */}
-                    <div className="flex flex-col gap-3">
-                        {/* Simulations List */}
-                        <div className="space-y-6">
-                            {isLoading ? (
-                                <div className="py-10 text-center text-slate-400">
-                                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
-                                    <p className="text-[10px] uppercase font-black tracking-widest">Syncing archive...</p>
-                                </div>
-                            ) : Object.keys(currentSubjectTopics).length === 0 ? (
-                                <div className="py-10 text-center text-slate-500 italic text-xs">
-                                    No interactive modules found for this sector.
-                                </div>
-                            ) : (
-                                Object.entries(currentSubjectTopics).map(([topic, models]) => (
-                                    <div key={topic} className="space-y-3">
-                                        <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-50 pl-2 sticky top-0 bg-[#020617] py-2 z-10">{topic}</h3>
-                                        {models.map((sim: any) => (
-                                            <button
-                                                key={sim.id}
-                                                onClick={() => {
-                                                    setSelectedModelId(sim.id);
-                                                    if (window.innerWidth < 1024) setIsLibraryOpen(false);
-                                                }}
-                                                className={`w-full p-4 flex items-center justify-between rounded-2xl border transition-all text-left group ${selectedModelId === sim.id
-                                                    ? 'bg-indigo-600 border-transparent shadow-xl shadow-indigo-500/40'
-                                                    : 'bg-white/5 border-white/5 hover:border-white/10'
-                                                    }`}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${selectedModelId === sim.id ? 'bg-white/20 text-white' : 'bg-white/10 text-white group-hover:bg-white/20'}`}>
-                                                        <Box className="w-5 h-5" />
-                                                    </div>
-                                                    <div>
-                                                        <h3 className={`font-bold text-sm tracking-tight leading-none mb-1 ${selectedModelId === sim.id ? 'text-white' : 'text-slate-200'}`}>
-                                                            {sim.model_title}
-                                                        </h3>
-                                                        <p className={`text-[9px] font-medium leading-none ${selectedModelId === sim.id ? 'text-indigo-100' : 'text-slate-500'}`}>
-                                                            Interactive Module
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <ChevronRight className={`w-3.5 h-3.5 ${selectedModelId === sim.id ? 'text-white' : 'text-slate-600'}`} />
-                                            </button>
-                                        ))}
-                                    </div>
-                                ))
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Lab Metadata Card - Toggleable on Mobile */}
-                    <AnimatePresence mode="wait">
-                        {currentModel && (
-                            <motion.div
-                                key={currentModel.id}
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{
-                                    opacity: (typeof window !== 'undefined' && window.innerWidth < 1024) ? (isInfoOpen ? 1 : 0) : 1,
-                                    y: (typeof window !== 'undefined' && window.innerWidth < 1024) ? (isInfoOpen ? 0 : 20) : 0,
-                                    display: (typeof window !== 'undefined' && window.innerWidth < 1024) ? (isInfoOpen ? 'block' : 'none') : 'block'
-                                }}
-                                className={cn(
-                                    "p-8 rounded-[2.5rem] bg-slate-900/90 backdrop-blur-xl border border-white/10 relative overflow-hidden shrink-0",
-                                    "fixed lg:relative bottom-10 inset-x-4 lg:inset-auto lg:mt-auto z-50 lg:z-0 shadow-2xl"
-                                )}
-                            >
-                                <div className="flex items-center justify-between mb-4">
-                                    <h4 className="text-[10px] font-black text-indigo-400 uppercase tracking-widest">Topic Intelligence</h4>
-                                    <button onClick={() => setIsInfoOpen(false)} className="lg:hidden text-slate-500"><X size={16} /></button>
-                                </div>
-                                <p className="text-xs font-bold text-slate-400 leading-relaxed mb-6">
-                                    {currentModel.description}
-                                </p>
-                                <div className="flex flex-wrap gap-2">
-                                    {(currentModel.concepts || []).map((c: string) => (
-                                        <span key={c} className="px-3 py-1 bg-white/5 rounded-lg text-[9px] font-black text-white uppercase tracking-wider border border-white/5">
-                                            {c}
-                                        </span>
-                                    ))}
-                                </div>
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-                </motion.div>
-
-                {/* Main Viewport */}
-                <div className="flex-1 h-[65vh] lg:h-full relative bg-slate-950 rounded-3xl lg:rounded-[3rem] overflow-hidden border border-white/5 shadow-2xl group/viewport">
-                    {currentModel?.embed_code ? (
-                        <div className="absolute inset-0 w-full h-full bg-slate-900 overflow-hidden">
+    const stage = currentModel?.embed_code ? (
+                        <div className="dk-lb-f">
                             <div
-                                className="absolute -top-[10%] left-0 w-full h-[120%] [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-none scale-[1.1]"
+                                className="dk-lb-f"
                                 dangerouslySetInnerHTML={{
                                     __html: DOMPurify.sanitize(currentModel.embed_code
                                         .replace(/width="[^"]*"/g, 'width="100%"')
@@ -337,13 +156,6 @@ export default function Labs() {
                                         }), { ADD_TAGS: ['iframe'], ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'scrolling'] })
                                 }}
                             />
-                            {/* Decorative labels for external mode */}
-                            <div className="absolute top-8 left-8 z-10 flex gap-4 pointer-events-none">
-                                <div className="px-4 py-2 bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-xl flex items-center gap-2">
-                                    <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                                    <span className="text-[9px] font-black text-white uppercase tracking-[0.2em]">External Module Feed</span>
-                                </div>
-                            </div>
                         </div>
                     ) : (
                         <ModelCanvas environmentType={activeSubject as any}>
@@ -365,36 +177,17 @@ export default function Labs() {
                                 </Html>
                             )}
                         </ModelCanvas>
-                    )}
+                    );
 
-                    {!currentModel?.embed_code && (
-                        <>
-                            <div className="absolute top-8 left-8 z-10 flex gap-4">
-                                <div className="px-4 py-2 bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-xl flex items-center gap-2">
-                                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                                    <span className="text-[9px] font-black text-white uppercase tracking-[0.2em]">High Fidelity Render</span>
-                                </div>
-                            </div>
+    const pickSubject = (id: Subject) => {
+        setActiveSubject(id);
+        const all = Object.values(modelsBySubject[id] || {}).flat() as any[];
+        setSelectedModelId(all.length > 0 ? all[0].id : null);
+    };
 
-                            <div className="absolute bottom-8 right-8 z-10 flex gap-2">
-                                <Button variant="outline" size="icon" className="w-12 h-12 rounded-2xl bg-black/40 border-white/10 text-white backdrop-blur-xl hover:bg-black/60">
-                                    <Maximize2 className="w-5 h-5" />
-                                </Button>
-                                <Button variant="outline" size="icon" className="w-12 h-12 rounded-2xl bg-black/40 border-white/10 text-white backdrop-blur-xl hover:bg-black/60">
-                                    <RotateCcw className="w-5 h-5" />
-                                </Button>
-                            </div>
-                        </>
-                    )}
-
-                    {/* Background Title */}
-                    <div className="absolute top-[65%] left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none opacity-[0.03] select-none whitespace-nowrap">
-                        <h2 className="text-[5rem] lg:text-[12rem] font-black text-white uppercase tracking-tighter">
-                            {activeSubject}
-                        </h2>
-                    </div>
-                </div>
-            </div>
+    return (
+        <Layout>
+            <DeskLabs subjects={subjects} subject={activeSubject} onSubject={pickSubject} topics={currentSubjectTopics} model={currentModel} onModel={setSelectedModelId} loading={isLoading} stage={stage} />
         </Layout>
     );
 }

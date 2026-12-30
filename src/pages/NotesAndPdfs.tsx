@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import Layout from '@/components/Layout';
+import { Notes as DeskNotes } from '@/desk/learn';
+import { Loading as DeskLoading } from '@/desk/kit';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -59,7 +61,7 @@ export default function NotesAndPdfs() {
     const [searchQuery, setSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(true);
 
-    const isGlobalPlan = profile?.selected_plan === 'global' || profile?.subscription_tier === 'global' || profile?.role === 'admin' || profile?.role === 'sub_admin';
+    const isGlobalPlan = profile?.selected_plan === 'global' || profile?.selected_plan === 'global_plus' || profile?.subscription_tier === 'global' || profile?.role === 'admin' || profile?.role === 'sub_admin';
 
     useEffect(() => {
         fetchData();
@@ -115,178 +117,14 @@ export default function NotesAndPdfs() {
         }
     };
 
-    // Derived filtering logic
-    const filteredSubjects = subjects.filter(sub => {
-        if (activeExam && activeExam.dbId && sub.exam_model_id !== activeExam.dbId) return false;
-
-        if (!searchQuery) return true;
-        const matchesSubject = sub.title.toLowerCase().includes(searchQuery.toLowerCase());
-        const subjectChapters = chapters.filter(c => c.subject_id === sub.id);
-        const matchesChapters = subjectChapters.some(c => c.title.toLowerCase().includes(searchQuery.toLowerCase()));
-        const chapterIds = subjectChapters.map(c => c.id);
-        const matchesMaterials = materials.some(m => chapterIds.includes(m.chapter_id) && m.title.toLowerCase().includes(searchQuery.toLowerCase()));
-        return matchesSubject || matchesChapters || matchesMaterials;
-    });
+    const mine = subjects.filter(sub => !(activeExam && activeExam.dbId && sub.exam_model_id !== activeExam.dbId));
 
     return (
         <Layout>
             <Helmet>
-                <title>Notes & PDFs | ItaloStudy</title>
+                <title>Notes and PDFs | ItaloStudy</title>
             </Helmet>
-
-            <div className="w-full max-w-6xl mx-auto px-4 lg:px-8 py-8 md:py-10">
-                {/* Header Row */}
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
-                    <div className="space-y-1">
-                        <p className="text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-widest mb-2">NOTES & PDFS</p>
-                        <h1 className="text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-                            Notes & <span className="text-purple-600 dark:text-purple-400">PDFs</span>
-                        </h1>
-                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-2 max-w-md">
-                            Your all-in-one library for high-quality study materials, chapter summaries & premium PDF guides.
-                        </p>
-                    </div>
-                    
-                    <div className="relative w-full md:w-72 shrink-0">
-                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <Input 
-                            placeholder="Search notes & PDFs..." 
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full pl-10 h-11 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm focus-visible:ring-indigo-500" 
-                        />
-                    </div>
-                </div>
-
-                {/* Features Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-12">
-                    <div className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-100 dark:border-slate-800/60 shadow-sm flex items-start gap-4">
-                        <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center shrink-0">
-                            <BookOpen className="w-6 h-6 text-purple-500" />
-                        </div>
-                        <div>
-                            <h4 className="font-bold text-slate-900 dark:text-white text-sm mb-1">High Quality Content</h4>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Curated by experts for exam success.</p>
-                        </div>
-                    </div>
-                    
-                    <div className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-100 dark:border-slate-800/60 shadow-sm flex items-start gap-4">
-                        <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center shrink-0">
-                            <CheckCircle2 className="w-6 h-6 text-emerald-500" />
-                        </div>
-                        <div>
-                            <h4 className="font-bold text-slate-900 dark:text-white text-sm mb-1">Well Structured</h4>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Organized by topics & chapters for easy learning.</p>
-                        </div>
-                    </div>
-
-                    <div className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-100 dark:border-slate-800/60 shadow-sm flex items-start gap-4">
-                        <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center shrink-0">
-                            <CloudDownload className="w-6 h-6 text-blue-500" />
-                        </div>
-                        <div>
-                            <h4 className="font-bold text-slate-900 dark:text-white text-sm mb-1">Download & Access</h4>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Save PDFs and study anytime, anywhere.</p>
-                        </div>
-                    </div>
-
-                    <div className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-100 dark:border-slate-800/60 shadow-sm flex items-start gap-4">
-                        <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-900/20 flex items-center justify-center shrink-0">
-                            <Star className="w-6 h-6 text-amber-500" />
-                        </div>
-                        <div>
-                            <h4 className="font-bold text-slate-900 dark:text-white text-sm mb-1">Regular Updates</h4>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">New notes & PDFs added frequently.</p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Section Header */}
-                <div className="flex items-center justify-between mb-6">
-                    <div>
-                        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Browse by Subject</h2>
-                        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Select a subject to explore notes, chapter summaries & PDF resources.</p>
-                    </div>
-                    <Button variant="outline" className="hidden sm:flex h-10 rounded-xl gap-2 text-xs font-bold shadow-sm border-slate-200 dark:border-slate-800">
-                        <LayoutGrid className="w-4 h-4 text-indigo-500" /> Grid View
-                    </Button>
-                </div>
-
-                {/* Subjects List */}
-                <div className="space-y-4">
-                    {authLoading || isLoading ? (
-                        Array.from({ length: 4 }).map((_, i) => (
-                            <div key={i} className="bg-white dark:bg-slate-900 rounded-[32px] border border-slate-100 dark:border-slate-800/60 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <div className="flex items-center gap-5">
-                                    <Skeleton className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-[24px]" />
-                                    <div className="space-y-2">
-                                        <Skeleton className="h-6 w-48" />
-                                        <Skeleton className="h-4 w-32" />
-                                        <Skeleton className="h-3 w-64 hidden sm:block mt-2" />
-                                    </div>
-                                </div>
-                                <div className="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto mt-2 sm:mt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800 pt-4 sm:pt-0">
-                                    <Skeleton className="h-9 w-32 rounded-full" />
-                                    <Skeleton className="w-10 h-10 rounded-full" />
-                                </div>
-                            </div>
-                        ))
-                    ) : filteredSubjects.length === 0 ? (
-                        <div className="text-center py-12 bg-slate-50 dark:bg-slate-900/50 rounded-3xl border border-slate-100 dark:border-slate-800">
-                            <p className="text-slate-500">No subjects or materials found matching your search.</p>
-                        </div>
-                    ) : (
-                        filteredSubjects.map((subject) => {
-
-                            const subjectChapters = chapters.filter(c => c.subject_id === subject.id);
-                            const subjectChapterIds = subjectChapters.map(c => c.id);
-                            const subjectMaterials = materials.filter(m => subjectChapterIds.includes(m.chapter_id));
-                            
-                            const config = getSubjectConfig(subject.title);
-                            const Icon = config.icon;
-                            
-                            // Mock a split between notes and PDFs for visual aesthetics, or just show real totals
-                            const totalResources = subjectMaterials.length;
-                            const mockNotes = Math.floor(totalResources * 0.7);
-                            const mockPdfs = totalResources - mockNotes;
-                            
-                            return (
-                                <div key={subject.id} className="bg-white dark:bg-slate-900 rounded-[32px] border border-slate-100 dark:border-slate-800/60 shadow-sm transition-all overflow-hidden hover:shadow-md hover:border-indigo-100 dark:hover:border-indigo-900/50">
-                                    <div 
-                                        className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors"
-                                        onClick={() => navigate(`/notes/${subject.id}`)}
-                                    >
-                                        <div className="flex items-center gap-5">
-                                            <div className={cn("w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-[24px] flex items-center justify-center shrink-0 shadow-inner", config.bg)}>
-                                                <Icon className="w-8 h-8 sm:w-10 sm:h-10 text-white" />
-                                            </div>
-                                            <div>
-                                                <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-1 group-hover:text-indigo-600 transition-colors">{subject.title}</h3>
-                                                <div className="flex items-center gap-2 text-sm font-semibold mb-1">
-                                                    <span className={config.color}>{mockNotes} Notes</span>
-                                                    <span className="text-slate-300 dark:text-slate-600">•</span>
-                                                    <span className={config.color}>{mockPdfs} PDFs</span>
-                                                </div>
-                                                <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">{config.desc}</p>
-                                            </div>
-                                        </div>
-                                        
-                                        <div className="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto mt-2 sm:mt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800 pt-4 sm:pt-0">
-                                            <div className={cn("px-4 py-2 rounded-full flex items-center gap-2", config.lightBg)}>
-                                                <File className="w-4 h-4" />
-                                                <span className="text-sm font-bold">{totalResources} <span className="font-medium opacity-80">Resources</span></span>
-                                            </div>
-                                            <div className="w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-300 bg-slate-50 dark:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 group-hover:bg-indigo-50 dark:group-hover:bg-indigo-900/30 group-hover:text-indigo-600">
-                                                <ChevronRight className="w-5 h-5" />
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })
-                    )}
-                </div>
-            </div>
+            <DeskNotes loading={authLoading || isLoading} subjects={mine} chapters={chapters} materials={materials.filter(m => mine.some(s => s.id === chapters.find(c => c.id === m.chapter_id)?.subject_id))} hasPlan={isGlobalPlan} onDownload={handleMaterialClick} />
         </Layout>
     );
 }

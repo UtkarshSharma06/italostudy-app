@@ -6,10 +6,13 @@
  * Player: Netflix-style fixed overlay — video fits viewport, close button always clickable
  */
 import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { isDesk } from '@/desk/on';
+import { Lessons as DeskLessons } from '@/desk/courses';
+import { Loading as DeskLoading } from '@/desk/kit';
 import { Lessons } from '@/app-ui/courses';
 import { Loading } from '@/app-ui/kit';
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -48,6 +51,7 @@ export default function CourseChapterView({ isMobileLayout }: { isMobileLayout?:
         courseId: string; subjectId: string; chapterId: string;
     }>();
     const navigate = useNavigate();
+    const location = useLocation();
     const { user } = useAuth() as any;
     const { hasAccess, isLoading: accessLoading } = useCourseAccess(courseId);
 
@@ -138,7 +142,17 @@ export default function CourseChapterView({ isMobileLayout }: { isMobileLayout?:
         }
     };
 
+    // A lesson picked on the course page opens straight away.
+    const picked = (location.state as { lesson?: string } | null)?.lesson;
+    useEffect(() => {
+        if (!picked || isLoading || accessLoading) return;
+        const lec = lectures.find(l => l.id === picked);
+        if (lec) handleLectureClick(lec);
+        navigate(location.pathname, { replace: true, state: null });
+    }, [picked, isLoading, accessLoading]);
+
     if ((isLoading || accessLoading) && APP_UI) return <Loading />;
+    if ((isLoading || accessLoading) && !isMobileLayout && isDesk()) return <Layout showFooter={false}><DeskLoading /></Layout>;
     if (isLoading || accessLoading) {
         const loader = (
             <div className="flex flex-col items-center justify-center min-h-screen gap-4">
@@ -179,6 +193,15 @@ export default function CourseChapterView({ isMobileLayout }: { isMobileLayout?:
                 lessons={lectures} done={completedLectures} onPlay={handleLectureClick} notes={pdfs} offer={<CrossSellBanner />}>
                 {player}
             </Lessons>
+        );
+    }
+
+    if (!isMobileLayout && isDesk()) {
+        return (
+            <Layout showFooter={false}>
+                <DeskLessons title={chapter?.title || subjectTitle} subject={subjectTitle.trim()} courseId={courseId!} tab={activeTab} setTab={setActiveTab} hasAccess={hasAccess} lessons={lectures} done={completedLectures}
+                    onPlay={handleLectureClick} notes={pdfs} playing={activeLecture} onClose={() => setActiveLecture(null)} onDone={handleMarkComplete} />
+            </Layout>
         );
     }
 

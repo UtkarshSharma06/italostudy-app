@@ -1,3 +1,5 @@
+import { isDesk } from '@/desk/on';
+import { Bell as DeskBell } from '@/desk/popups';
 import { useState, useEffect } from 'react';
 import { Bell, X, Clock, Sparkles, ChevronRight, ExternalLink } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -198,7 +200,28 @@ export default function NotificationDropdown() {
 
     if (!user) return null;
 
-    if (!user) return null;
+    if (isDesk()) {
+        return (
+            <>
+                <DeskBell open={isOpen} setOpen={setIsOpen} unread={unreadCount} items={notifications} onOpen={(n) => { handleNotificationClick(n); setIsExpanded(false); }}
+                    onAll={() => { setIsOpen(false); setIsExpanded(true); fetchAllNotifications(); }} allOpen={isExpanded} onAllClose={() => setIsExpanded(false)} all={allNotifications} loading={isLoadingAll} />
+                {selectedNotification && <NotificationView
+                    isOpen={isNotificationViewOpen}
+                    onClose={() => setIsNotificationViewOpen(false)}
+                    title={selectedNotification.title || 'Update'}
+                    content={selectedNotification.content_html}
+                    content_type={selectedNotification.content_type}
+                    image_url={selectedNotification.image_url}
+                    created_at={selectedNotification.created_at}
+                    short_description={selectedNotification.short_description || ''}
+                    show_minimal={selectedNotification.show_minimal}
+                    button_label={selectedNotification.button_label}
+                    link_url={selectedNotification.link_url}
+                    link_type={selectedNotification.link_type}
+                />}
+            </>
+        );
+    }
 
     return (
         <>

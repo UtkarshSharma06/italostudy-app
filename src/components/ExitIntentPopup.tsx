@@ -1,4 +1,6 @@
 import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { isDesk } from '@/desk/on';
+import { CodePopup } from '@/desk/widgets';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Zap, Clock, Tag, ArrowRight, Sparkles } from 'lucide-react';
@@ -96,6 +98,11 @@ export default function ExitIntentPopup({
     const pad = (n: number) => String(n).padStart(2, '0');
 
     if (!isVisible) return null;
+
+    if (isDesk()) {
+        return <CodePopup code={discountCode} percent={discountPercent} copied={copied} onCopy={handleCopy} onClose={dismiss} claim="See the plans"
+            onClaim={() => { dismiss(); if (onClaim) onClaim(); navigate(`/pricing?coupon=${discountCode}`); }} />;
+    }
 
     return (
         <div

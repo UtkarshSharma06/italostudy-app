@@ -1,37 +1,15 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { useExam } from '@/context/ExamContext';
 import { supabase } from '@/integrations/supabase/client';
-import Layout from '@/components/Layout';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
-import {
-    Timer,
-    ShieldCheck,
-    Globe,
-    Monitor,
-    Lock,
-    ChevronRight,
-    Info,
-    CheckCircle2,
-    Loader2,
-    Sparkles,
-    Zap,
-    Users,
-    ArrowLeft,
-    LogIn,
-    Share2,
-    Copy,
-    Check
-} from 'lucide-react';
-import { format, differenceInSeconds } from 'date-fns';
-// EXAMS import removed
-import { motion, AnimatePresence } from 'framer-motion';
+import { Btn, plural } from '@/desk/kit';
+import { WaitingRoom } from '@/desk/mocks';
+import { Notice, Opening } from '@/desk/test';
+import { differenceInSeconds } from 'date-fns';
 import { AuthModal } from '@/components/auth/AuthModal';
-// import MockGuidelineModal from '@/components/MockGuidelineModal';
 
 interface MockSession {
     id: string;
@@ -54,9 +32,9 @@ interface MockSession {
 export default function InternationalMockWaitingRoom() {
     const navigate = useNavigate();
     const { sessionId } = useParams();
-    const { user, loading: authLoading } = useAuth();
+    const { user, profile } = useAuth() as any;
     const { hasPremiumAccess } = usePlanAccess();
-    const { activeExam, allExams } = useExam();
+    const { allExams } = useExam();
     const { toast } = useToast();
     const [session, setSession] = useState<MockSession | null>(null);
     const [timeLeft, setTimeLeft] = useState<number>(0);
@@ -106,8 +84,8 @@ export default function InternationalMockWaitingRoom() {
             const limit = session?.max_attempts || session?.attempts_per_person || 1;
             if ((count || 0) >= limit) {
                 toast({
-                    title: "Limit Reached",
-                    description: "You have exhausted your allowed attempts for this session. Upgrade for more.",
+                    title: "No attempts left",
+                    description: "You’ve used your attempts for this mock. Global gives you more.",
                 });
                 return;
             }
@@ -123,15 +101,15 @@ export default function InternationalMockWaitingRoom() {
 
         if (error) {
             toast({
-                title: "Registration Failed",
+                title: "That didn’t work",
                 description: error.message,
                 variant: "destructive"
             });
         } else {
             setIsRegistered(true);
             toast({
-                title: "Successfully Registered",
-                description: "You are now eligible to join this session when it goes live."
+                title: "Your place is saved",
+                description: "Come back when the mock opens."
             });
         }
         setIsRegistering(false);
@@ -155,8 +133,8 @@ export default function InternationalMockWaitingRoom() {
             const limit = session.max_attempts || session.attempts_per_person || 1;
             if ((count || 0) >= limit) {
                 toast({
-                    title: "Limit Reached",
-                    description: "You have reached your allowed attempts for this session. Upgrade for more.",
+                    title: "No attempts left",
+                    description: "You’ve used your attempts for this mock. Global gives you more.",
                 });
                 navigate('/mock-exams');
                 return;
@@ -176,8 +154,8 @@ export default function InternationalMockWaitingRoom() {
 
                 if (!regData) {
                     toast({
-                        title: "Access Denied",
-                        description: "You must register for this session before starting.",
+                        title: "Save your place first",
+                        description: "Then you can go in.",
                         variant: "destructive"
                     });
                     setIsStarting(false);
@@ -207,8 +185,8 @@ export default function InternationalMockWaitingRoom() {
                         .eq('id', inProgressTest.id);
                     
                     toast({
-                        title: "Attempt Forfeited",
-                        description: "You left the live session. Your previous attempt was forfeited.",
+                        title: "Your first attempt is closed",
+                        description: "You left a live mock, so that attempt no longer counts.",
                     });
                     
                     inProgressTest.status = 'abandoned';
@@ -222,8 +200,8 @@ export default function InternationalMockWaitingRoom() {
 
                 if (completedCount >= limit) {
                     toast({
-                        title: "Attempt Limit Reached",
-                        description: `Live mock limit reached. Now you can attempt this mock once the mock is not in live.`,
+                        title: "No attempts left",
+                        description: "You can take it again when it’s no longer live.",
                         variant: "default"
                     });
                     setIsStarting(false);
@@ -246,8 +224,8 @@ export default function InternationalMockWaitingRoom() {
 
             if (qError || !sessionQuestions || sessionQuestions.length === 0) {
                 toast({
-                    title: "Engine Error",
-                    description: "No questions have been fed into this session yet. Please contact admin.",
+                    title: "This mock has no questions yet",
+                    description: "Please write to us and we’ll look at it.",
                     variant: "destructive"
                 });
                 setIsStarting(false);
@@ -379,8 +357,8 @@ export default function InternationalMockWaitingRoom() {
                 }
 
                 toast({
-                    title: "Launch Failed",
-                    description: `Failed to load question set: ${insertError.message}. Please try again.`,
+                    title: "The mock didn’t open",
+                    description: `${insertError.message}. Please try again.`,
                     variant: "destructive"
                 });
                 setIsStarting(false);
@@ -388,8 +366,8 @@ export default function InternationalMockWaitingRoom() {
             }
 
             toast({
-                title: "Launch Sequence Complete",
-                description: "Good luck with your examination."
+                title: "Good luck",
+                description: "The clock is running."
             });
 
             // RESPONSIVE ROUTING: Use sectioned runner for Mobile
@@ -401,7 +379,7 @@ export default function InternationalMockWaitingRoom() {
         } catch (error: any) {
             console.error("Start Test Error:", error);
             toast({
-                title: "Launch Failed",
+                title: "The mock didn’t open",
                 description: error.message,
                 variant: "destructive"
             });
@@ -423,8 +401,8 @@ export default function InternationalMockWaitingRoom() {
             calculateTimeLeft(data.start_time);
         } else {
             toast({
-                title: "Session Not Found",
-                description: "The requested mock session could not be located.",
+                title: "We can’t find this mock",
+                description: "The link may be old.",
                 variant: "destructive"
             });
         }
@@ -461,300 +439,25 @@ export default function InternationalMockWaitingRoom() {
         }
     }, [timeLeft]);
 
-    const formatTime = (seconds: number) => {
-        const d = Math.floor(seconds / (3600 * 24));
-        const h = Math.floor((seconds % (3600 * 24)) / 3600);
-        const m = Math.floor((seconds % 3600) / 60);
-        const s = seconds % 60;
+    const leave = () => navigate(user ? '/mock-exams' : '/');
+    if (isLoading) return <Opening>Opening the waiting room</Opening>;
+    if (!session) return <Notice title="We can’t find this mock" actions={<Btn onClick={leave}>Mock tests</Btn>}>The link may be old, or the mock was taken down.</Notice>;
 
-        const pad = (n: number) => n.toString().padStart(2, '0');
-
-        if (d > 0) return `${d}D ${pad(h)}H ${pad(m)}M ${pad(s)}S`;
-        return `${pad(h)}:${pad(m)}:${pad(s)}`;
-    };
-
-    if (isLoading) {
-        return (
-            <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
-                <div className="w-12 h-12 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
-            </div>
-        );
-    }
-
-    if (!session) {
-        return (
-            <Layout>
-                <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center">
-                    <div className="w-20 h-20 bg-destructive/10 rounded-full flex items-center justify-center text-destructive mb-6">
-                        <Info className="w-10 h-10" />
-                    </div>
-                    <h1 className="text-3xl font-black mb-4 tracking-tighter">Session Missing</h1>
-                    <p className="text-muted-foreground text-lg mb-8 max-w-md">The simulation room you're looking for doesn't exist or has been archived.</p>
-                    <Button onClick={() => navigate('/dashboard')} className="rounded-full px-8 py-6 h-auto font-black uppercase text-xs tracking-widest bg-indigo-600 hover:bg-indigo-700 shadow-xl shadow-indigo-600/20">Return Home</Button>
-                </div>
-            </Layout>
-        );
-    }
-
+    const exam = allExams[session.exam_type];
+    const minutes = exam?.durationMinutes || session.duration;
+    const marks = exam?.scoring;
+    const sections = exam?.sections || [];
     return (
-        <Layout showHeader={!!user} showFooter={!!user}>
-            <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors relative overflow-x-hidden flex flex-col items-center py-4 md:py-8 px-4 selection:bg-indigo-600 selection:text-white">
-                {/* Visual Background Elements - More spatial and subtle */}
-                <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[1200px] h-[600px] bg-indigo-600/5 dark:bg-indigo-600/10 blur-[160px] rounded-full pointer-events-none" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-purple-600/5 dark:bg-purple-600/10 blur-[140px] rounded-full pointer-events-none" />
-
-                {/* Content Container */}
-                <motion.div
-                    initial={{ opacity: 0, y: 15 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.8, ease: "easeOut" }}
-                    className="w-full max-w-7xl relative z-10"
-                >
-                    {/* Minimal Branding */}
-                    <div className="flex flex-col items-center mb-4 space-y-2">
-                        <Link to="/">
-                            <img src="/logo.webp" alt="ItaloStudy" className="h-8 w-auto object-contain opacity-90" />
-                        </Link>
-                        {!user && (
-                            <div className="flex items-center gap-2 py-1 px-3 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-500/20 rounded-full">
-                                <div className="w-1 h-1 rounded-full bg-indigo-500 animate-pulse" />
-                                <span className="text-[9px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.2em]">Simulation Engine v4</span>
-                            </div>
-                        )}
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
-                        {/* LEFT COLUMN: ACTION CENTER */}
-                        <div className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2.5rem] p-8 md:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.04)] dark:shadow-none relative overflow-hidden group flex flex-col justify-center min-h-[500px] lg:min-h-full">
-                            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-indigo-500/20 to-transparent" />
-
-                            <div className="flex flex-col items-center text-center">
-                                <motion.div
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                    transition={{ delay: 0.3 }}
-                                    className="inline-flex items-center gap-2 px-4 py-1.5 bg-indigo-500/5 dark:bg-indigo-500/10 border border-indigo-500/10 dark:border-indigo-500/20 rounded-full mb-6"
-                                >
-                                    <Sparkles className="w-3 h-3 text-indigo-500" />
-                                    <span className="text-[7px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.3em]">{session.exam_type.replace('-prep', '').toUpperCase()} PROTOCOL</span>
-                                </motion.div>
-
-                                <h1 className="text-3xl md:text-4xl font-black text-slate-900 dark:text-slate-100 mb-4 tracking-tighter leading-tight">
-                                    {session.title}
-                                </h1>
-
-                                <p className="text-slate-500 dark:text-slate-400 text-[13px] font-medium max-w-sm mx-auto mb-8 leading-relaxed">
-                                    {session.description}
-                                </p>
-
-                                {/* Timer Block */}
-                                <div className="relative mb-10">
-                                    <span className="text-[8px] font-black text-indigo-500 uppercase tracking-[0.4em] block mb-3">T-Minus to Launch</span>
-                                    <div className="text-5xl md:text-6xl font-black text-indigo-600 tracking-tighter font-mono tabular-nums leading-none select-none">
-                                        {timeLeft > 0 ? formatTime(timeLeft) : '00:00:00'}
-                                    </div>
-
-                                    {!isLocked && (
-                                        <motion.div
-                                            initial={{ opacity: 0, y: 5 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            className="mt-6 inline-flex items-center gap-2 text-emerald-600 text-[10px] font-black uppercase tracking-[0.2em]"
-                                        >
-                                            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.2)]" />
-                                            Authorization Granted
-                                        </motion.div>
-                                    )}
-                                </div>
-
-                                {/* Action Buttons */}
-                                <div className="flex flex-col items-center gap-6 w-full max-w-sm">
-                                    {!user ? (
-                                        <Button
-                                            onClick={() => setIsAuthModalOpen(true)}
-                                            className="w-full h-16 rounded-2xl bg-slate-900 text-white hover:bg-slate-800 font-black uppercase text-[10px] tracking-[0.2em] shadow-xl transition-all hover:scale-[1.02] active:scale-[0.98]"
-                                        >
-                                            <LogIn className="w-3.5 h-3.5 mr-2.5" />
-                                            Sign in to Access
-                                        </Button>
-                                    ) : !isRegistered ? (
-                                        <Button
-                                            onClick={handleRegister}
-                                            disabled={isRegistering}
-                                            className="w-full h-16 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-[10px] tracking-[0.2em] shadow-lg shadow-indigo-600/10 border-b-[4px] border-indigo-800 active:border-b-0 active:translate-y-[1px] transition-all disabled:opacity-50"
-                                        >
-                                            {isRegistering ? (
-                                                <Loader2 className="w-5 h-5 animate-spin" />
-                                            ) : (
-                                                <>
-                                                    <Zap className="w-4 h-4 mr-2.5 fill-white" />
-                                                    Register For Protocol
-                                                </>
-                                            )}
-                                        </Button>
-                                    ) : (
-                                        <Button
-                                            onClick={handleStartTest}
-                                            disabled={isLocked || isStarting}
-                                            className={cn(
-                                                "w-full h-16 rounded-[20rem] font-black uppercase text-[10px] tracking-[0.2em] transition-all flex items-center justify-center gap-3",
-                                                isLocked
-                                                    ? "bg-slate-50 dark:bg-slate-800/30 text-slate-500 dark:text-slate-400 border border-slate-300/50 dark:border-slate-700 cursor-not-allowed"
-                                                    : "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/20 hover:scale-[1.02] active:scale-[0.98]"
-                                            )}
-                                        >
-                                            {isStarting ? (
-                                                <Loader2 className="w-5 h-5 animate-spin" />
-                                            ) : isLocked ? (
-                                                <>
-                                                    <Lock className="w-3.5 h-3.5 text-slate-400" />
-                                                    Locked Until Start
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <span>Enter Hall</span>
-                                                    <ChevronRight className="w-5 h-5 group-hover:translate-x-1.5 transition-transform" />
-                                                </>
-                                            )}
-                                        </Button>
-                                    )}
-                                    <p className="text-[9px] font-medium text-slate-400 uppercase tracking-[0.1em] leading-relaxed max-w-xs">
-                                        {isLocked
-                                            ? "Module sequence is active. Entry authorization at T-0."
-                                            : "Personnel authorization complete. Environment synchronized."}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* RIGHT COLUMN: INTELLIGENCE CENTER */}
-                        <div className="space-y-6">
-                            {/* Syllabus Component */}
-                            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2rem] p-8 shadow-sm dark:shadow-none">
-                                <div className="flex items-center gap-3 mb-6">
-                                    <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center">
-                                        <Info className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                                    </div>
-                                    <h3 className="text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight uppercase italic">Live Syllabus</h3>
-                                </div>
-                                <div className="space-y-3">
-                                    {(allExams[session.exam_type] || activeExam)?.sections.map((section, idx) => (
-                                        <div key={idx} className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-700 group hover:bg-white dark:hover:bg-slate-700 hover:border-indigo-100 dark:hover:border-indigo-500/30 transition-all">
-                                            <div className="flex items-center gap-4">
-                                                <span className="text-lg">{section.icon}</span>
-                                                <div className="flex flex-col">
-                                                    <span className="text-[11px] font-black text-slate-900 dark:text-slate-100 uppercase tracking-tight">{section.name}</span>
-                                                    <span className="text-[9px] font-bold text-slate-400 uppercase">{section.questionCount} Questions</span>
-                                                </div>
-                                            </div>
-                                            <span className="text-[9px] font-black text-indigo-600/40 dark:text-indigo-400/60">{section.durationMinutes}m</span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Scoring & Protocol Block */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                {/* Scoring Card */}
-                                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2rem] p-6 shadow-sm dark:shadow-none">
-                                    <div className="flex items-center gap-3 mb-4">
-                                        <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center">
-                                            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                                        </div>
-                                        <h4 className="text-[11px] font-black text-slate-900 dark:text-slate-100 uppercase tracking-widest">Marking System</h4>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800">
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase">Correct</span>
-                                            <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400">+{allExams[session.exam_type]?.scoring.correct}</span>
-                                        </div>
-                                        <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800">
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase">Incorrect</span>
-                                            <span className="text-[10px] font-black text-rose-600 dark:text-rose-400">{allExams[session.exam_type]?.scoring.incorrect}</span>
-                                        </div>
-                                        <div className="flex justify-between py-2">
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase">Skipped</span>
-                                            <span className="text-[10px] font-black text-slate-600 dark:text-slate-300">{allExams[session.exam_type]?.scoring.skipped}</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Security Card */}
-                                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2rem] p-6 shadow-sm dark:shadow-none">
-                                    <div className="flex items-center gap-3 mb-4">
-                                        <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-900/20 flex items-center justify-center">
-                                            <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                                        </div>
-                                        <h4 className="text-[11px] font-black text-slate-900 dark:text-slate-100 uppercase tracking-widest">Proctored</h4>
-                                    </div>
-                                    <div className="space-y-3">
-                                        <div className="flex items-center gap-2">
-                                            <Monitor className="w-3.5 h-3.5 text-slate-400" />
-                                            <span className="text-[9px] font-bold text-slate-600 dark:text-slate-300 uppercase">Screen Lock Active</span>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <Globe className="w-3.5 h-3.5 text-slate-400" />
-                                            <span className="text-[9px] font-bold text-slate-600 dark:text-slate-300 uppercase">Official Standard</span>
-                                        </div>
-                                        <div className="inline-block px-3 py-1 bg-slate-900 dark:bg-indigo-600 text-white text-[8px] font-black rounded-full uppercase tracking-widest mt-1">
-                                            Secure v4.0
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Technical Footer & Shareable Link */}
-                    <div className="mt-6 md:mt-8 w-full flex flex-col gap-6">
-                        {/* Shareable Link Section */}
-                        <div className="w-full max-w-md mx-auto bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm border border-slate-200/60 dark:border-slate-700/60 rounded-3xl p-6 flex flex-col items-center gap-4 group hover:border-indigo-200 dark:hover:border-indigo-500/30 transition-all">
-                            <div className="flex items-center gap-2 mb-1">
-                                <Share2 className="w-3.5 h-3.5 text-indigo-500" />
-                                <span className="text-[10px] font-black text-slate-900 dark:text-slate-100 uppercase tracking-widest">Share Test</span>
-                            </div>
-                            <div className="w-full flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl p-2 pl-4 shadow-sm dark:shadow-none">
-                                <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 truncate flex-1 tracking-tight">
-                                    {window.location.href}
-                                </span>
-                                <Button
-                                    onClick={() => {
-                                        navigator.clipboard.writeText(window.location.href);
-                                        toast({
-                                            title: "Link Copied",
-                                            description: "Share this link with your peers!",
-                                        });
-                                    }}
-                                    className="h-10 px-4 rounded-xl bg-slate-900 text-white hover:bg-slate-800 font-black uppercase text-[9px] tracking-widest flex items-center gap-2"
-                                >
-                                    <Copy className="w-3 h-3 text-indigo-400" />
-                                    Copy
-                                </Button>
-                            </div>
-                        </div>
-
-                        <div className="w-full flex justify-between items-center px-6 border-t border-slate-200 dark:border-slate-800 pt-4 opacity-60 hover:opacity-100 transition-opacity">
-                            <div className="flex items-center gap-4">
-                                <ShieldCheck className="w-5 h-5 text-indigo-500" />
-                                <div className="text-left">
-                                    <p className="text-[9px] font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">Secure Protocol</p>
-                                    <p className="text-[7px] font-bold text-slate-400 tracking-tight">ENCRYPTED CONNECTION v4</p>
-                                </div>
-                            </div>
-                            <div className="text-right">
-                                <span className="text-[8px] font-black text-slate-400 uppercase tracking-[0.1em] block">ID: #SYS-IM-{session.id.slice(0, 8).toUpperCase()}</span>
-                            </div>
-                        </div>
-                    </div>
-                </motion.div>
-                <AuthModal 
-                    isOpen={isAuthModalOpen} 
-                    onClose={() => setIsAuthModalOpen(false)} 
-                    onSuccess={() => {
-                        setIsAuthModalOpen(false);
-                        // Refresh will happen via auth context update
-                    }}
-                />
-            </div>
-        </Layout>
+        <WaitingRoom title={session.title} about={session.description} left={timeLeft} span={Math.max(3600, timeLeft)} open={!isLocked} name={(profile as any)?.display_name} onBack={leave}
+            state={!user ? 'guest' : isRegistered ? 'in' : 'new'} busy={isStarting || isRegistering} onSign={() => setIsAuthModalOpen(true)} onRegister={handleRegister} onEnter={handleStartTest}
+            onShare={() => { navigator.clipboard.writeText(window.location.href); toast({ title: 'Link copied' }); }}
+            facts={[
+                ...(exam?.totalQuestions ? [{ n: plural(exam.totalQuestions, 'question'), t: `${minutes} minutes` }] : []),
+                ...(marks ? [{ n: `+${marks.correct}, ${marks.incorrect ? `−${Math.abs(marks.incorrect)}` : 0}, ${marks.skipped || 0}`, t: 'right, wrong, skipped' }] : []),
+                ...(sections.length ? [{ n: plural(sections.length, 'section'), t: 'a closed one can’t be reopened' }] : []),
+                { n: 'Proctored', t: 'camera on, full screen' },
+            ]}>
+            <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} onSuccess={() => setIsAuthModalOpen(false)} />
+        </WaitingRoom>
     );
 }

@@ -53,6 +53,8 @@ import { useDashboardPrefetch } from "@/hooks/useDashboardPrefetch";
 // Delayed Import for better TTI
 const PricingModal = lazy(() => import("@/components/PricingModal"));
 import Layout from "@/components/Layout";
+import { isDesk, setDesk } from "@/desk/on";
+import { DeskSkeleton } from "@/desk/Skeleton";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Practice = lazy(() => import("./pages/Practice"));
@@ -192,6 +194,7 @@ const queryClient = new QueryClient({
 
 // Premium Loading Fallback
 const PageLoader = () => {
+  if (isDesk()) return <DeskSkeleton />;
   return (
     <LayoutSkeleton>
       {getSkeletonForPath(window.location.pathname)}
@@ -600,6 +603,8 @@ const App = () => {
     return isMobileUA || (isSmall && isTouch);
   });
   const [isNative, setIsNative] = useState(() => Capacitor.isNativePlatform());
+  // Pages shared with the phone site read this while they render, so it is set here, before them.
+  if (isDesk() === !!isMobile) setDesk(!isMobile);
   const { setTheme } = useTheme();
 
   useEffect(() => {

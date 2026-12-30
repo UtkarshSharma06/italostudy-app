@@ -1,4 +1,6 @@
 import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { isDesk } from '@/desk/on';
+import { Lessons } from '@/desk/widgets';
 import { useEffect, useState, useCallback, memo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
@@ -139,6 +141,29 @@ export const DashboardShowcase = memo(({ examName, userId }: { examName?: string
                     key: video.id, img: video.thumbnail_url || `https://img.youtube.com/vi/${video.youtube_video_id}/hqdefault.jpg`, title: video.title, sub: video.description, play: open, locked: !open,
                     onClick: () => (open ? setPlayingVideo(video) : navigate(`/courses/${video.course_id}/checkout`)),
                 }))} />
+                {playingVideo && (
+                    <LessonPlayer
+                        lessons={[{ id: playingVideo.id, title: playingVideo.title, videoId: playingVideo.youtube_video_id, poster: playingVideo.thumbnail_url }]}
+                        currentId={playingVideo.id} onClose={() => setPlayingVideo(null)}
+                    />
+                )}
+            </>
+        );
+    }
+
+    if (!APP_UI && isDesk()) {
+        return (
+            <>
+                <Lessons title="From the video course" clips={videos.map((video) => {
+                    const yours = !video.course_id || enrolledCourseIds.has(video.course_id) || getPlanCourseEntitlement(profile, config, video.course_id).covered;
+                    const open = yours || Boolean(video.is_preview);
+                    return {
+                        id: video.id, title: video.title.replace(/\s+\|\s+/g, ': ').replace(/^lecture/, 'Lecture'), text: video.description, open,
+                        img: video.thumbnail_url || `https://img.youtube.com/vi/${video.youtube_video_id}/hqdefault.jpg`,
+                        onOpen: () => (open ? setPlayingVideo(video) : navigate(`/courses/${video.course_id}`)),
+                        course: video.course_id && !yours ? { onOpen: () => navigate(`/courses/${video.course_id}`) } : undefined,
+                    };
+                })} />
                 {playingVideo && (
                     <LessonPlayer
                         lessons={[{ id: playingVideo.id, title: playingVideo.title, videoId: playingVideo.youtube_video_id, poster: playingVideo.thumbnail_url }]}

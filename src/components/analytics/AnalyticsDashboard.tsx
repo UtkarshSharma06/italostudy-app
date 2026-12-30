@@ -1,3 +1,6 @@
+import { isDesk } from '@/desk/on';
+import { Analytics as DeskAnalytics } from '@/desk/progress';
+import { Btn as DeskBtn, Icon as DeskIcon } from '@/desk/kit';
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { Progress } from '@/app-ui/progress';
 import { IconBtn } from '@/app-ui/kit';
@@ -681,6 +684,29 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
             />
         );
         return hideLayout ? view : <MobileLayout isLoading={isLoading}>{view}</MobileLayout>;
+    }
+
+    if (!isMobile && isDesk()) {
+        const canReport = authPlan === 'global' || authPlan === 'global_plus' as any || authPlan === 'elite' || authIsAdmin;
+        const button = <DeskBtn q sm style={{ height: 40 }} onClick={canReport ? undefined : openPricingModal}><DeskIcon n="dl" s={18} />Report</DeskBtn>;
+        const view = (
+            <DeskAnalytics embedded={hideLayout} loading={isLoading} name={isSelfView ? undefined : targetProfile?.display_name || targetProfile?.full_name || 'Student'} locked={shouldShowBlur} upgrade={openPricingModal}
+                report={canReport ? (
+                    <ReportDownloadDialog
+                        userData={{
+                            name: targetProfile?.display_name || targetProfile?.full_name || authProfile?.display_name || 'Student', exam: effectiveExamId || 'General',
+                            stats: { ...stats, rank, points }, subjectData, mockHistory: advancedData.mockHistory, topicMastery: advancedData.topicMastery,
+                        }}
+                        syllabus={examObj?.syllabus} trigger={button}
+                    />
+                ) : button}
+                stats={displayStats} rank={displayRank} points={displayPoints} days={velocityData} span={timeframe} setSpan={setTimeframe}
+                subjects={displaySubjectData} subject={selectedSubject} setSubject={setSelectedSubject} topics={filteredTopics}
+                history={advancedData.mockHistory} scoring={examObj?.scoring} mocks={allMockStats} stages={fatigueData}
+                answers={allMockQuestionsSorted.map(q => ({ time_spent: q.time_spent_seconds || 0, is_correct: q.user_answer !== null && q.user_answer !== undefined && Number(q.user_answer) === Number(q.correct_index) }))}
+            />
+        );
+        return hideLayout ? view : <Layout>{view}</Layout>;
     }
 
     const pageContent = (

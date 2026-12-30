@@ -1,3 +1,5 @@
+import { isDesk } from '@/desk/on';
+import { FeedbackWindow } from '@/desk/popups';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
@@ -110,6 +112,19 @@ export function FeedbackDialog({ trigger, open, onOpenChange }: FeedbackDialogPr
             setIsSubmitting(false);
         }
     };
+
+    if (isDesk()) {
+        const canGo = !((step === 1 && (rating === 0 || wordCount > maxWords || review.trim().length === 0)) || (step === 2 && (questionQuality === 0 || mocktestQuality === 0 || videoLectures === 0)) || (step === 3 && (uiUxRating === 0 || securityRating === 0 || (bugsExperienced && bugDetails.trim().length === 0))));
+        return (
+            <>
+                {trigger && <span onClick={() => setIsOpen(true)}>{trigger}</span>}
+                <FeedbackWindow open={isOpen} onClose={() => setIsOpen(false)} step={step} setStep={setStep} canGo={canGo} busy={isSubmitting} onSend={handleSubmit} canSend={npsScore !== null && suggestions.trim().length > 0}
+                    category={category} setCategory={setCategory} rating={rating} setRating={setRating} review={review} setReview={setReview} words={wordCount} maxWords={maxWords}
+                    questions={[questionQuality, setQuestionQuality]} mocks={[mocktestQuality, setMocktestQuality]} videos={[videoLectures, setVideoLectures]} design={[uiUxRating, setUiUxRating]} trust={[securityRating, setSecurityRating]}
+                    bugs={bugsExperienced} setBugs={setBugsExperienced} bugText={bugDetails} setBugText={setBugDetails} nps={npsScore} setNps={setNpsScore} wish={suggestions} setWish={setSuggestions} />
+            </>
+        );
+    }
 
     const StarRating = ({ value, onChange, label, icon: Icon }: any) => (
         <div className="space-y-2">

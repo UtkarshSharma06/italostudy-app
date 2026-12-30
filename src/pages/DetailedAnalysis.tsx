@@ -1,3 +1,6 @@
+import { isDesk } from '@/desk/on';
+import { Loading } from '@/desk/kit';
+import { Analysis as DeskAnalysis } from '@/desk/practice';
 import { APP_UI } from '@/lib/nativeApp';
 import { Btn, Cta, Message, Preparing } from '@/app-ui/kit';
 import { Analysis } from '@/app-ui/practice';
@@ -140,6 +143,7 @@ export default function DetailedAnalysis({ hideLayout = false }: { hideLayout?: 
   }, [test, questions, allExams, activeExam]);
 
   if (loading && APP_UI) return <Preparing title="Opening your analysis" />;
+  if (loading && isDesk()) return <Layout><Loading /></Layout>;
   if (loading) return (
     <div className="min-h-screen bg-[#f5f6fb] p-8">
       <AnalyticsSkeleton />
@@ -173,6 +177,18 @@ export default function DetailedAnalysis({ hideLayout = false }: { hideLayout?: 
       <Analysis title={test.subject && test.subject !== 'All Subjects' ? test.subject : 'More detail'} onBack={() => navigate(-1)}
         tab={activeTab} setTab={setActiveTab} mode={chartMode} setMode={setChartMode} intervals={intervalStats} overall={overall} total={test.total_questions}
         topics={[...topicMap.entries()].sort((a, b) => share(b[1]) - share(a[1]))} />
+    );
+  }
+
+  if (isDesk()) {
+    const share = (s: { correct: number; incorrect: number }) => s.correct / (s.correct + s.incorrect || 1);
+    return (
+      <Layout>
+        <DeskAnalysis title={test.subject && test.subject !== 'All Subjects' ? test.subject : 'Your test'} onBack={() => navigate(`/results/${testId}`)}
+          onSolutions={() => navigate(`/results/${testId}?solutions=1`)} onQuestion={(n) => navigate(`/results/${testId}?solutions=1&q=${n}`)}
+          questions={questions.map((q: any, i) => ({ n: q.question_number ?? i + 1, mark: q.user_answer === null ? 'skip' : q.user_answer === q.correct_index ? 'right' : 'wrong', secs: q.time_spent_seconds || 0, section: q.section_name || q.subject || q.topic || 'General', topic: q.topic || undefined }))}
+          topics={[...topicMap.entries()].sort((a, b) => share(a[1]) - share(b[1]))} />
+      </Layout>
     );
   }
 

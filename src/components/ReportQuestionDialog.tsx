@@ -1,3 +1,5 @@
+import { isDesk } from '@/desk/on';
+import { ReportWindow } from '@/desk/dialogs';
 import { APP_UI } from '@/lib/nativeApp';
 import { ReportSheet } from '@/app-ui/dialogs';
 import { useState } from 'react';
@@ -48,6 +50,9 @@ export function ReportQuestionDialog({ onReport, trigger, isOpen, onOpenChange }
         }
     };
 
+    if (!APP_UI && isDesk()) {
+        return <ReportWindow open={Boolean(isOpen)} onClose={() => onOpenChange?.(false)} reasons={REASONS} reason={selectedReason} setReason={setSelectedReason} details={details} setDetails={setDetails} busy={isSubmitting} onSend={handleSubmit} />;
+    }
     if (APP_UI) {
         return (
             <ReportSheet open={Boolean(isOpen)} onClose={() => onOpenChange?.(false)} reasons={REASONS} reason={selectedReason} setReason={setSelectedReason}

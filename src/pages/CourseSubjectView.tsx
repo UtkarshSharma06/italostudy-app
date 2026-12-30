@@ -1,4 +1,6 @@
 import { APP_UI } from '@/lib/nativeApp';
+import { isDesk } from '@/desk/on';
+import { Chapters as DeskChapters } from '@/desk/courses';
 import { Chapters } from '@/app-ui/courses';
 import { Loading } from '@/app-ui/kit';
 /**
@@ -78,6 +80,7 @@ export default function CourseSubjectView({ isMobileLayout }: { isMobileLayout?:
         if (isLoading || accessLoading) return <Loading />;
         return <Chapters title={subjectTitle} loading={isLoading} chapters={chapters} onOpen={handleChapterClick} onBack={() => navigate(`/courses/${courseId}`)} />;
     }
+    if (!isMobileLayout && isDesk()) return <Layout><DeskChapters title={subjectTitle} course={courseTitle.trim()} courseId={courseId!} loading={isLoading || accessLoading} chapters={chapters} onOpen={handleChapterClick} /></Layout>;
     if (isLoading || accessLoading) {
         const loader = (
             <div className="flex flex-col items-center justify-center min-h-screen gap-4">

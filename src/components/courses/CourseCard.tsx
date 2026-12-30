@@ -1,5 +1,8 @@
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { courseProduct, usePlayPrices } from '@/lib/playBilling';
+import { short } from '@/app-ui/pay';
+import { isDesk } from '@/desk/on';
+import { CourseCardView, untilDay } from '@/desk/courses';
 import { CourseRow } from '@/app-ui/courses';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -125,6 +128,16 @@ export default function CourseCard({ course, index = 0, variant = 'default' }: C
                 saved={isWishlisted} onSave={toggleWishlist} onOpen={() => (variant === 'batch' ? handleResume({ stopPropagation: () => { } } as React.MouseEvent) : navigate(`/courses/${course.id}`))} />
         );
     }
+
+  if (isDesk()) {
+    const batch = variant === 'batch';
+    const later = isComingSoon && !isNaN(Date.parse(course.launch_date!)) ? untilDay(course.launch_date) : undefined;
+    return (
+      <CourseCardView title={course.title.trim()} img={course.thumbnail_url || course.banner_url} enrolled={isEnrolled} mine={batch && isEnrolled} progress={course.progress_percentage || 0} until={untilDay(course.expires_at)}
+        soon={!!isComingSoon} opens={later} free={!!course.is_free} sample={!!(course as any).demo_video_url} price={short(formatPrice(finalLocal.amount, finalLocal.currency))} was={hasDiscount && originalLocal.amount > finalLocal.amount ? short(formatPrice(originalLocal.amount, originalLocal.currency)) : undefined}
+        saved={isWishlisted} onSave={toggleWishlist} onOpen={() => (batch ? handleResume({ stopPropagation: () => { } } as React.MouseEvent) : navigate(`/courses/${course.id}`))} />
+    );
+  }
 
     // --- BATCH VARIANT ---
     if (variant === 'batch') {

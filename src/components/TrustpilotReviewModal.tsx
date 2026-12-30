@@ -1,5 +1,7 @@
 import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useState, useRef } from 'react';
+import { isDesk } from '@/desk/on';
+import { Btn, Modal, Row, Spin } from '@/desk/kit';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/hooks/use-toast';
@@ -105,6 +107,24 @@ export default function TrustpilotReviewModal({ isOpen, onClose, onSuccess }: Tr
     if (!isOpen) return null;
 
     if (!PURCHASES_ENABLED) return null;
+
+    if (isDesk()) {
+        return (
+            <Modal open onClose={onClose} title={step === 'success' ? 'Thank you' : 'Would you leave a review?'} w={500}>
+                {step === 'request' ? (
+                    <>
+                        <p>Write a few words on Trustpilot about what helped and what didn’t. Then add a screenshot of it here.</p>
+                        <div style={{ margin: '14px 0 4px' }}>
+                            <Row lead={<b>1</b>} title="Write it on Trustpilot" sub="About a minute" right={<Btn q sm onClick={() => window.open('https://www.trustpilot.com/review/italostudy.com', '_blank', 'noopener,noreferrer')}>Open</Btn>} />
+                            <Row lead={<b>2</b>} title="Add the screenshot" sub="A picture of the review you sent" right={<Btn sm onClick={() => fileInputRef.current?.click()}>Choose file</Btn>} />
+                        </div>
+                        <input type="file" ref={fileInputRef} onChange={handleFileSelect} accept="image/*" hidden />
+                        {error && <p className="dk-wrong">{error}</p>}
+                    </>
+                ) : step === 'success' ? <p>Your review is in. We read every one of them.</p> : <p style={{ display: 'flex', gap: 12, alignItems: 'center' }}><Spin />{step === 'processing' ? 'Checking the picture' : 'Saving it'}</p>}
+            </Modal>
+        );
+    }
 
     return (
         <AnimatePresence>

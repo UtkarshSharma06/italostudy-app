@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Clock } from 'lucide-react';
+import { isDesk } from '@/desk/on';
 import { cn } from '@/lib/utils';
 
 interface IsolatedTimerProps {
@@ -39,6 +40,7 @@ export const IsolatedTimer = React.memo(({ targetTimeRef, onTimeUp }: IsolatedTi
     return () => clearInterval(interval);
   }, [targetTimeRef, onTimeUp]);
 
+  if (isDesk()) return <b className={cn('dk-time', timeRemaining < 300 && 'is-low')} aria-label="Time left">{formatTime(timeRemaining)}</b>;
   return (
     <div className="flex items-center gap-3 px-3 lg:px-4 py-1.5 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-border">
       <Clock className={cn("w-4 h-4", timeRemaining < 300 ? "text-destructive animate-pulse" : "text-indigo-600")} />

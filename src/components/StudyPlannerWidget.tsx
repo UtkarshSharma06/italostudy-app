@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button';
 import { differenceInDays } from 'date-fns';
 import type { StudyPlanConfig } from '@/pages/StudyPlanner';
 import { EXAM_SUBJECTS } from '@/pages/StudyPlanner';
+import { isDesk } from '@/desk/on';
+import { NoPlanYet as DeskNoPlan, PlanHow, TodaysPlan as DeskPlan } from '@/desk/widgets';
 import { APP_UI } from '@/lib/nativeApp';
 import { NoPlanYet, TodaysPlan } from '@/app-ui/widgets';
 
@@ -551,6 +553,7 @@ export default function StudyPlannerWidget({ examType }: { examType?: string }) 
     const totalDays = useMemo(() => config ? Math.max(1, differenceInDays(new Date(config.examDate), new Date(config.createdAt || new Date()))) : 120, [config]);
 
     if (isLoading) return null;
+    if (!config && !APP_UI && isDesk()) return <DeskNoPlan />;
     if (!config) return APP_UI ? <NoPlanYet /> : <NoPlanCTA />;
 
     const fCutoff = Math.floor(totalDays * 0.6);
@@ -562,6 +565,21 @@ export default function StudyPlannerWidget({ examType }: { examType?: string }) 
             <>
                 <TodaysPlan daysLeft={daysLeft} phase={phase} tasks={tasks} goal={AUTO_COMPLETE_THRESHOLD} onToggle={handleToggle} onHow={() => setShowHowItWorks(true)} onRemove={handleDeletePlan} />
                 {showHowItWorks && <HowItWorksModal config={config} onClose={() => setShowHowItWorks(false)} />}
+            </>
+        );
+    }
+
+    if (!APP_UI && isDesk()) {
+        return (
+            <>
+                <DeskPlan daysLeft={daysLeft} phase={phase} tasks={tasks} goal={AUTO_COMPLETE_THRESHOLD} onToggle={handleToggle} onHow={() => setShowHowItWorks(true)} onRemove={handleDeletePlan} />
+                {showHowItWorks && <PlanHow onClose={() => setShowHowItWorks(false)} points={[
+                    ['Your time follows the exam', `Your ${config.hoursPerDay} hours a day are split by how many questions each subject has in the exam.`],
+                    ['Weak subjects get more', 'Under 50% right over the last 7 days, a subject gets 20% more time today.'],
+                    [`A subject ticks itself off after ${AUTO_COMPLETE_THRESHOLD} questions`, 'You can also tick it yourself.'],
+                    ['Sundays are for going back', 'Your weakest subject comes back with a topic from a week ago.'],
+                    ['The plan changes as the exam gets closer', `Theory until ${fCutoff} days before, then questions, then mock tests for the last ${pCutoff} days.`],
+                ]} />}
             </>
         );
     }

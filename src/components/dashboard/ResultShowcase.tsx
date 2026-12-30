@@ -1,3 +1,6 @@
+import { isDesk } from '@/desk/on';
+import { Modal } from '@/desk/kit';
+import { WatchNext } from '@/desk/widgets';
 import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { Strip } from '@/app-ui/widgets';
 import { useEffect, useState, useCallback, memo } from 'react';
@@ -215,6 +218,23 @@ export const ResultShowcase = memo(({
                         currentId={playingVideo.id} onClose={() => setPlayingVideo(null)}
                     />
                 )}
+            </>
+        );
+    }
+
+    if (isDesk()) {
+        const open = (v: ShowcaseVideo) => !v.course_id || enrolledCourseIds.has(v.course_id) || getPlanCourseEntitlement(profile, config, v.course_id).covered || Boolean(v.is_preview);
+        const clips = videos.filter((v) => PURCHASES_ENABLED || open(v)).map((v) => ({
+            id: v.id, title: v.title, text: v.description, img: v.thumbnail_url || `https://img.youtube.com/vi/${v.youtube_video_id}/hqdefault.jpg`, open: open(v),
+            onOpen: () => (open(v) ? setPlayingVideo(v) : navigate(`/courses/${v.course_id}/checkout`)),
+        }));
+        if (clips.length === 0) return null;
+        return (
+            <>
+                <WatchNext clips={clips} />
+                <Modal open={!!playingVideo} onClose={() => setPlayingVideo(null)} title={playingVideo?.title} w={960}>
+                    {playingVideo && <div className="aspect-video w-full relative bg-black" style={{ borderRadius: 18, overflow: 'hidden' }}><SecureYouTubePlayer videoId={playingVideo.youtube_video_id} title={playingVideo.title} /></div>}
+                </Modal>
             </>
         );
     }

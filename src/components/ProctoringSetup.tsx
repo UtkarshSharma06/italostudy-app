@@ -1,3 +1,5 @@
+import { isDesk } from '@/desk/on';
+import { CameraCheck } from '@/desk/mocks';
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -87,6 +89,15 @@ export default function ProctoringSetup({
     { label: 'No Phone Detected', ok: !aiState?.phoneDetected },
     { label: 'Single Person', ok: (aiState?.faceCount ?? 0) <= 1 },
   ];
+
+    if (isDesk()) {
+        return (
+            <CameraCheck step={step} read={acceptedRules} setRead={setAcceptedRules} clear={noMobileConfirm} setClear={setNoMobileConfirm} onRules={handleAcceptRules}
+                camera={cameraAllowed} full={isFullscreen} asking={isRequestingPermissions} onAsk={handleRequestPermissions}
+                checks={[{ label: 'We can see your face', ok: !!aiState?.facePresent }, { label: 'No phone in the picture', ok: !aiState?.phoneDetected }, { label: 'You’re alone', ok: (aiState?.faceCount ?? 0) <= 1 }]}
+                ready={Boolean(isAiReady)} starting={isGenerating} onStart={onStartExam} video={videoRef} stream={Boolean(cameraAllowed && videoStream)} />
+        );
+    }
 
   return (
     <div className="fixed inset-0 bg-slate-900/85 z-[1000] flex items-center justify-center p-4 md:p-8 overflow-hidden">

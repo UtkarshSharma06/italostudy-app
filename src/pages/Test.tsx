@@ -3,10 +3,7 @@ import { generateUUID } from '@/lib/uuid';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
-import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import DiagramRenderer from '@/components/DiagramRenderer';
-import QuestionMedia from '@/components/QuestionMedia';
 import { Question as QuestionType, MediaContent } from '@/types/test';
 import { useExam } from '@/context/ExamContext';
 // EXAMS import removed
@@ -18,43 +15,9 @@ import { useProctoring } from '@/hooks/useProctoring';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { getOptimizedImageUrl } from '@/lib/image-optimizer';
 import { readDashboardCache, invalidateDashboardCache } from '@/hooks/useDashboardPrefetch';
-import { MathText } from '@/components/MathText';
-import { SubjectIcon } from '@/components/ui/SubjectIcon';
 import { cn } from '@/lib/utils';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Brain,
-  Clock,
-  ChevronLeft,
-  ChevronRight,
-  Flag,
-  CheckCircle,
-  AlertTriangle,
-  Maximize,
-  X,
-  Camera,
-  Lock,
-  ArrowRight,
-  Star,
-  Loader2,
-  Columns,
-  ShieldAlert,
-  ShieldCheck,
-  Target,
-  Bookmark,
-  CheckCircle2,
-  ListFilter,
-  BookOpen,
-  Maximize2
-} from 'lucide-react';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
-import { ReportQuestionDialog } from '@/components/ReportQuestionDialog';
+import { Btn, Modal } from '@/desk/kit';
+import { HandIn, Notice, Opening, QuestionPage, type Cell } from '@/desk/test';
 import { IsolatedTimer } from '@/components/IsolatedTimer';
 
 interface DiagramData {
@@ -121,47 +84,6 @@ interface Section {
   questionCount: number;
   durationMinutes: number;
 }
-
-const ExpandablePassage = ({ content }: { content: string }) => {
-    const isLongPassage = content && content.length > 600;
-    const [isExpanded, setIsExpanded] = useState(!isLongPassage);
-    
-    // Automatically expand if passage is short
-    useEffect(() => {
-        setIsExpanded(!isLongPassage);
-    }, [isLongPassage]);
-
-    return (
-        <div className="space-y-4 lg:space-y-6">
-            <div className="pb-3 lg:pb-4 border-b border-slate-200 dark:border-border">
-                <p className="text-[9px] lg:text-[10px] font-black text-indigo-500 uppercase tracking-[0.2em]">Instructional Directive</p>
-                <h5 className="text-xs lg:text-xs lg:text-sm font-black text-slate-900 dark:text-slate-100">Read the passage and answer the question.</h5>
-            </div>
-            <div className="relative group p-5 lg:p-8 bg-slate-50 dark:bg-slate-900/50 rounded-[1.5rem] lg:rounded-[2rem] border-2 border-slate-100 dark:border-border shadow-sm overflow-hidden">
-                <div className="absolute left-0 top-0 bottom-0 w-1.5 lg:w-2 bg-indigo-600 dark:bg-indigo-400 opacity-20" />
-                <div className={cn("relative transition-all duration-300", (!isExpanded && isLongPassage) && "max-h-[180px] lg:max-h-[220px] overflow-hidden")}>
-                    <MathText 
-                        content={content} 
-                        className="text-[15px] lg:text-base leading-[1.7] text-slate-800 dark:text-slate-200 font-medium prose dark:prose-invert max-w-none break-words" 
-                    />
-                    {(!isExpanded && isLongPassage) && (
-                        <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-slate-50 dark:from-slate-900/90 to-transparent pointer-events-none" />
-                    )}
-                </div>
-                {isLongPassage && (
-                    <div className="mt-2 lg:mt-4 flex justify-center">
-                        <button 
-                            onClick={() => setIsExpanded(!isExpanded)}
-                            className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 px-5 py-2 rounded-full transition-colors border border-indigo-100 dark:border-indigo-800/50"
-                        >
-                            {isExpanded ? 'Show Less' : 'Read More'}
-                        </button>
-                    </div>
-                )}
-            </div>
-        </div>
-    );
-};
 
 const clampIndex = (idx: unknown, length: number): number => {
   if (length <= 0) return 0;
@@ -1331,807 +1253,134 @@ export default function TestPage() {
 
   if (isLocked) {
     return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-20 h-20 bg-amber-500/20 rounded-full flex items-center justify-center mb-6">
-          <Lock className="w-10 h-10 text-amber-500" />
-        </div>
-        <h1 className="text-3xl font-black text-white mb-4">Test Active on Another Device</h1>
-        <p className="text-slate-400 mb-8 max-w-md leading-relaxed">
-          This test is currently open on another device (mobile or another browser tab).
-          Please close the other session first to prevent progress conflicts and ensure data integrity.
-        </p>
-        <div className="flex gap-4 w-full max-w-md">
-          <Button
-            onClick={() => window.location.reload()}
-            className="flex-1 bg-primary hover:bg-primary/90 text-white font-bold h-12 rounded-xl"
-          >
-            Try Again
-          </Button>
-          <Button
-            onClick={() => navigate('/dashboard')}
-            variant="ghost"
-            className="flex-1 text-slate-400 font-bold h-12 hover:bg-white/5 rounded-xl border border-white/10"
-          >
-            Return to Dashboard
-          </Button>
-        </div>
-      </div>
+      <Notice title="This test is open on another device" actions={<><Btn lg onClick={() => window.location.reload()}>Try again</Btn><Btn lg q onClick={() => navigate('/dashboard')}>Leave</Btn></>}>
+        Close it on the other phone, computer or browser tab first, then try again here. Your answers are saved.
+      </Notice>
     );
   }
 
   if (isDisqualified) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-20 h-20 bg-rose-500/10 rounded-full flex items-center justify-center mb-8 border border-rose-500/20 shadow-[0_0_30px_rgba(244,63,94,0.1)]">
-          <ShieldAlert className="w-10 h-10 text-rose-500" />
-        </div>
-        <h1 className="text-3xl font-black text-white mb-4 uppercase tracking-tight">Examination Terminated</h1>
-        <p className="text-slate-400 mb-10 max-w-md leading-relaxed font-bold text-[10px] uppercase tracking-[0.2em] opacity-60">
-          Neural link monitoring has detected multiple security protocol violations. This session has been automatically terminated and all progress has been expunged in accordance with the integrity agreement.
-        </p>
-        <Button 
-          onClick={() => navigate('/dashboard')}
-          className="w-full max-w-xs h-12 bg-white text-black hover:bg-slate-200 transition-colors font-black text-[10px] uppercase tracking-[0.3em] rounded-xl shadow-lg"
-        >
-          Return to Dashboard
-        </Button>
-      </div>
+      <Notice title="The test was stopped" actions={<Btn lg onClick={() => navigate('/dashboard')}>Back to home</Btn>}>
+        The rules for a proctored exam were broken too many times, so the test closed on its own.
+      </Notice>
     );
   }
 
-  if (loading || isLoading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
-          <span className="text-muted-foreground">Loading test...</span>
-        </div>
-      </div>
-    );
-  }
+  if (loading || isLoading) return <Opening />;
 
   if (!test || questions.length === 0 || !currentQuestion) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4 text-center">
-        <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center mb-4">
-          <ShieldAlert className="w-8 h-8 text-slate-400" />
-        </div>
-        <h1 className="text-2xl font-bold mb-2">Synchronising Mission Data...</h1>
-        <p className="text-muted-foreground mb-6 max-w-md leading-relaxed">
-          {questions.length === 0 && test?.total_questions > 0
-            ? "We are establishing a secure connection to the question bank. Please wait a few seconds for data synchronisation. If this persists, the session may be corrupted."
-            : "The requested mission could not be found or has not been properly initialised."}
-        </p>
-        <div className="flex gap-4">
-          <Button onClick={() => window.location.reload()} variant="outline" className="gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            Retry Sync
-          </Button>
-          <Button onClick={() => navigate('/dashboard')}>
-            Dashboard
-          </Button>
-        </div>
-      </div>
+      <Notice title={questions.length === 0 && test?.total_questions > 0 ? 'The questions didn’t load' : 'We can’t find this test'} actions={<><Btn lg onClick={() => window.location.reload()}>Try again</Btn><Btn lg q onClick={() => navigate('/dashboard')}>Back to home</Btn></>}>
+        {questions.length === 0 && test?.total_questions > 0 ? 'Wait a few seconds and try again. If it keeps happening, write to us from Settings.' : 'It may have been deleted, or the link is not complete.'}
+      </Notice>
     );
   }
 
+  const isImat = test.exam_type === 'imat-prep';
+  const perSection = isMockExam && test.section_timing_mode !== 'total' && !isImat;
+  const inSection = isMockExam && currentSection;
+  const sectionOf = (index: number) => sections.findIndex(s => index >= s.startIndex && index <= s.endIndex);
+  const cell = (q: Question, index: number): Cell => ({
+    index,
+    answered: q.user_answer !== null && q.user_answer !== undefined,
+    flagged: q.is_marked,
+    current: index === currentIndex,
+    locked: !isImat && isMockExam && sections.length > 0 && sectionOf(index) !== currentSectionIndex,
+  });
+  const cells = questions.map(cell);
+  const isLastOfSection = inSection && currentIndex === currentSection.endIndex;
+  const next = isLastOfSection
+    ? currentSectionIndex === sections.length - 1
+      ? { label: 'Hand in', run: () => setShowSubmitConfirm(true) }
+      : isImat
+        ? { label: 'Next section', run: () => { handleCompleteSection(); } }
+        : { label: 'Finish section', run: () => setShowSectionComplete(true) }
+    : currentIndex === questions.length - 1
+      ? { label: 'Hand in', run: () => setShowSubmitConfirm(true) }
+      : { label: 'Next', run: () => { handleNavigate(Math.min(questions.length - 1, currentIndex + 1)); } };
 
-  const answeredCount = questions.filter(q => q.user_answer !== null).length;
-  const markedCount = questions.filter(q => q.is_marked).length;
+  const parts = isMockExam && sections.length > 1 ? sections.map((section, idx) => {
+    const lockedBySetting = !isImat && test.is_sections_locked !== false; // Locked by default, except for IMAT
+    const closed = lockedBySetting && idx < currentSectionIndex && completedSections.includes(idx);
+    return {
+      name: section.name,
+      done: questions.slice(section.startIndex, section.endIndex + 1).filter(q => q.user_answer !== null).length,
+      total: section.questionCount,
+      current: idx === currentSectionIndex,
+      closed,
+      onPick: lockedBySetting ? undefined : () => {
+        trackQuestionTime();
+        setCurrentSectionIndex(idx);
+        setCurrentIndex(section.startIndex);
+      },
+    };
+  }) : undefined;
 
-  const NavigatorContent = () => (
-    <div className="flex flex-col gap-10">
-      {/* Section Navigator */}
-      {isMockExam && sections.length > 0 && (
-        <div className="space-y-4">
-          <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Exam Blueprint</h3>
-          <div className="grid grid-cols-2 gap-2">
-            {sections.map((section, idx) => {
-              const isCompleted = completedSections.includes(idx);
-              const isCurrent = idx === currentSectionIndex;
-              const isImat = test?.exam_type === 'imat-prep';
-              const isLockedBySetting = !isImat && test?.is_sections_locked !== false; // Locked by default, EXCEPT for IMAT
-              const isLocked = isLockedBySetting && idx < currentSectionIndex && isCompleted;
+  const sectionCells = currentSection ? cells.slice(currentSection.startIndex, currentSection.endIndex + 1) : [];
+  const sectionLeft = sectionCells.filter(c => !c.answered).length;
+  const afterThis = sections[currentSectionIndex + 1];
 
-              return (
-                <div
-                  key={section.name}
-                  className={cn(
-                    "p-4 rounded-2xl border-2 transition-all cursor-pointer", // Always show pointer to indicate interactivity if permitted
-                    isCurrent
-                      ? "border-indigo-600 bg-white dark:bg-indigo-950/20 shadow-xl shadow-indigo-100/50 dark:shadow-none"
-                      : isLocked
-                        ? "border-slate-100 dark:border-border bg-slate-50 dark:bg-slate-900/50 opacity-40 cursor-not-allowed"
-                        : "border-slate-100 dark:border-border bg-white dark:bg-card hover:border-indigo-200 dark:hover:border-indigo-500/50"
-                  )}
-                  onClick={() => {
-                      if (isLocked) {
-                          toast({
-                              title: "Section Locked",
-                              description: "You cannot return to previous sections in this mock exam.",
-                              variant: "destructive"
-                          });
-                          return;
-                      }
-                      if (isCurrent) return;
-                      
-                      // If unlocked, allow navigation
-                      if (!isLockedBySetting) {
-                          trackQuestionTime();
-                          setCurrentSectionIndex(idx);
-                          setCurrentIndex(section.startIndex);
-                      }
-                  }}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm">{section.icon}</span>
-                      <span className="text-[10px] font-black uppercase text-slate-800">
-                        {section.name}
-                      </span>
-                    </div>
-                    {isLocked ? <Lock size={12} className="text-slate-300" /> : isCompleted ? <CheckCircle size={12} className="text-emerald-500" /> : null}
-                  </div>
-                  <div className="h-1 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-indigo-500 transition-all duration-1000" style={{ width: `${(questions.slice(section.startIndex, section.endIndex + 1).filter(q => q.user_answer !== null).length / section.questionCount) * 100}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Question Grid */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Question Matrix</h3>
-          <div className="flex gap-2">
-            <div className="w-2 h-2 rounded-full bg-emerald-500" />
-            <div className="w-2 h-2 rounded-full bg-orange-500" />
-          </div>
-        </div>
-
-        {isMockExam && (test?.exam_type?.toLowerCase().includes('iat') || test?.exam_type?.toLowerCase().includes('imat')) ? (
-            <div className="space-y-6">
-                {[
-                    { title: "Logical Reasoning & General Knowledge", count: 9 },
-                    { title: "Biology", count: 23 },
-                    { title: "Chemistry", count: 15 },
-                    { title: "Physics & Mathematics", count: 13 }
-                ].map((section, secIdx, arr) => {
-                    const startIdx = arr.slice(0, secIdx).reduce((acc, curr) => acc + curr.count, 0);
-                    const sectionQuestions = questions.slice(startIdx, startIdx + section.count);
-                    
-                    if (sectionQuestions.length === 0) return null;
-
-                    return (
-                        <div key={section.title} className="space-y-3">
-                            <h4 className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">{section.title}</h4>
-                            <div className="grid grid-cols-5 gap-2">
-                                {sectionQuestions.map((q, localIdx) => {
-                                    const actualIndex = startIdx + localIdx;
-                                    const isLocked = false;
-
-                                    return (
-                                        <button
-                                            key={q.id}
-                                            onClick={() => !isLocked && handleNavigate(actualIndex)}
-                                            disabled={isLocked}
-                                            className={cn(
-                                                "aspect-square rounded-xl text-[10px] font-black border-2 transition-all active:scale-95",
-                                                isLocked
-                                                    ? "bg-slate-50 border-transparent text-slate-100 cursor-not-allowed"
-                                                    : actualIndex === currentIndex
-                                                        ? "bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-200"
-                                                        : q.user_answer !== null
-                                                            ? q.is_marked
-                                                                ? "bg-orange-50 border-orange-200 text-orange-600"
-                                                                : "bg-emerald-50 border-emerald-200 text-emerald-600"
-                                                            : q.is_marked
-                                                                ? "bg-orange-50 border-orange-200 text-orange-600"
-                                                                : "bg-white border-slate-100 text-slate-400 hover:border-indigo-400 hover:text-indigo-600"
-                                            )}
-                                        >
-                                            {actualIndex + 1}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
-        ) : (
-            <div className="grid grid-cols-5 gap-2">
-              {(isMockExam && currentSection
-                ? questions.slice(currentSection.startIndex, currentSection.endIndex + 1)
-                : questions
-              ).map((q, i) => {
-                const actualIndex = isMockExam && currentSection ? currentSection.startIndex + i : i;
-                const isImat = test?.exam_type === 'imat-prep';
-                const isLocked = !isImat && isMockExam && sections.length > 0 && (
-                  sections.findIndex(s => actualIndex >= s.startIndex && actualIndex <= s.endIndex) !== currentSectionIndex
-                );
-
-                return (
-                  <button
-                    key={q.id}
-                    onClick={() => !isLocked && handleNavigate(actualIndex)}
-                    disabled={isLocked}
-                    className={cn(
-                      "aspect-square rounded-xl text-[10px] font-black border-2 transition-all active:scale-95",
-                      isLocked
-                        ? "bg-slate-50 border-transparent text-slate-100 cursor-not-allowed"
-                        : actualIndex === currentIndex
-                          ? "bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-200"
-                          : q.user_answer !== null
-                            ? q.is_marked
-                              ? "bg-orange-50 border-orange-200 text-orange-600"
-                              : "bg-emerald-50 border-emerald-200 text-emerald-600"
-                            : q.is_marked
-                              ? "bg-orange-50 border-orange-200 text-orange-600"
-                              : "bg-white border-slate-100 text-slate-400 hover:border-indigo-400 hover:text-indigo-600"
-                    )}
-                  >
-                    {actualIndex + 1}
-                  </button>
-                );
-              })}
-            </div>
-        )}
-
-        <div className="pt-6 border-t border-slate-100">
-             <Button
-                variant="ghost"
-                onClick={() => setShowSubmitConfirm(true)}
-                className="w-full h-10 text-rose-500 hover:text-rose-600 hover:bg-rose-50 font-black text-[9px] uppercase tracking-widest rounded-xl transition-all"
-            >
-                Abort & Submit
-            </Button>
-        </div>
-      </div>
-    </div>
+  const rest = (
+    <>
+      {/* Proctoring is lazy-loaded: the ML chunk (TF/MediaPipe) only downloads when a proctored exam is active. */}
+      <Suspense fallback={null}>
+        <ProctoringSystem testId={testId!} isActive={test?.is_proctored && !showProctoringSetup} onViolationThresholdReached={() => setIsDisqualified(true)} />
+      </Suspense>
+      <Modal open={Boolean(showSectionComplete && currentSection)} onClose={() => setShowSectionComplete(false)} title={`Finish ${currentSection?.name ?? 'this section'}?`} w={480}>
+        <p style={{ marginBottom: 22 }}>
+          {sectionCells.length - sectionLeft} of {sectionCells.length} answered{sectionLeft > 0 && `, ${sectionLeft} empty`}. {isImat ? 'You can come back to it before you hand in.' : 'You can’t come back to this section.'}
+          {afterThis && ` ${afterThis.name} starts next: ${afterThis.questionCount} questions${perSection && afterThis.durationMinutes ? `, ${afterThis.durationMinutes} minutes` : ''}.`}
+        </p>
+        <Btn wide onClick={() => handleCompleteSection()}>{afterThis ? `Start ${afterThis.name}` : 'Finish section'}</Btn>
+        <Btn wide q style={{ marginTop: 10 }} onClick={() => setShowSectionComplete(false)}>Check my answers</Btn>
+      </Modal>
+      <HandIn open={showSubmitConfirm} onClose={() => setShowSubmitConfirm(false)} items={cells} busy={isSubmitting} onSend={() => submitTest('manual')} onGo={(i) => handleNavigate(i)} />
+    </>
   );
 
-  const progress = ((currentIndex + 1) / questions.length) * 100;
+  if (showProctoringSetup) {
+    return (
+      <>
+        {rest}
+        {test?.is_proctored && (
+          <Suspense fallback={<Opening />}>
+            <ProctoringSetup
+              cameraAllowed={cameraAllowed}
+              isFullscreen={isProctoringFullscreen}
+              onPermissionsGranted={requestPermissions}
+              onEnterFullscreen={enterProctoringFullscreen}
+              videoStream={videoStream}
+              aiState={aiState}
+              setVideoElement={setVideoElement}
+              onStartExam={() => setShowProctoringSetup(false)}
+            />
+          </Suspense>
+        )}
+      </>
+    );
+  }
 
   return (
-    <div className="h-screen bg-background flex flex-col select-none overflow-hidden">
-      {/* Top Header - Focused Official Look */}
-      <header className="h-14 lg:h-16 flex items-center shrink-0 border-b border-slate-200 dark:border-border bg-white dark:bg-card z-50 shadow-sm">
-        <div className="w-full px-4 lg:px-8 flex items-center justify-between">
-          <div className="flex items-center gap-2 lg:gap-4">
-            <div className="flex items-center gap-3">
-              <img src="/sidebar-logo.webp" alt="Italostudy Logo" className="h-8 sm:h-9 lg:h-10 object-contain shrink-0 dark:hidden" />
-              <img src="/logo-dark-compact.webp" alt="Italostudy Logo" className="h-8 sm:h-9 lg:h-10 object-contain shrink-0 hidden dark:block" />
-              <div className="hidden lg:block w-px h-6 bg-slate-200" />
-              <div className="min-w-0 flex flex-col justify-center">
-                <p className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none mb-1">Mission: {isMockExam ? 'Official Simulation' : 'Practice Quest'}</p>
-                <h1 className="text-xs lg:text-sm font-black text-slate-900 dark:text-slate-100 uppercase tracking-tight truncate max-w-[120px] sm:max-w-xs">
-                  {displaySubject} {test.topic && <span className="text-slate-300 mx-1">/</span>} {test.topic}
-                </h1>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 lg:gap-8">
-            {/* Timer Block */}
-            {!showProctoringSetup && !isDisqualified && !isLocked && (
-              <IsolatedTimer 
-                targetTimeRef={(isMockExam && test.section_timing_mode !== 'total' && test.exam_type !== 'imat-prep') ? targetSectionTimeRef : targetTotalTimeRef} 
-                onTimeUp={() => {
-                  if (isMockExam && test.section_timing_mode !== 'total' && test.exam_type !== 'imat-prep') {
-                    handleCompleteSection(true);
-                  } else {
-                    handleAutoSubmit();
-                  }
-                }} 
-              />
-            )}
-
-            <div className="hidden sm:flex items-center gap-4">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={toggleFullscreen}
-                className="w-9 h-9 rounded-xl border border-border/50 hover:bg-secondary/50"
-              >
-                <Maximize className="w-4 h-4 text-slate-400" />
-              </Button>
-
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => setShowSubmitConfirm(true)}
-                className="bg-indigo-600 text-white rounded-full text-[9px] font-black uppercase tracking-widest h-8 lg:h-9 px-4 lg:px-5 hover:bg-indigo-700 transition-all shadow-md shadow-indigo-200 dark:shadow-none"
-              >
-                End Session
-              </Button>
-            </div>
-
-            {/* Mobile Nav Trigger */}
-            <div className="lg:hidden">
-              <Sheet>
-                <SheetTrigger asChild>
-                  <Button variant="ghost" size="icon" className="w-9 h-9 rounded-xl border">
-                    <ListFilter size={18} className="text-slate-500" />
-                  </Button>
-                </SheetTrigger>
-                <SheetContent side="right" className="w-[300px] p-0 flex flex-col bg-slate-50 dark:bg-slate-900">
-                  <SheetHeader className="p-6 border-b bg-white dark:bg-card dark:border-border">
-                    <SheetTitle className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2">
-                      <Target size={14} />
-                      Mission Navigator
-                    </SheetTitle>
-                  </SheetHeader>
-                  <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-8">
-                    {/* Reuse Sidebar Content */}
-                    <NavigatorContent />
-                  </div>
-                </SheetContent>
-              </Sheet>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* Progress Line - Dynamic like Mobile */}
-      <div className="h-1.5 w-full bg-slate-200 dark:bg-slate-800 shrink-0 overflow-hidden">
-        <div
-          className="h-full bg-indigo-600 transition-all duration-700 ease-out shadow-[0_0_10px_rgba(79,70,229,0.5)]"
-          style={{ width: `${progress}%` }}
+    <QuestionPage
+      title={<>{displaySubject}{test.topic && test.topic !== 'all' && test.topic !== displaySubject ? `, ${test.topic}` : ''}</>}
+      timer={
+        <IsolatedTimer
+          targetTimeRef={perSection ? targetSectionTimeRef : targetTotalTimeRef}
+          onTimeUp={() => { if (perSection) handleCompleteSection(true); else handleAutoSubmit(); }}
         />
-      </div>
-
-      {/* Proctoring — wrapped in Suspense because they are lazy-loaded.
-          The ML chunk (TF/MediaPipe) only downloads when a proctored exam is active. */}
-      <Suspense fallback={null}>
-        <ProctoringSystem
-          testId={testId!}
-          isActive={test?.is_proctored && !showProctoringSetup}
-          onViolationThresholdReached={() => setIsDisqualified(true)}
-        />
-      </Suspense>
-
-      {showProctoringSetup && test?.is_proctored && (
-        <Suspense fallback={null}>
-          <ProctoringSetup
-            cameraAllowed={cameraAllowed}
-            isFullscreen={isProctoringFullscreen}
-            onPermissionsGranted={requestPermissions}
-            onEnterFullscreen={enterProctoringFullscreen}
-            videoStream={videoStream}
-            aiState={aiState}
-            setVideoElement={setVideoElement}
-            onStartExam={() => setShowProctoringSetup(false)}
-          />
-        </Suspense>
-      )}
-      {!showProctoringSetup && (
-        <>
-        <div className={cn("flex-1 flex overflow-hidden relative", isDisqualified && "hidden")}>
-        {/* Sidebar Toggle (Desktop Only) */}
-        {!isSidebarOpen && (
-          <button
-            onClick={() => setIsSidebarOpen(true)}
-            className="hidden lg:flex fixed right-0 top-1/2 -translate-y-1/2 z-50 p-2 bg-indigo-600 text-white rounded-l-2xl shadow-2xl hover:bg-indigo-700 transition-all flex flex-col items-center gap-2 py-6"
-            title="Open Navigator"
-          >
-            <ChevronLeft className="w-5 h-5" />
-            <div className="[writing-mode:vertical-lr] text-[9px] font-black uppercase tracking-[0.3em] rotate-180">Navigator</div>
-          </button>
-        )}
-
-        {/* Left Content Area (Main Content + Footer) */}
-        <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-slate-950 overflow-hidden relative">
-          <main className={cn(
-              "flex-1 overflow-y-auto custom-scrollbar overscroll-contain flex flex-col transition-all duration-500 relative",
-              isSidebarOpen ? "p-4 lg:p-6" : "p-5 lg:p-8"
-          )}>
-            <div
-                key="static-question-container"
-                className="max-w-4xl mx-auto w-full space-y-8 lg:space-y-12 pb-20"
-            >
-                {/* Sub-Header */}
-                <div className="flex items-center justify-between pb-6 border-b-2 border-slate-100 dark:border-border">
-                   <div className="flex items-center gap-3">
-                      <div className="flex flex-col">
-                           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Current Question</span>
-                          <div className="text-xl font-black text-slate-900 dark:text-white tabular-nums">
-                              {String(currentIndex + 1).padStart(2, '0')}<span className="text-slate-200 dark:text-slate-800 mx-1">/</span>{String(questions.length).padStart(2, '0')}
-                          </div>
-                      </div>
-                      {currentSection && (
-                          <div className="hidden sm:flex flex-col border-l border-slate-100 dark:border-border pl-3">
-                              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Domain Module</span>
-                              <span className="text-xs font-black text-indigo-600 dark:text-indigo-400 truncate max-w-[120px]">
-                                  {currentSection.name}
-                              </span>
-                          </div>
-                      )}
-                   </div>
-
-                   <div className="flex gap-2">
-                      {currentQuestion?.is_reported_by_user ? (
-                          <div className="flex items-center gap-1.5 px-3 py-1 bg-rose-50 border border-rose-100 rounded-xl text-rose-600 h-9">
-                              <AlertTriangle size={14} />
-                              <span className="text-[9px] font-black uppercase tracking-widest">Reported</span>
-                          </div>
-                      ) : (
-                          <div className="flex flex-col items-center gap-1.5">
-                              <ReportQuestionDialog
-                                  onReport={async (reason, details) => handleReport(details ? `${reason}: ${details}` : reason)}
-                                  trigger={
-                                      <Button variant="ghost" size="icon" className="h-10 w-10 rounded-[0.85rem] border border-indigo-100 text-indigo-500 hover:text-indigo-700 hover:bg-indigo-50 transition-all shadow-sm">
-                                          <AlertTriangle size={16} />
-                                      </Button>
-                                  }
-                              />
-                              <span className="text-[9px] font-black uppercase text-slate-600 dark:text-slate-400 tracking-wider">Report</span>
-                          </div>
-                      )}
-                      <div className="flex flex-col items-center gap-1.5">
-                          <Button
-                              onClick={handleBookmark}
-                              variant="ghost"
-                              size="icon"
-                              className={cn(
-                                  "h-10 w-10 rounded-[0.85rem] border transition-all shadow-sm",
-                                  currentQuestion.is_saved ? "bg-indigo-50 dark:bg-indigo-900/40 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300" : "bg-white dark:bg-slate-900/50 border-indigo-100 dark:border-indigo-900/30 text-indigo-500 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/50"
-                              )}
-                          >
-                              <Bookmark size={16} className={cn(currentQuestion.is_saved && "fill-current")} />
-                          </Button>
-                          <span className="text-[9px] font-black uppercase text-slate-600 dark:text-slate-400 tracking-wider">Bookmark</span>
-                      </div>
-                      <div className="flex flex-col items-center gap-1.5">
-                          <Button
-                              onClick={handleMarkForReview}
-                              variant="ghost"
-                              size="icon"
-                              className={cn(
-                                  "h-10 w-10 rounded-[0.85rem] border transition-all shadow-sm",
-                                  currentQuestion.is_marked ? "bg-indigo-50 dark:bg-indigo-900/40 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300" : "bg-white dark:bg-slate-900/50 border-indigo-100 dark:border-indigo-900/30 text-indigo-500 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/50"
-                              )}
-                          >
-                              <Flag size={16} className={cn(currentQuestion.is_marked && "fill-current")} />
-                          </Button>
-                          <span className="text-[9px] font-black uppercase text-slate-600 dark:text-slate-400 tracking-wider">Mark</span>
-                      </div>
-                   </div>
-                </div>
-
-                {/* 1. Passage (If exists, render above question text) */}
-                {currentQuestion.passage && <ExpandablePassage content={currentQuestion.passage} />}
-
-                {/* 2. Question Text */}
-                <div className="flex gap-4 lg:gap-6 items-start">
-                    <div className="w-12 h-12 lg:w-16 lg:h-16 shrink-0 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center border border-indigo-100 dark:border-indigo-800/50 shadow-sm mt-1">
-                        <span className="text-sm lg:text-lg font-black text-indigo-600 dark:text-indigo-400">
-                            Q{currentIndex + 1}
-                        </span>
-                    </div>
-                    <div className="flex-1 min-w-0 pt-2">
-                         <MathText 
-                            content={currentQuestion.question_text || "[Question content is missing]"} 
-                            className="font-black text-slate-900 dark:text-white leading-[1.25] lg:leading-[1.4] tracking-tight text-xl lg:text-2xl"
-                         />
-                    </div>
-                </div>
-
-                {/* 3. Media & Options */}
-                {(() => {
-                    const media = currentQuestion.media as any;
-                    const diagram = currentQuestion.diagram;
-                    
-                    const hasActualContent = (() => {
-                        if (!media) return false;
-                        const type = media.type;
-                        const hasUrl = !!(media.url || media.imageUrl || media.image_url || media.src || (media as any).image?.url);
-                        if (type === 'image') return hasUrl;
-                        if (type === 'table') return !!(media.table?.rows || (media as any).data?.rows || media.rows);
-                        if (['chart', 'graph', 'pie', 'bar', 'line', 'scatter'].includes(type)) {
-                            return !!((media as any).data || (media as any).chart?.data || hasUrl);
-                        }
-                        if (type === 'diagram') return !!(media.diagram || (media as any).svg || (media as any).description);
-                        return !!(hasUrl || media.data || media.table || media.diagram);
-                    })();
-                    
-                    const showMedia = hasActualContent || !!diagram;
-
-                    const OptionsComponent = (
-                        <div className="grid grid-cols-1 gap-4 lg:gap-5">
-                            {(currentQuestion.options || []).map((option, idx) => {
-                                const isSelected = currentQuestion.user_answer === idx;
-                                return (
-                                    <button
-                                        key={idx}
-                                        onClick={() => handleSelectAnswer(idx)}
-                                        className={cn(
-                                            "group relative flex items-center gap-4 lg:gap-5 p-4 lg:p-5 rounded-[1.25rem] lg:rounded-[1.5rem] border-2 transition-all duration-300 text-left active:scale-[0.98] overflow-hidden w-full",
-                                            isSelected
-                                                ? "bg-indigo-600 border-indigo-600 shadow-lg shadow-indigo-200 dark:shadow-none"
-                                                : "bg-white border-slate-100 dark:bg-slate-900 dark:border-border hover:border-indigo-600 dark:hover:border-indigo-400"
-                                        )}
-                                    >
-                                        <div className={cn(
-                                            "w-10 h-10 lg:w-12 lg:h-12 rounded-2xl flex items-center justify-center text-sm lg:text-base font-black shrink-0 transition-all",
-                                            isSelected 
-                                                ? "bg-white/20 text-white" 
-                                                : "bg-slate-50 dark:bg-slate-800 text-slate-400 border border-slate-100 dark:border-border"
-                                        )}>
-                                            {String.fromCharCode(65 + idx)}
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <MathText 
-                                                content={option} 
-                                                variant="default"
-                                                className={cn(
-                                                    "text-base font-bold leading-relaxed tracking-tight break-words",
-                                                    isSelected ? "text-white" : "text-slate-600 dark:text-slate-300"
-                                                )} 
-                                            />
-                                        </div>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    );
-
-                    if (showMedia) {
-                        return (
-                            <div className="flex flex-col lg:flex-row gap-8 lg:gap-10 pt-4">
-                                {/* Left Side: Media/Diagram */}
-                                <div className="w-full lg:w-[45%] shrink-0">
-                                    <div className="bg-white dark:bg-card rounded-[2rem] lg:rounded-[2.5rem] border-2 border-slate-100 dark:border-border p-4 lg:p-6 shadow-sm overflow-hidden sticky top-4">
-                                        {hasActualContent && <QuestionMedia media={media} className="w-full h-auto" />}
-                                        {!!diagram && !hasActualContent && <DiagramRenderer diagram={diagram} className="w-full" />}
-                                    </div>
-                                </div>
-                                {/* Right Side: Options */}
-                                <div className="w-full lg:flex-1 min-w-0">
-                                    {OptionsComponent}
-                                </div>
-                            </div>
-                        );
-                    }
-
-                    return (
-                        <div className="w-full pt-4">
-                            {OptionsComponent}
-                        </div>
-                    );
-                })()}
-
-            </div>
-          </main>
-
-          {/* Navigation Footer - Integrated at bottom of content column */}
-          <footer className="h-14 lg:h-16 shrink-0 bg-white dark:bg-card border-t border-slate-200 dark:border-border px-4 lg:px-12 flex items-center z-[10]">
-            <div className="w-full flex items-center justify-between max-w-5xl mx-auto">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  if (isMockExam && currentSection && currentIndex === currentSection.startIndex) return;
-                  handleNavigate(Math.max(0, currentIndex - 1));
-                }}
-                disabled={currentIndex === 0 || (isMockExam && currentSection && currentIndex === currentSection.startIndex)}
-                className="h-9 lg:h-10 px-4 lg:px-6 rounded-xl font-black text-[10px] uppercase tracking-widest border-slate-200"
-              >
-                <ChevronLeft size={16} className="mr-2" />
-                <span className="hidden xs:inline">Previous Step</span>
-                <span className="xs:hidden">Back</span>
-              </Button>
-
-              <div className="hidden lg:flex flex-col items-center">
-                <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest leading-none mb-1">Question Progress</span>
-                <span className="text-sm font-black text-slate-900 dark:text-slate-100 tabular-nums">
-                  {currentIndex + 1} <span className="text-slate-300 mx-1">/</span> {questions.length}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3">
-                {isMockExam && currentSection && currentIndex === currentSection.endIndex ? (
-                    currentSectionIndex === sections.length - 1 ? (
-                    <Button
-                        onClick={() => setShowSubmitConfirm(true)}
-                        className="h-9 lg:h-10 px-8 lg:px-12 rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700 font-black text-[10px] lg:text-[11px] uppercase tracking-[0.2em] shadow-xl shadow-indigo-100 active:scale-95 transition-all"
-                    >
-                        Final Submission
-                    </Button>
-                    ) : (
-                    (test?.exam_type === 'imat-prep') ? (
-                      <Button
-                        onClick={() => handleCompleteSection()}
-                        className="h-9 lg:h-10 px-8 lg:px-12 rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700 font-black text-[10px] lg:text-[11px] uppercase tracking-[0.2em] shadow-xl shadow-indigo-100 active:scale-95 transition-all"
-                      >
-                        Next Section
-                      </Button>
-                    ) : (
-                      <Button
-                        onClick={() => setShowSectionComplete(true)}
-                        className="h-9 lg:h-10 px-8 lg:px-12 rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700 font-black text-[10px] lg:text-[11px] uppercase tracking-[0.2em] shadow-xl shadow-indigo-100 active:scale-95 transition-all"
-                      >
-                        Lock & Proceed
-                      </Button>
-                    )
-                    )
-                ) : currentIndex === questions.length - 1 ? (
-                    <Button
-                    onClick={() => setShowSubmitConfirm(true)}
-                    className="h-9 lg:h-10 px-8 lg:px-12 rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700 font-black text-[10px] lg:text-[11px] uppercase tracking-[0.2em] shadow-xl shadow-indigo-100 active:scale-95 transition-all"
-                    >
-                    Submit Mission
-                    </Button>
-                ) : (
-                    <Button
-                    onClick={() => handleNavigate(Math.min(questions.length - 1, currentIndex + 1))}
-                    className="h-9 lg:h-10 px-8 lg:px-12 rounded-2xl bg-indigo-600 text-white border-none font-black text-[10px] lg:text-[11px] uppercase tracking-[0.2em] shadow-md shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 active:scale-95 transition-all flex items-center gap-2"
-                    >
-                    <span className="hidden xs:inline">Confirm & Next</span>
-                    <span className="xs:hidden">Next</span>
-                    <ChevronRight size={16} />
-                    </Button>
-                )}
-              </div>
-            </div>
-          </footer>
-        </div>
-
-        {/* Sidebar System (Desktop Only) */}
-        <aside className={cn(
-            "hidden lg:flex flex-col border-l border-slate-200 dark:border-border bg-slate-50/50 dark:bg-slate-900/50 transition-all duration-500 shrink-0 overflow-hidden relative",
-            isSidebarOpen ? "w-80 opacity-100" : "w-0 opacity-0"
-        )}>
-          {isSidebarOpen && (
-            <button
-              onClick={() => setIsSidebarOpen(false)}
-              className="absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[100] p-2 bg-indigo-600 text-white rounded-full shadow-2xl hover:bg-indigo-700 transition-all border-2 border-white dark:border-slate-900 group"
-              title="Close Sidebar"
-            >
-              <ChevronRight className="w-5 h-5 transition-transform group-hover:translate-x-0.5" />
-            </button>
-          )}
-
-          <div className="h-full w-full overflow-y-auto p-8 custom-scrollbar">
-            <NavigatorContent />
-          </div>
-        </aside>
-      </div>
-      </>
-      )}
-
-      {/* Section Complete Modal (Premium Official) */}
-      {showSectionComplete && currentSection && (
-        <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-6">
-          <div className="bg-white dark:bg-card rounded-2xl p-8 lg:p-12 max-w-md w-full border border-slate-100 dark:border-border shadow-lg">
-            <div className="text-center mb-10">
-              <div className="w-16 h-16 lg:w-20 lg:h-20 rounded-[2rem] bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center mx-auto mb-6 border border-indigo-100 dark:border-indigo-800 text-3xl">
-                {currentSection.icon}
-              </div>
-              <p className="text-[10px] font-black text-indigo-500 uppercase tracking-[0.2em] mb-2">Stage Completion</p>
-              <h3 className="text-xl lg:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight leading-tight">Seal Current Domain?</h3>
-              <p className="text-sm text-slate-400 mt-2">Domain: {currentSection.name}</p>
-            </div>
-
-            {(() => {
-              const sectionQuestions = questions.slice(currentSection.startIndex, currentSection.endIndex + 1);
-              const sectionAnswered = sectionQuestions.filter(q => q.user_answer !== null).length;
-              const sectionUnanswered = currentSection.questionCount - sectionAnswered;
-
-              return (
-                <div className="space-y-6 mb-10">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl border border-slate-100 dark:border-border">
-                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Questions Answered</p>
-                      <p className="text-xl font-black text-indigo-600">{sectionAnswered}</p>
-                    </div>
-                    <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl border border-slate-100 dark:border-border">
-                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Questions Blank</p>
-                      <p className={cn("text-xl font-black", sectionUnanswered > 0 ? "text-rose-500" : "text-slate-400")}>{sectionUnanswered}</p>
-                    </div>
-                  </div>
-
-                  {sectionUnanswered > 0 && (
-                    <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-800/50">
-                      <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
-                      <p className="text-[11px] font-bold text-amber-900/70 dark:text-amber-200/50 leading-relaxed">
-                        {test?.exam_type === 'imat-prep' 
-                          ? `Notice: ${sectionUnanswered} question(s) left blank. You can revisit this subject at any time before final submission.` 
-                          : `Notice: ${sectionUnanswered} question(s) left blank. Once committed, you cannot revisit this domain.`}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-
-            <div className="grid gap-3">
-              <Button
-                onClick={() => handleCompleteSection()}
-                className="w-full h-14 bg-slate-900 dark:bg-slate-100 text-white hover:bg-slate-800 dark:hover:bg-white font-black text-[10px] uppercase tracking-[0.2em] rounded-2xl shadow-xl active:scale-95 transition-all"
-              >
-                Seal & Proceed
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => setShowSectionComplete(false)}
-                className="w-full h-14 rounded-2xl font-black text-[10px] uppercase tracking-widest text-slate-400 hover:bg-slate-50 transition-all border border-transparent hover:border-slate-100"
-              >
-                Review Questions
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Submit Confirmation Modal */}
-      {showSubmitConfirm && (
-        <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-8 max-w-md w-full border border-slate-200 dark:border-slate-700 shadow-lg">
-
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mb-1">Exam Submission</p>
-                <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">Confirm Submission</h3>
-              </div>
-              <button
-                onClick={() => setShowSubmitConfirm(false)}
-                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3 mb-6">
-              <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-100 dark:border-slate-700 text-center">
-                <p className="text-[9px] font-semibold text-slate-400 uppercase tracking-widest mb-1">Answered</p>
-                <p className="text-2xl font-bold text-slate-800 dark:text-slate-100">{answeredCount}</p>
-              </div>
-              <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-100 dark:border-slate-700 text-center">
-                <p className="text-[9px] font-semibold text-slate-400 uppercase tracking-widest mb-1">Blank</p>
-                <p className="text-2xl font-bold text-slate-400">{questions.length - answeredCount}</p>
-              </div>
-              <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-100 dark:border-slate-700 text-center">
-                <p className="text-[9px] font-semibold text-slate-400 uppercase tracking-widest mb-1">Flagged</p>
-                <p className="text-2xl font-bold text-slate-800 dark:text-slate-100">{markedCount}</p>
-              </div>
-            </div>
-
-            {questions.length - answeredCount > 0 && (
-              <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 mb-6">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <p className="text-xs text-amber-800 dark:text-amber-300">
-                  {questions.length - answeredCount} question(s) are unanswered. They will be treated as skipped.
-                </p>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-3">
-              <Button
-                variant="outline"
-                onClick={() => setShowSubmitConfirm(false)}
-                className="h-12 rounded-xl font-semibold text-sm"
-              >
-                Go Back
-              </Button>
-              <Button
-                onClick={() => submitTest('manual')}
-                disabled={isSubmitting}
-                className="h-12 rounded-xl bg-slate-900 dark:bg-slate-100 text-white hover:bg-slate-800 font-semibold text-sm"
-              >
-                {isSubmitting ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  'Submit Exam'
-                )}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-    </div>
+      }
+      onFinish={() => setShowSubmitConfirm(true)} onFull={toggleFullscreen} parts={parts}
+      q={currentQuestion} at={inSection ? currentIndex - currentSection.startIndex : currentIndex} total={inSection ? currentSection.questionCount : questions.length}
+      onAnswer={handleSelectAnswer} onFlag={handleMarkForReview} onSave={handleBookmark}
+      onReport={async (reason, details) => { await handleReport(details ? `${reason}: ${details}` : reason); }}
+      items={inSection ? sectionCells : cells} onPick={(i) => handleNavigate(i)} strip={isMockExam}
+      note={isMockExam ? (perSection ? 'The section closes on its own at 00:00' : 'The test closes on its own at 00:00') : undefined}
+      onBack={() => { if (inSection && currentIndex === currentSection.startIndex) return; handleNavigate(Math.max(0, currentIndex - 1)); }}
+      noBack={currentIndex === 0 || Boolean(inSection && currentIndex === currentSection.startIndex)}
+      next={next}
+    >
+      {rest}
+    </QuestionPage>
   );
 }

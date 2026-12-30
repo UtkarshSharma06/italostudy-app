@@ -1,5 +1,7 @@
 import { APP_UI } from '@/lib/nativeApp';
 import { ChatInput } from '@/app-ui/chat';
+import { ChatInput as DeskChatInput } from '@/desk/chat';
+import { isDesk } from '@/desk/on';
 import { useState, useRef, ChangeEvent } from "react";
 import { Send, Paperclip, X, Loader2, FileIcon, Image as ImageIcon, Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -103,10 +105,11 @@ export function MessageInput({ onSend, replyTo, onCancelReply, disabled }: Messa
         />
     );
 
-    if (APP_UI) {
+    if (APP_UI || isDesk()) {
+        const Input = APP_UI ? ChatInput : DeskChatInput;
         return (
-            <ChatInput value={content} onChange={setContent} onKeyDown={handleKeyDown} onSend={handleSend} onAttach={() => fileInputRef.current?.click()} busy={isSending} off={disabled} reply={replyTo} onCancelReply={onCancelReply}
-                files={files} onRemove={(index) => setFiles(prev => prev.filter((_, k) => k !== index))} onEdit={handleCropClick} picker={picker}>{cropper}</ChatInput>
+            <Input value={content} onChange={setContent} onKeyDown={handleKeyDown} onSend={handleSend} onAttach={() => fileInputRef.current?.click()} busy={isSending} off={disabled} reply={replyTo} onCancelReply={onCancelReply}
+                files={files} onRemove={(index) => setFiles(prev => prev.filter((_, k) => k !== index))} onEdit={handleCropClick} picker={picker}>{cropper}</Input>
         );
     }
 

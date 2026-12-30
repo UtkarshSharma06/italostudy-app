@@ -1,3 +1,6 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Crop } from '@/desk/chat';
+import { isDesk } from '@/desk/on';
 import React, { useState, useCallback } from 'react';
 import Cropper from 'react-easy-crop';
 import { Button } from './button';
@@ -87,14 +90,7 @@ export function ImageCropper({ image, onCropComplete, onCancel, aspect = 1, circ
         }
     };
 
-    return (
-        <Dialog open={true} onOpenChange={(open) => !open && onCancel()}>
-            <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden bg-slate-900 border-slate-800">
-                <DialogHeader className="p-6 bg-slate-900/50 border-b border-slate-800">
-                    <DialogTitle className="text-white">Crop Photo</DialogTitle>
-                </DialogHeader>
-
-                <div className="relative h-[400px] bg-black">
+    const cropper = (
                     <Cropper
                         image={image}
                         crop={crop}
@@ -106,6 +102,18 @@ export function ImageCropper({ image, onCropComplete, onCancel, aspect = 1, circ
                         onCropComplete={onCropCompleteInternal}
                         onZoomChange={onZoomChange}
                     />
+    );
+    if (!APP_UI && isDesk()) return <Crop zoom={zoom} setZoom={setZoom} onClose={onCancel} onSave={handleSave} busy={isProcessing}>{cropper}</Crop>;
+
+    return (
+        <Dialog open={true} onOpenChange={(open) => !open && onCancel()}>
+            <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden bg-slate-900 border-slate-800">
+                <DialogHeader className="p-6 bg-slate-900/50 border-b border-slate-800">
+                    <DialogTitle className="text-white">Crop Photo</DialogTitle>
+                </DialogHeader>
+
+                <div className="relative h-[400px] bg-black">
+                    {cropper}
                 </div>
 
                 <div className="p-6 space-y-6">

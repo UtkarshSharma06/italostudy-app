@@ -37,7 +37,7 @@ export function Prose({ text, skip, max = 420 }: { text: string; skip?: string; 
   );
 }
 /** What is in the yearly plan today, counted from the shop. */
-function usePlus() {
+export function usePlus() {
   const shop = useShop();
   const { config, openPricingModal } = usePricing();
   const { isGlobalPlus } = usePlanAccess();

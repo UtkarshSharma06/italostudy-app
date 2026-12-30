@@ -1,5 +1,7 @@
 import { APP_UI } from '@/lib/nativeApp';
 import { Profile } from '@/app-ui/account';
+import { StudentPage } from '@/desk/account';
+import { isDesk } from '@/desk/on';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -120,6 +122,17 @@ export default function StudentProfile({ hideLayout = false }: { hideLayout?: bo
                 username={profileData?.username || username || name?.toLowerCase().replace(/\s+/g, '')}>
                 <AnalyticsDashboard userId={id} hideLayout={true} />
             </Profile>
+        );
+    }
+
+    if (!hideLayout && isDesk()) {
+        const name = profileData?.display_name;
+        return (
+            <Layout>
+                <StudentPage state={loading ? 'loading' : profileData ? 'ready' : 'missing'} name={name} avatar={profileData?.avatar_url ? getOptimizedImageUrl(profileData.avatar_url, 224, 224) : null} since={profileData?.created_at} onBack={() => navigate(-1)} onPractice={() => navigate('/practice')}>
+                    <AnalyticsDashboard userId={id} hideLayout={true} />
+                </StudentPage>
+            </Layout>
         );
     }
 

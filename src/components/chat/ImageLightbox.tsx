@@ -1,3 +1,6 @@
+import { APP_UI } from '@/lib/nativeApp';
+import { Lightbox } from '@/desk/chat';
+import { isDesk } from '@/desk/on';
 import React, { useState, useEffect } from 'react';
 import { X, ChevronLeft, ChevronRight, Download, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -44,6 +47,10 @@ export function ImageLightbox({ images, initialIndex, onClose }: ImageLightboxPr
         link.download = `image-${currentIndex + 1}.jpg`;
         link.click();
     };
+
+    if (!APP_UI && isDesk()) return (
+        <Lightbox src={getOptimizedImageUrl(images[currentIndex], 1600)} at={currentIndex} of={images.length} zoom={zoom} setZoom={setZoom} onPrev={currentIndex > 0 ? goToPrevious : undefined} onNext={currentIndex < images.length - 1 ? goToNext : undefined} onDownload={handleDownload} onClose={onClose} />
+    );
 
     return (
         <div className="fixed inset-0 z-[200] bg-black/95 flex items-center justify-center animate-in fade-in duration-200">

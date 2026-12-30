@@ -1,3 +1,6 @@
+import { Checkout as DeskCheckout } from '@/desk/pay';
+import { Loading as DeskLoading } from '@/desk/kit';
+import { isDesk } from '@/desk/on';
 import { APP_UI, RAZORPAY_APP_OPTIONS } from '@/lib/nativeApp';
 import { Checkout } from '@/app-ui/pay';
 import { Loading } from '@/app-ui/kit';
@@ -28,6 +31,7 @@ interface Course {
     thumbnail_url?: string;
     regional_prices?: Record<string, number>;
     pre_register_discount_percent?: number;
+    expiry_days?: number;
 }
 
 export default function CourseCheckout() {
@@ -67,7 +71,7 @@ export default function CourseCheckout() {
     const fetchData = async () => {
         setIsLoading(true);
         // 1. Fetch course
-        const { data: courseData, error } = await (supabase as any).from('courses').select('id, title, price_eur, discount_price_eur, thumbnail_url, regional_prices, pre_register_discount_percent').eq('id', courseId).single();
+        const { data: courseData, error } = await (supabase as any).from('courses').select('id, title, price_eur, discount_price_eur, thumbnail_url, regional_prices, pre_register_discount_percent, expiry_days').eq('id', courseId).single();
         if (error || !courseData) { navigate('/courses'); return; }
         setCourse(courseData);
 
@@ -298,6 +302,7 @@ export default function CourseCheckout() {
     };
 
     if ((isLoading || !course) && APP_UI) return <Loading />;
+    if ((isLoading || !course) && isDesk()) return <div className="dk"><DeskLoading /></div>;
     if (isLoading || !course) {
         return (
             <Layout showFooter={false}>
@@ -351,6 +356,27 @@ export default function CourseCheckout() {
                 lines={off > 0 ? [{ k: 'Price', v: formatPrice(originalLocal.amount, originalLocal.currency) }, { k: preRegDiscountApplied ? `Discount, with ${course.pre_register_discount_percent}% for registering early` : 'Discount', v: `−${formatPrice(off, finalLocal.currency)}`, tone: 'right' }] : []}
                 total={formatPrice(finalLocal.amount, finalLocal.currency)} note="30-day money-back guarantee" busy={isProcessing} onPay={handleProceed}
                 payInstead={selectedGateway === 'paypal' && <div id="paypal-checkout-container" />}
+            />
+        );
+    }
+
+    if (isDesk()) {
+        const off = originalLocal.amount - finalLocal.amount;
+        const days = Number(course.expiry_days) || 0;
+        return (
+            <DeskCheckout
+                back="Course" onBack={() => navigate(`/courses/${course.id}`)} title="Pay for your course" way={selectedGateway} setWay={setSelectedGateway}
+                ways={[
+                    isIndia && gateways.razorpay?.enabled && { id: 'razorpay', name: 'UPI, card or net banking', text: 'For India' },
+                    !isIndia && gateways.dodo?.enabled && { id: 'dodo', name: 'Card, Apple Pay or Google Pay', text: 'For most countries' },
+                    gateways.paypal?.enabled && { id: 'paypal', name: 'PayPal', text: 'Use your PayPal account' },
+                ].filter(Boolean) as any}
+                code={couponInput} setCode={(c) => setCouponInput(c.toUpperCase())} applied={appliedCoupon?.code || null} onApply={handleApplyCoupon} onRemove={() => setAppliedCoupon(null)} checking={isApplyingCoupon}
+                img={course.thumbnail_url} item={course.title} itemText={days ? `${days >= 365 && days % 365 === 0 ? (days === 365 ? 'One year' : `${days / 365} years`) : `${days} days`}, until ${new Date(Date.now() + days * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Video course'}
+                price={formatPrice(originalLocal.amount, originalLocal.currency)} notes={['Every lesson and file of this course', 'One payment, it doesn’t renew']}
+                lines={off > 0.004 ? [{ k: preRegDiscountApplied ? `Discount, with ${course.pre_register_discount_percent}% for registering early` : 'Discount', v: `−${formatPrice(off, finalLocal.currency)}` }] : []}
+                total={formatPrice(finalLocal.amount, finalLocal.currency)} busy={isProcessing} onPay={handleProceed}
+                payInstead={selectedGateway === 'paypal' && <div id="paypal-checkout-container" style={{ minHeight: 46 }} />}
             />
         );
     }

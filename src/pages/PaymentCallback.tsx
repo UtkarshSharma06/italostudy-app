@@ -1,3 +1,5 @@
+import { Paid as DeskPaid } from '@/desk/pay';
+import { isDesk } from '@/desk/on';
 import { Browser } from '@capacitor/browser';
 import { APP_UI, IS_NATIVE_APP } from '@/lib/nativeApp';
 import { Paid } from '@/app-ui/pay';
@@ -199,10 +201,11 @@ export default function PaymentCallback() {
         }
     };
 
-    if (APP_UI) {
+    if (APP_UI || isDesk()) {
+        const View = APP_UI ? Paid : DeskPaid;
         const plan = ({ global: 'Global', global_plus: 'Global Plus', elite: 'Global', pro: 'Exam Prep', explorer: 'Explorer' } as Record<string, string>)[planId || ''];
         return (
-            <Paid
+            <View
                 state={uiStatus} id={orderId} copied={copied} onCopy={copyId} onClick={goOn} steps={['Payment received', 'Checked with the bank', 'Plan opened'].map((text, i) => ({ text, done: stepDone[i] }))}
                 title={{ loading: 'Checking your payment', success: isStoreOrder ? 'Your order is ready' : plan ? `You’re on ${plan}` : 'Your plan is active', pending: 'Your payment needs a few more minutes', error: pollStatus === 'cancelled' ? 'Payment cancelled' : 'Your payment didn’t go through' }[uiStatus]}
                 text={{ loading: 'Keep this page open.', success: isStoreOrder ? 'Your downloads are in My Orders for one hour.' : 'All practice and every mock is open now.', pending: 'You don’t have to do anything. If your plan isn’t open soon, write to info@italostudy.com with the number below.', error: errorMsg || 'Please try again.' }[uiStatus]}

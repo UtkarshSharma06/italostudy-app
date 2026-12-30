@@ -1,3 +1,5 @@
+import { Paid as DeskPaid } from '@/desk/pay';
+import { isDesk } from '@/desk/on';
 import { APP_UI } from '@/lib/nativeApp';
 import { Paid } from '@/app-ui/pay';
 import { useEffect, useState } from 'react';
@@ -255,12 +257,13 @@ export default function BundlePaymentCallback() {
         />
     );
 
-    if (APP_UI) {
+    if (APP_UI || isDesk()) {
+        const View = APP_UI ? Paid : DeskPaid;
         const toCourse = () => navigate(courseId ? `/courses/${courseId}` : '/courses');
         const state = isPartial ? 'success' : isError ? 'error' : 'loading';
         return (
             <>
-                <Paid
+                <View
                     state={state} id={courseOrderId} copied={copied} onCopy={copyId} onClick={isPartial ? handleSubscribeNow : () => navigate('/courses')} second={isPartial ? { text: 'Go to my course', onClick: toCourse } : undefined}
                     steps={[{ text: 'Course opened', done: steps.course === 'done' }, { text: planName, done: false }]}
                     title={{ success: 'Your course is ready', error: 'We couldn’t confirm your payment', loading: 'Checking your payment' }[state]}

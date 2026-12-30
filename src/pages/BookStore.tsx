@@ -14,7 +14,12 @@ import {
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
+import { useSearchParams } from 'react-router-dom';
 import Layout from '@/components/Layout';
+import { Store } from '@/desk/store';
+import { examKey, type Book } from '@/desk/shop';
+import { isDesk } from '@/desk/on';
+import { useExam } from '@/context/ExamContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -64,6 +69,9 @@ export default function BookStore({ isMobileLayout }: { isMobileLayout?: boolean
     const { isGlobalPlus } = usePlanAccess();
     const { books: ownedBooks, isLoading: isOwnedLoading } = usePurchasedBooks();
 
+    const { activeExam } = useExam();
+    const [params, setParams] = useSearchParams();
+
     const [categories, setCategories] = useState<StoreCategory[]>([]);
     const [products, setProducts] = useState<StoreProduct[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -83,7 +91,7 @@ export default function BookStore({ isMobileLayout }: { isMobileLayout?: boolean
                     sb.from('store_categories').select('id, name, slug, description').order('created_at', { ascending: true }),
                     sb
                         .from('store_products')
-                        .select('id, title, slug, description, price, discount_price, currency, type, category_id, images, is_active, is_bundle, bundle_items, metadata')
+                        .select('id, title, slug, description, price, discount_price, currency, type, category_id, images, is_active, is_bundle, bundle_items, metadata, whats_included, faqs, sample_url')
                         .order('created_at', { ascending: false }),
                 ]);
 
@@ -252,6 +260,15 @@ export default function BookStore({ isMobileLayout }: { isMobileLayout?: boolean
                 }))
                 .filter((cat) => cat.count > 0),
         [categories, activeProducts]
+    );
+
+    if (!isMobileLayout && isDesk()) return (
+        <Layout showFooter={false}>
+            <Store loading={isLoading || isOwnedLoading} list={groupedSections.flatMap((g) => g.items) as Book[]} byId={productMap as unknown as Map<string, Book>} owned={(b) => resolveOwnedForProduct(b)} ownedCount={ownedCount} exam={examKey(activeExam?.id)}
+                groups={visibleCategories} group={selectedCategory} setGroup={setSelectedCategory} search={search} setSearch={setSearch} sort={sortBy} setSort={setSortBy}
+                inPlus={plusIncludedIds} hasPlus={hasActivePlus || authLoading} onPlans={openPricingModal} book={params.get('book')} orders={params.get('view') === 'orders'}
+                open={(to) => { setParams(to as Record<string, string>); window.scrollTo(0, 0); }} />
+        </Layout>
     );
 
     const renderProductCard = (prod: StoreProduct) => {

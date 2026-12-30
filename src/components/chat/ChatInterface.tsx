@@ -4,6 +4,9 @@ import { generateUUID } from "@/lib/uuid";
 import { APP_UI, IS_NATIVE_APP } from '@/lib/nativeApp';
 import { Chat, DayLabel } from '@/app-ui/chat';
 import { Btn, Loading } from '@/app-ui/kit';
+import { Chat as DeskChat, DayLabel as DeskDay } from '@/desk/chat';
+import { Btn as DeskBtn, Loading as DeskLoading } from '@/desk/kit';
+import { isDesk } from '@/desk/on';
 import { blockUser, getBlockedUsers } from '@/lib/blockedUsers';
 import { createSupportTicket } from '@/lib/supportRequests';
 import { supabase } from "@/integrations/supabase/client";
@@ -26,7 +29,7 @@ interface ChatInterfaceProps {
 }
 
 // 00. Skeleton Loader Component
-export const ChatSkeleton = () => (
+export const ChatSkeleton = () => isDesk() ? <DeskLoading /> : (
     <div className="flex flex-col h-full bg-[#efeae2] dark:bg-[#0b141a] animate-pulse">
         {/* Header Skeleton */}
         <div className="h-16 flex items-center px-4 md:px-6 bg-[#f0f2f5] dark:bg-[#202c33] border-b border-slate-200 dark:border-slate-700 z-10">
@@ -722,7 +725,7 @@ export default function ChatInterface({ communityId }: ChatInterfaceProps) {
 
             return (
                 <div key={msg.id} className="space-y-4">
-                    {dateHeader && (APP_UI ? <DayLabel>{dateHeader}</DayLabel> :
+                    {dateHeader && (APP_UI ? <DayLabel>{dateHeader}</DayLabel> : isDesk() ? <DeskDay>{dateHeader}</DeskDay> :
                         <div className="flex justify-center my-4">
                             <div className="bg-slate-200/50 dark:bg-slate-800/50 backdrop-blur-sm px-4 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border border-slate-200/50 dark:border-slate-700/50">
                                 {dateHeader}
@@ -770,6 +773,20 @@ export default function ChatInterface({ communityId }: ChatInterfaceProps) {
                 foot={accessStatus === 'member' || accessStatus === 'approved' ? (isRestricted && !manage ? <p>Only admins can write here now.</p> : composer) : <Btn onClick={handleJoinCommunity}>Join the chat</Btn>}>
                 {showLightbox && <ImageLightbox images={lightboxImages} initialIndex={lightboxIndex} onClose={() => setShowLightbox(false)} />}
             </Chat>
+        );
+    }
+
+    if (isDesk()) {
+        const manage = isAdmin || isCreator;
+        return (
+            <DeskChat name={communityName} image={getOptimizedImageUrl(communityImage && !imageError ? communityImage : 'https://res.cloudinary.com/dy1w1to9c/image/upload/v1777478678/ajcdz3q9sm9a33v5ltsw.jpg', 96, 96)}
+                status={!isConnected ? 'Connecting…' : memberCount > 1 ? `${memberCount.toLocaleString('en')} members` : creatorName && creatorName !== 'Unknown' ? `Started by ${creatorName}` : 'By ItaloStudy'}
+                tab={activeTab as any} setTab={setActiveTab as any} searching={showSearch} setSearching={setShowSearch} query={searchQuery} setQuery={setSearchQuery}
+                admin={manage} restricted={isRestricted} onRestrict={handleToggleRestricted} pinned={pinnedMessage} onUnpin={() => handlePinMessage(null)} onPinned={() => handleScrollToMessage(pinnedMessage!.id)}
+                listRef={scrollRef} empty={filteredMessages.length === 0} list={renderMessages()} end={<div ref={messagesEndRef} />}
+                foot={accessStatus === 'member' || accessStatus === 'approved' ? (isRestricted && !manage ? <p className="no">Only admins can write here now.</p> : composer) : <DeskBtn wide lg onClick={handleJoinCommunity}>Join the chat</DeskBtn>}>
+                {showLightbox && <ImageLightbox images={lightboxImages} initialIndex={lightboxIndex} onClose={() => setShowLightbox(false)} />}
+            </DeskChat>
         );
     }
 

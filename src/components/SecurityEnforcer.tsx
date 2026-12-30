@@ -1,3 +1,5 @@
+import { Alone, Line } from '@/desk/alone';
+import { isDesk } from '@/desk/on';
 import { useEffect, useState, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useSystemSettings } from '@/context/SystemSettingsContext';
@@ -161,9 +163,11 @@ export default function SecurityEnforcer() {
     // ── Loading gate ─────────────────────────────────────────────────────────
     // The app shows its screens right away. If maintenance is on, the overlay comes up as soon as the answer is here.
     if (!isInitialized && APP_UI) return null;
+    // Maintenance never blocks logging in or choosing a new password, so those pages don't wait for the server's answer.
+    if (!isInitialized && /^\/(mobile\/)?(auth|reset-password)\/?$/.test(location.pathname)) return null;
     if (!isInitialized) {
         return (
-            <div className="fixed inset-0 z-[9999] bg-white flex items-center justify-center">
+            <div className={`fixed inset-0 z-[9999] bg-white flex items-center justify-center${isDesk() ? ' dark:bg-[#0e0b18]' : ''}`}>
                 <Loader2 className="w-5 h-5 animate-spin text-slate-200" />
             </div>
         );
@@ -173,6 +177,19 @@ export default function SecurityEnforcer() {
         !location.pathname.startsWith('/admin') &&
         !location.pathname.startsWith('/consultant') &&
         !isPublicRoute(location.pathname);
+
+    if (isDesk()) return (
+        <>
+            {showWarning && countdown !== null && isBlockedPath && (
+                <Line bad>We’re closing for maintenance in {countdown} seconds. Save your work now.</Line>
+            )}
+            {isMaintenance && isBlockedPath && (
+                <Alone over title="Back soon" foot={<>Questions? Write to <a className="hover:underline" href="mailto:info@italostudy.com">info@italostudy.com</a></>}>
+                    We’re working on the site. This page opens again by itself when we’re done.
+                </Alone>
+            )}
+        </>
+    );
 
     return (
         <>

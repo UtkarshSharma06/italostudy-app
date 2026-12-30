@@ -291,7 +291,6 @@ export default function Layout({
                             isAdmin={isAdmin}
                             community={enableCommunity}
                             unread={hasUnreadCommunityMessages}
-                            apply={isPageEnabled('/apply-university')}
                             storeCount={purchasedBooks.length}
                             collapsed={isSidebarCollapsed}
                             onCollapse={handleToggleSidebar}

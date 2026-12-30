@@ -29,7 +29,6 @@ export interface FrameProps {
   isAdmin: boolean;
   community: boolean;
   unread: boolean;
-  apply: boolean;
   storeCount: number;
   collapsed: boolean;
   onCollapse: (v: boolean) => void;
@@ -39,12 +38,12 @@ type Item = [IconName, string, string];
 const NAV: Item[][] = [
   [['home', 'Home', '/dashboard'], ['pen', 'Practice', '/practice'], ['clock', 'Mock tests', '/mock-exams'], ['play', 'Courses', '/courses'], ['grid', 'Subjects', '/subjects'], ['file', 'Notes and PDFs', '/notes']],
   [['bars', 'Analytics', '/analytics'], ['hist', 'History', '/history'], ['mark', 'Saved', '/bookmarks']],
-  [['bag', 'Book store', '/bookstore'], ['chat', 'Community', '/community'], ['uni', 'Apply to university', '/apply-university'], ['dl', 'Resources', '/resources'], ['blog', 'Blog', '/blog']],
+  [['bag', 'Book store', '/bookstore'], ['chat', 'Community', '/community'], ['dl', 'Resources', '/resources'], ['blog', 'Blog', '/blog']],
 ];
 /** Pages inside a section keep that section lit in the menu. */
 const PARENT: [RegExp, string][] = [
   [/^\/study-planner|^\/student\/|^\/u\//, '/dashboard'], [/^\/start-test/, '/practice'], [/^\/(mock-|waiting-room|solutions|detailed-analysis)/, '/mock-exams'],
-  [/^\/courses/, '/courses'], [/^\/(learning|labs)/, '/subjects'], [/^\/notes/, '/notes'], [/^\/community/, '/community'], [/^\/apply-university/, '/apply-university'], [/^\/results/, '/history'], [/^\/(settings|billing)/, '/settings'],
+  [/^\/courses/, '/courses'], [/^\/(learning|labs)/, '/subjects'], [/^\/notes/, '/notes'], [/^\/community/, '/community'], [/^\/results/, '/history'], [/^\/(settings|billing)/, '/settings'],
 ];
 
 export function Frame(p: FrameProps) {
@@ -53,7 +52,7 @@ export function Frame(p: FrameProps) {
   const { theme, setTheme } = useTheme();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const here = PARENT.find(([re]) => re.test(pathname))?.[1] ?? pathname;
-  const shown = (path: string) => (path === '/community' ? p.community : path === '/apply-university' ? p.apply : true);
+  const shown = (path: string) => path !== '/community' || p.community;
 
   return (
     <div className="dk dk-app">

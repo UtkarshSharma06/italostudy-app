@@ -11,6 +11,7 @@ import { DashboardShowcase } from '@/components/dashboard/DashboardShowcase';
 import { DynamicStoreAd } from '@/components/store/DynamicStoreAd';
 import { DynamicCourseAd } from '@/components/store/DynamicCourseAd';
 import { Avatar, Btn, H2, Icon, IconBtn, Lk, Meter, Nums, Page, Row, Section, Seg, clock, cx, day, plural, type IconName } from './kit';
+import { SubjectIcon } from './SubjectIcon';
 import { bookName, examShort, firstLine, isSoon, openStore, picture, useShop } from './shop';
 import './home.css';
 
@@ -200,7 +201,7 @@ export function DeskHome(p: Props) {
             const own = shop.has(b);
             return (
               <div key={x.subject} className="dk-row dk-subj">
-                {b?.images?.[0] ? <img src={picture(b.images[0], 120)} alt="" loading="lazy" /> : <span className="dk-av" style={{ width: 48, height: 48, borderRadius: 10 }}>{x.subject[0]}</span>}
+                <SubjectIcon name={x.subject} />
                 <p className="dk-row-t"><b>{x.subject}</b><small>{b ? <Lk onClick={() => (own ? navigate('/bookstore') : openStore(b))}>{own ? 'Book in your library' : `Textbook, ${shop.price(b)}`}</Lk> : `${x.solved} solved`}</small></p>
                 <Meter v={x.accuracy} n={36} w={150} /><strong className="dk-num">{x.solved ? `${x.accuracy}%` : 'New'}</strong>
                 <Btn q sm onClick={() => navigate(`/start-test?subject=${encodeURIComponent(x.subject)}&count=10`)}>Practise</Btn>

@@ -267,7 +267,7 @@ export const Solutions = (p: SolutionsProps) => {
       <SolutionPage title="" note={`${p.right} of ${p.questions.length} right`} onClose={p.onClose} html
         filter={<Seg label="Show" value={p.filter} onPick={(f) => { p.setFilter(f); p.setIndex(0); }} items={[{ id: 'all', label: `All ${p.questions.length}` }, { id: 'correct', label: `Right ${p.right}` }, { id: 'incorrect', label: `Wrong ${p.wrong}` }, { id: 'skipped', label: `Skipped ${p.skipped}` }]} />}
         side={p.subjects && p.subjects.length > 2 && (
-          <label className="dk-subj"><span className="sr-only">Subject</span><select value={p.subject} onChange={(e) => { p.setSubject?.(e.target.value); p.setIndex(0); }}>{p.subjects.map((s) => <option key={s} value={s}>{s === 'All' ? 'All subjects' : s}</option>)}</select></label>
+          <label className="dk-pick"><span className="sr-only">Subject</span><select value={p.subject} onChange={(e) => { p.setSubject?.(e.target.value); p.setIndex(0); }}>{p.subjects.map((s) => <option key={s} value={s}>{s === 'All' ? 'All subjects' : s}</option>)}</select></label>
         )}
         items={p.shown.map((x, i) => ({ index: x.question_number - 1, current: i === at, tone: x.user_answer === null ? undefined : x.user_answer === x.correct_index ? 'right' : 'wrong' }))}
         onPick={(n) => p.setIndex(byNumber.get(n) ?? 0)}

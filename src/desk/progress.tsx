@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MathText } from '@/components/MathText';
 import { cx, day, Empty, H1, H2, Icon, IconBtn, Btn, Lk, Loading, Meter, mins, Modal, Nums, Page, Pills, plural, Row, Search, Section, Seg, Spin } from './kit';
@@ -8,89 +8,9 @@ import './mocks.css';
 import './practice.css';
 import './progress.css';
 
-/* ---------- analytics ---------- */
-
-interface Bar { label: string; n: number; show?: string; on?: boolean; bad?: boolean }
-const Bars = ({ items, h = 130, top, sub }: { items: Bar[]; h?: number; top?: number; sub?: boolean }) => {
-  const max = top ?? Math.max(...items.map((x) => x.n), 1);
-  return <div className={cx('dk-cols', sub && 'is-sub')}>{items.map((x, k) => <div key={k} className={cx(x.on && 'on', x.bad && 'bad')}><b>{x.show ?? x.n}</b><i style={{ height: Math.max(4, (Math.max(0, x.n) / max) * h) }} /><small>{x.label}</small></div>)}</div>;
-};
-const BUCKETS: [string, number, number][] = [['0 to 15 s', 0, 15], ['15 to 30', 15, 30], ['30 to 45', 30, 45], ['45 to 60', 45, 60], ['1 to 2 min', 60, 120], ['Over 2 min', 120, Infinity]];
-const STAGE: Record<string, string> = { Start: 'First quarter', Middle: 'Second', Late: 'Third', Final: 'Last quarter' };
 const mark = (n: number) => (Math.round(n * 100) / 100).toLocaleString('en', { maximumFractionDigits: 2 }).replace('-', '−');
 
-type Span = '7d' | '30d' | '6m';
-interface AnalyticsProps {
-  /** Under a student's name, for the consultant. */ embedded?: boolean; name?: string; loading: boolean; locked: boolean; upgrade: () => void; report: ReactNode;
-  stats: { accuracy: string; timeSpent: string; verifiedSkills: string; percentile: string }; rank: number; points: number;
-  days: { day: string; questions: number }[]; span: Span; setSpan: (s: Span) => void;
-  subjects: { subject: string; accuracy: number; total: number }[]; subject: string | null; setSubject: (s: string) => void;
-  topics: { topic: string; accuracy_percentage: number; total_answered?: number }[];
-  history: { id: string; completed_at: string; correct_answers: number | null; wrong_answers: number | null; total_questions: number }[]; scoring?: { correct: number; incorrect: number };
-  mocks: { penalty: number; skipped: number; wrong: number; correct: number };
-  stages: { segment: string; accuracy: number; avgTime: number }[]; answers: { time_spent: number; is_correct: boolean }[];
-}
-export function Analytics(p: AnalyticsProps) {
-  const navigate = useNavigate();
-  const view = (() => {
-    if (p.loading) return <Loading rows={4} />;
-    if (p.locked) return (
-      <Page>{!p.embedded && <H1>Analytics</H1>}
-        <Empty title="See where you lose marks" action={<Btn onClick={p.upgrade}>See plans</Btn>}>Your accuracy in every subject and topic, the cost of guessing, and how your mocks are going. It comes with Global.</Empty>
-      </Page>
-    );
-    const won = p.scoring?.correct || 1, lost = -Math.abs(p.scoring?.incorrect || 0);
-    const mocks = [...p.history].reverse().map((m) => ({ id: m.id, when: day(m.completed_at, { day: 'numeric', month: 'short' }), score: (m.correct_answers || 0) * won + (m.wrong_answers || 0) * lost, of: m.total_questions * won }));
-    const best = mocks.reduce((a, b) => (b.score > (a?.score ?? -Infinity) ? b : a), undefined as (typeof mocks)[number] | undefined);
-    const solved = p.subjects.reduce((a, s) => a + s.total, 0);
-    const timed = p.answers.filter((a) => a.time_spent > 1);
-    const pace = BUCKETS.map(([label, a, b]) => { const its = timed.filter((x) => x.time_spent > a && x.time_spent <= b); return { label, all: its.length, n: its.length ? Math.round((its.filter((x) => x.is_correct).length / its.length) * 100) : 0 }; });
-    const fast = pace.filter((x) => x.all >= 5).sort((a, b) => b.n - a.n)[0];
-    const worst = [...p.stages].sort((a, b) => a.accuracy - b.accuracy)[0];
-    const drop = p.stages.length ? p.stages[0].accuracy - p.stages[p.stages.length - 1].accuracy : 0;
-    const size = Math.max(1, Math.ceil(p.days.length / 15));
-    const cols: Bar[] = []; for (let k = 0; k < p.days.length; k += size) cols.push({ label: p.days[k].day.split(' ').reverse().join(' '), n: p.days.slice(k, k + size).reduce((a, d) => a + d.questions, 0) });
-    if (cols.length) cols[cols.length - 1].on = true;
-    return (
-      <Page>
-        {!p.embedded && <H1 sub={[solved ? `${plural(solved, 'question')} answered` : 'No questions answered yet', mocks.length ? `${plural(mocks.length, 'mock')} taken` : ''].filter(Boolean).join(', ') + '.'} right={p.report}>{p.name ? p.name : 'Analytics'}</H1>}
-        {best ? (
-          <div className="dk-big"><div><p className="dk-mut">Best mock score</p><b>{mark(best.score)}</b><span>of {mark(best.of)}, on {best.when}</span></div>
-            {mocks.length > 1 && <Bars sub h={130} items={mocks.slice(-8).map((m) => ({ label: m.when, n: m.score, show: mark(m.score), on: m === best }))} />}
-          </div>
-        ) : <Row title="Take a full mock to see your score here" sub="You’ll also see the cost of guessing and where your accuracy drops." right={<Btn sm onClick={() => navigate('/mock-exams')}>See the mocks</Btn>} />}
-        <div className="dk-nn"><Nums items={[{ n: p.stats.accuracy, t: 'accuracy' }, { n: p.stats.timeSpent.replace('h', ' h'), t: 'studied' }, { n: p.rank ? p.rank.toLocaleString('en') : '–', t: 'rank' }, { n: `Top ${p.stats.percentile}`, t: 'of students' }, { n: p.stats.verifiedSkills, t: 'topics checked' }, { n: p.points.toLocaleString('en'), t: 'points' }]} /></div>
-        <div className="dk-g2">
-          <section><H2 right="Accuracy">Subjects</H2>{p.subjects.map((s) => <Row key={s.subject} className={cx(s.subject === p.subject && 'is-on')} title={s.subject} onClick={() => p.setSubject(s.subject)} right={s.total ? <><Meter v={s.accuracy} n={30} w={140} h={12} /><strong>{s.accuracy}%</strong></> : <span className="dk-mut">Not started</span>} />)}</section>
-          {p.subject && <section><H2 right="Accuracy">{p.subject}</H2>{p.topics.length ? p.topics.map((t) => <Row key={t.topic} title={t.topic} right={t.total_answered ? <><Meter v={t.accuracy_percentage} n={30} w={140} h={12} /><strong>{t.accuracy_percentage}%</strong></> : <span className="dk-mut">Not started</span>} />) : <p className="dk-mut">There’s no topic list for this subject.</p>}</section>}
-        </div>
-        {mocks.length > 0 && (
-          <>
-            <div className="dk-g2">
-              <section><H2 right={plural(mocks.length, 'mock')}>Cost of guessing</H2><b className="dk-los">{p.mocks.penalty ? `−${mark(p.mocks.penalty)}` : '0'}</b>
-                <p>{p.mocks.wrong ? `marks lost on ${plural(p.mocks.wrong, 'wrong answer')}. Skip a question when you can’t rule out any option.` : 'marks lost. No wrong answers in your mocks so far.'}</p>
-                <div className="dk-sb">{p.mocks.correct > 0 && <i style={{ flex: p.mocks.correct, background: 'var(--r)' }} />}{p.mocks.wrong > 0 && <i style={{ flex: p.mocks.wrong, background: 'var(--w)' }} />}{p.mocks.skipped > 0 && <i style={{ flex: p.mocks.skipped, background: 'var(--tick)' }} />}</div>
-                <div className="dk-lgd"><span>{p.mocks.correct} right</span><span>{p.mocks.wrong} wrong</span><span>{p.mocks.skipped} skipped</span></div>
-              </section>
-              {timed.length > 0 && <section><H2 right={fast && `Best at ${fast.label.replace(' s', ' seconds')}`}>Time per question</H2><Bars h={130} top={100} items={pace.map((x) => ({ label: x.label, n: x.n, show: x.all ? `${x.n}%` : '–', on: x === fast }))} /></section>}
-            </div>
-            <div className="dk-g2">
-              {p.stages.length > 0 && <section><H2 right={drop > 8 ? `${Math.round(drop)} points lower by the end` : 'Steady to the end'}>Through a mock</H2><Bars h={130} top={100} items={p.stages.map((s) => ({ label: STAGE[s.segment] || s.segment, n: s.accuracy, show: `${s.accuracy}%`, bad: drop > 8 && s === worst }))} /></section>}
-              <Answered cols={cols} size={size} p={p} />
-            </div>
-          </>
-        )}
-        {!mocks.length && <div className="dk-g2"><Answered cols={cols} size={size} p={p} /></div>}
-      </Page>
-    );
-  })();
-  return p.embedded ? <div className="dk">{view}</div> : view;
-}
-const Answered = ({ cols, size, p }: { cols: Bar[]; size: number; p: AnalyticsProps }) => (
-  <section><H2 right={<Seg label="Time span" items={[{ id: '7d' as Span, label: '7 days' }, { id: '30d' as Span, label: '30 days' }, { id: '6m' as Span, label: '6 months' }]} value={p.span} onPick={p.setSpan} />}>Questions answered</H2>
-    {cols.some((c) => c.n) ? <><Bars sub h={122} items={cols.length > 8 ? cols.map((c, k) => ({ ...c, label: k % 4 && k !== cols.length - 1 ? '\u00a0' : c.label })) : cols} />{size > 1 && <p className="dk-mut" style={{ fontSize: 14, marginTop: 8 }}>Each bar is {size} days.</p>}</> : <p className="dk-mut" style={{ paddingTop: 20 }}>Nothing in this time. Your next set shows up here.</p>}
-  </section>
-);
+/* ---------- analytics report ---------- */
 
 interface ReportProps { open: boolean; onClose: () => void; subjects: string[]; picked: string[]; toggle: (s: string) => void; mocks: boolean; setMocks: (v: boolean) => void; busy: boolean; make: () => void }
 export const ReportPick = (p: ReportProps) => (

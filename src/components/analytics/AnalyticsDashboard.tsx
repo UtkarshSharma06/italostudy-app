@@ -1,5 +1,5 @@
 import { isDesk } from '@/desk/on';
-import { Analytics as DeskAnalytics } from '@/desk/progress';
+import { Analytics as DeskAnalytics } from '@/desk/analytics';
 import { Btn as DeskBtn, Icon as DeskIcon } from '@/desk/kit';
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { Progress } from '@/app-ui/progress';
@@ -97,6 +97,8 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
         latestTest: any;
         latestQuestions: any[];
         mockHistory: any[];
+        /** Everything that isn't a mock, for the desktop page. */
+        practiceHistory?: any[];
         topicMastery: any[];
     }>({
         latestTest: null,
@@ -447,7 +449,8 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
 
                     const mockIds = mockHistory.map((m: any) => m.id);
                     // Always use the secure RPC (works for both self and other users)
-                    const { data: qData, error: qError } = await (mockIds.length > 0
+                    // The desktop page asks for its own questions, in groups.
+                    const { data: qData, error: qError } = await (mockIds.length > 0 && (isMobile || !isDesk())
                         ? (supabase as any).rpc('get_questions_secure', { target_test_ids: mockIds })
                         : Promise.resolve({ data: [] }));
 
@@ -457,7 +460,8 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
                             ...prev,
                             latestTest: latestMock,
                             latestQuestions: qData || [],
-                            mockHistory: fetchedMockHistory
+                            mockHistory: fetchedMockHistory,
+                            practiceHistory: allTests.filter((t: any) => !(t.test_type === 'mock' || t.is_mock === true))
                         }));
                     }
                 }
@@ -690,7 +694,7 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
         const canReport = authPlan === 'global' || authPlan === 'global_plus' as any || authPlan === 'elite' || authIsAdmin;
         const button = <DeskBtn q sm style={{ height: 40 }} onClick={canReport ? undefined : openPricingModal}><DeskIcon n="dl" s={18} />Report</DeskBtn>;
         const view = (
-            <DeskAnalytics embedded={hideLayout} loading={isLoading} name={isSelfView ? undefined : targetProfile?.display_name || targetProfile?.full_name || 'Student'} locked={shouldShowBlur} upgrade={openPricingModal}
+            <DeskAnalytics embedded={hideLayout} own={isSelfView} loading={isLoading} name={isSelfView ? undefined : targetProfile?.display_name || targetProfile?.full_name || 'Student'} locked={shouldShowBlur} upgrade={openPricingModal}
                 report={canReport ? (
                     <ReportDownloadDialog
                         userData={{
@@ -700,10 +704,9 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
                         syllabus={examObj?.syllabus} trigger={button}
                     />
                 ) : button}
-                stats={displayStats} rank={displayRank} points={displayPoints} days={velocityData} span={timeframe} setSpan={setTimeframe}
+                stats={displayStats} rank={displayRank} points={displayPoints} scoring={examObj?.scoring} sections={examObj?.sections}
                 subjects={displaySubjectData} subject={selectedSubject} setSubject={setSelectedSubject} topics={filteredTopics}
-                history={advancedData.mockHistory} scoring={examObj?.scoring} mocks={allMockStats} stages={fatigueData}
-                answers={allMockQuestionsSorted.map(q => ({ time_spent: q.time_spent_seconds || 0, is_correct: q.user_answer !== null && q.user_answer !== undefined && Number(q.user_answer) === Number(q.correct_index) }))}
+                sets={advancedData.practiceHistory || []} mocks={advancedData.mockHistory}
             />
         );
         return hideLayout ? view : <Layout>{view}</Layout>;

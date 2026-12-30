@@ -94,7 +94,7 @@ interface DetailsProps { name: string; setName: (v: string) => void; username: s
 export const Details = (p: DetailsProps) => (
   <form className="dk-form" onSubmit={(e) => { e.preventDefault(); p.onSave(); }}>
     <div className="f2"><Field label="Name" value={p.name} autoComplete="name" onChange={(e) => p.setName(e.target.value)} /><Field label="Username" value={p.username} autoComplete="username" onChange={(e) => p.setUsername(e.target.value)} /></div>
-    <div className="dk-field"><span>Phone</span><div className="dk-tel">
+    <div className="dk-field"><span>Phone</span><div className="dk-ph">
       <span className="dk-in is-select"><select aria-label="Country code" value={p.code.toUpperCase()} onChange={(e) => { const c = countries.find((x) => x.code === e.target.value); if (c) p.pickCountry(c); }}>{countries.map((c) => <option key={c.code} value={c.code} label={`${c.name} ${c.dial}`}>{c.dial}</option>)}</select><Icon n="down2" /></span>
       <span className="dk-in"><input aria-label="Phone number" inputMode="tel" value={p.phone} onChange={(e) => p.setPhone(e.target.value)} placeholder="333 000 0000" /></span>
     </div></div>

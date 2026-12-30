@@ -140,8 +140,8 @@ const ScoreLine = ({ p }: { p: ResultProps }) => {
           {[0, 0.5, 1].map((f) => <path key={f} className="g" d={`M0 ${y(low + (top - low) * f)}H1000`} vectorEffect="non-scaling-stroke" />)}
           {pieces.filter((pts) => pts.length).map((pts, k) => <g key={k}><path className="a" d={`${line(pts)}L${x(pts[pts.length - 1][0])} ${y(low)}L${x(pts[0][0] - 1)} ${y(low)}Z`} /><path className="l" d={line(pts)} vectorEffect="non-scaling-stroke" /></g>)}
         </svg>
-        {cur ? <div className="dk-tip" style={{ left: `${(cur.k / n) * 100}%`, top: y(cur.v) }}><i /><span className={cx(cur.k > n * 0.75 && 'is-l')}>Question {cur.k}, {cur.m === 'skip' ? 'skipped' : cur.m}<b>{show(cur.v)}</b></span></div>
-          : <div className="dk-tip" style={{ left: '100%', top: y(run[n - 1]) }}><i /></div>}
+        {cur ? <div className="dk-spot" style={{ left: `${(cur.k / n) * 100}%`, top: y(cur.v) }}><i /><span className={cx(cur.k > n * 0.75 && 'is-l')}>Question {cur.k}, {cur.m === 'skip' ? 'skipped' : cur.m}<b>{show(cur.v)}</b></span></div>
+          : <div className="dk-spot" style={{ left: '100%', top: y(run[n - 1]) }}><i /></div>}
         {whole && <div className="dk-line-x">{p.sections.map((s, k) => s.questionCount > 0 && <span key={s.name} style={{ left: `${(starts[k] / n) * 100}%`, maxWidth: `${(s.questionCount / n) * 100}%` }}>{s.name}</span>)}</div>}
       </div>
     </Section>

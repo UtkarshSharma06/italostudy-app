@@ -27,6 +27,7 @@ import { usePlanAccess, invalidatePlanCache } from '@/hooks/usePlanAccess';
 import Layout from '@/components/Layout';
 import { PracticeSetup } from '@/desk/practice';
 import { Opening } from '@/desk/test';
+import { isDesk } from '@/desk/on';
 import { UpgradeModal } from '@/components/UpgradeModal';
 import { useActiveTest } from '@/hooks/useActiveTest';
 import { ToastAction } from '@/components/ui/toast';
@@ -656,7 +657,7 @@ export default function StartTest() {
         }
       }
 
-      toast({
+      if (!isDesk()) toast({
         title: isFullMock ? (isRanked ? 'Live Simulation Started!' : 'Practice Simulation Started!') : 'Practice Ready!',
         description: `Preparing ${questions.length} refined questions. ${!user ? 'Login to track your progress!' : 'Good luck!'}`,
       });

@@ -206,7 +206,7 @@ export default function PaymentCallback() {
         const plan = ({ global: 'Global', global_plus: 'Global Plus', elite: 'Global', pro: 'Exam Prep', explorer: 'Explorer' } as Record<string, string>)[planId || ''];
         return (
             <View
-                state={uiStatus} id={orderId} copied={copied} onCopy={copyId} onClick={goOn} steps={['Payment received', 'Checked with the bank', 'Plan opened'].map((text, i) => ({ text, done: stepDone[i] }))}
+                state={uiStatus} id={orderId} copied={copied} onCopy={copyId} onClick={goOn} steps={['Order found', 'Checked with the bank', 'Plan opened'].map((text, i) => ({ text, done: stepDone[i] }))}
                 title={{ loading: 'Checking your payment', success: isStoreOrder ? 'Your order is ready' : plan ? `You’re on ${plan}` : 'Your plan is active', pending: 'Your payment needs a few more minutes', error: pollStatus === 'cancelled' ? 'Payment cancelled' : 'Your payment didn’t go through' }[uiStatus]}
                 text={{ loading: 'Keep this page open.', success: isStoreOrder ? 'Your downloads are in My Orders for one hour.' : 'All practice and every mock is open now.', pending: 'You don’t have to do anything. If your plan isn’t open soon, write to info@italostudy.com with the number below.', error: errorMsg || 'Please try again.' }[uiStatus]}
                 button={uiStatus === 'loading' ? undefined : uiStatus === 'success' ? (isStoreOrder ? 'See my orders' : 'Start studying') : uiStatus === 'pending' ? 'See my plan' : 'Try again'}

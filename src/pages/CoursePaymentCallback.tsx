@@ -221,7 +221,7 @@ export default function CoursePaymentCallback() {
         const View = APP_UI ? Paid : DeskPaid;
         return (
             <View
-                state={uiStatus} id={orderId} copied={copied} onCopy={copyId} onClick={goOn} steps={['Payment received', 'Checked with the bank', 'Course opened'].map((text, i) => ({ text, done: stepDone[i] }))}
+                state={uiStatus} id={orderId} copied={copied} onCopy={copyId} onClick={goOn} steps={['Order found', 'Checked with the bank', 'Course opened'].map((text, i) => ({ text, done: stepDone[i] }))}
                 title={{ loading: 'Checking your payment', success: 'Your course is ready', pending: 'Your payment needs a few more minutes', error: pollStatus === 'cancelled' ? 'Payment cancelled' : 'We couldn’t confirm your payment' }[uiStatus]}
                 text={{ loading: 'Keep this page open.', success: 'All lessons and files are open now.', pending: 'You don’t have to do anything. If the course isn’t open soon, write to info@italostudy.com with the number below.', error: errorMsg || 'Write to info@italostudy.com with the number below.' }[uiStatus]}
                 button={uiStatus === 'loading' ? undefined : uiStatus === 'success' ? 'Open my course' : 'See my courses'}

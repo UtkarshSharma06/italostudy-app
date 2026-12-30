@@ -1,3 +1,5 @@
+import { examShort } from '@/desk/shop';
+import { hasGlobalPlan } from '@/lib/plan';
 import { isDesk } from '@/desk/on';
 import { Analytics as DeskAnalytics } from '@/desk/analytics';
 import { Btn as DeskBtn, Icon as DeskIcon } from '@/desk/kit';
@@ -107,7 +109,7 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
         topicMastery: []
     });
 
-    const { hasPremiumAccess: authHasPremium, isAdmin: authIsAdmin, plan: authPlan } = usePlanAccess();
+    const { hasPremiumAccess: authHasPremium, isAdmin: authIsAdmin, plan: authPlan, isGlobalPlus: authIsPlus } = usePlanAccess();
     const isConsultant = authProfile?.is_consultant || authProfile?.role === 'consultant';
 
     const isSelfView = !propUserId || (String(propUserId) === String(authUser?.id));
@@ -122,8 +124,10 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
     // If the user's plan is 'explorer', strictly enforce the paywall (blocks them completely, allowing admins to test).
     // Otherwise, premium users, admins, and consultants get access.
     const isPremiumViewer = authPlan === 'explorer' 
-        ? false 
+        ? authIsPlus 
         : (authIsAdmin || authHasPremium || isConsultant);
+
+    const canReport = authIsAdmin || authHasPremium || hasGlobalPlan({ selected_plan: authPlan });
 
     // For upsell logic: we blur if the viewer is NOT premium
     const shouldShowBlur = !isPremiumViewer;
@@ -672,10 +676,10 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
         const view = (
             <Progress embedded={hideLayout}
                 name={isSelfView ? undefined : targetProfile?.display_name || targetProfile?.full_name || 'Student'} locked={shouldShowBlur} upgrade={openPricingModal}
-                report={hideLayout ? null : (authPlan === 'global' || authPlan === 'elite' || authIsAdmin) ? (
+                report={hideLayout ? null : canReport ? (
                     <ReportDownloadDialog
                         userData={{
-                            name: targetProfile?.display_name || targetProfile?.full_name || authProfile?.display_name || 'Student', exam: effectiveExamId || 'General',
+                            name: targetProfile?.display_name || targetProfile?.full_name || authProfile?.display_name || 'Student', exam: examShort(examObj?.name), scoring: examObj?.scoring,
                             stats: { ...stats, rank, points }, subjectData, mockHistory: advancedData.mockHistory, topicMastery: advancedData.topicMastery,
                         }}
                         syllabus={examObj?.syllabus} trigger={<IconBtn n="down" label="Download a report" />}
@@ -691,14 +695,13 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
     }
 
     if (!isMobile && isDesk()) {
-        const canReport = authPlan === 'global' || authPlan === 'global_plus' as any || authPlan === 'elite' || authIsAdmin;
         const button = <DeskBtn q sm style={{ height: 40 }} onClick={canReport ? undefined : openPricingModal}><DeskIcon n="dl" s={18} />Report</DeskBtn>;
         const view = (
             <DeskAnalytics embedded={hideLayout} own={isSelfView} loading={isLoading} name={isSelfView ? undefined : targetProfile?.display_name || targetProfile?.full_name || 'Student'} locked={shouldShowBlur} upgrade={openPricingModal}
                 report={canReport ? (
                     <ReportDownloadDialog
                         userData={{
-                            name: targetProfile?.display_name || targetProfile?.full_name || authProfile?.display_name || 'Student', exam: effectiveExamId || 'General',
+                            name: targetProfile?.display_name || targetProfile?.full_name || authProfile?.display_name || 'Student', exam: examShort(examObj?.name), scoring: examObj?.scoring,
                             stats: { ...stats, rank, points }, subjectData, mockHistory: advancedData.mockHistory, topicMastery: advancedData.topicMastery,
                         }}
                         syllabus={examObj?.syllabus} trigger={button}
@@ -755,11 +758,11 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
                                         </div>
                                     </div>
  
-                                    {(authPlan === 'global' || authPlan === 'elite' || authIsAdmin) ? (
+                                    {canReport ? (
                                         <ReportDownloadDialog 
                                             userData={{
                                                 name: targetProfile?.display_name || targetProfile?.full_name || authProfile?.display_name || 'Student',
-                                                exam: effectiveExamId || 'General',
+                                                exam: examShort(examObj?.name), scoring: examObj?.scoring,
                                                 stats: {
                                                     ...stats,
                                                     rank: rank,
@@ -838,11 +841,11 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
                                 </div>
                                 <div className="w-px h-10 bg-slate-100 dark:bg-white/5 mx-2" />
                                 
-                                {(authPlan === 'global' || authPlan === 'elite' || authIsAdmin) ? (
+                                {canReport ? (
                                     <ReportDownloadDialog 
                                         userData={{
                                             name: targetProfile?.display_name || targetProfile?.full_name || authProfile?.display_name || 'Student',
-                                            exam: effectiveExamId || 'General',
+                                            exam: examShort(examObj?.name), scoring: examObj?.scoring,
                                             stats: {
                                                 ...stats,
                                                 rank: rank,

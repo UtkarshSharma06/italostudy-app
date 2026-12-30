@@ -1,4 +1,5 @@
-import { useState, useEffect, memo } from 'react';
+import { usePlanAccess } from '@/hooks/usePlanAccess';
+import { useState, useEffect, useRef, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
@@ -67,6 +68,10 @@ export default function History() {
   const { user, profile, loading } = useAuth();
   const { activeExam, allExams } = useExam();
   const { openPricingModal } = usePricing();
+  const { hasPremiumAccess } = usePlanAccess();
+  const onFree = profile?.selected_plan === 'explorer' && !hasPremiumAccess;
+  const freeRef = useRef(onFree);
+  freeRef.current = onFree;
   const navigate = useNavigate();
   const [tests, setTests] = useState<TestResult[]>([]);
   const isIELTS = activeExam?.id === 'ielts-academic';
@@ -92,7 +97,7 @@ export default function History() {
       setReady(false);
       fetchTests().finally(() => setReady(true));
     }
-  }, [user, activeExam?.id]);
+  }, [user, activeExam?.id, onFree]);
 
   const fetchTests = async () => {
     if (!activeExam?.id) return;
@@ -324,7 +329,7 @@ export default function History() {
     const finalTests = [...practicePool, ...mockPool].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     // Apply Free Tier Limitation on top if needed
-    const isExplorer = profile?.selected_plan === 'explorer';
+    const isExplorer = freeRef.current;
     if (isExplorer) {
       if (isIELTS) {
         const reading = finalTests.filter(t => t.type === 'Reading').slice(0, 2);
@@ -360,7 +365,7 @@ export default function History() {
   return (
     <Layout>
       <DeskHistory loading={loading || !ready} ielts={isIELTS} tab={activeTab} setTab={setActiveTab} practice={practiceTests} mocks={officialTests}
-        other={part ? tests.filter(t => t.type === part) : tests.filter(t => t.is_full_mock)} open={openResult} limited={profile?.selected_plan === 'explorer' && tests.length > 0} upgrade={openPricingModal} />
+        other={part ? tests.filter(t => t.type === part) : tests.filter(t => t.is_full_mock)} open={openResult} limited={onFree && tests.length > 0} upgrade={openPricingModal} />
     </Layout>
   );
 }

@@ -1,3 +1,4 @@
+import { usePlanProfile } from '@/hooks/usePlanAccess';
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { isDesk } from '@/desk/on';
 import { CourseShelf } from '@/desk/widgets';
@@ -34,6 +35,7 @@ export const DynamicCourseAd = ({
     const { formatPrice } = useCurrency();
     const navigate = useNavigate();
     const { user, profile } = useAuth() as any;
+    const planProfile = usePlanProfile();
     const { config } = usePricing();
     const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
 
@@ -224,7 +226,7 @@ export const DynamicCourseAd = ({
     if (APP_UI) {
         return (
             <Strip wide title="Recommended courses" onAll={() => navigate('/courses')} cards={adCourses.map((course: any) => {
-                const owned = enrolledCourseIds.has(course.id) || getPlanCourseEntitlement(profile, config, course.id).covered;
+                const owned = enrolledCourseIds.has(course.id) || getPlanCourseEntitlement(planProfile, config, course.id).covered;
                 const price = course.discount_price_eur > 0 && course.discount_price_eur < course.price_eur ? course.discount_price_eur : course.price_eur;
                 return {
                     key: course.id, img: course.thumbnail_url, title: course.title, onClick: () => navigate(`/courses/${course.id}`),
@@ -239,7 +241,7 @@ export const DynamicCourseAd = ({
     if (!APP_UI && isDesk()) {
         return (
             <CourseShelf onAll={() => navigate('/courses')} items={adCourses.map((course: any) => {
-                const owned = enrolledCourseIds.has(course.id) || getPlanCourseEntitlement(profile, config, course.id).covered;
+                const owned = enrolledCourseIds.has(course.id) || getPlanCourseEntitlement(planProfile, config, course.id).covered;
                 const soon = isComingSoon(course.launch_date);
                 const price = course.discount_price_eur > 0 && course.discount_price_eur < course.price_eur ? course.discount_price_eur : course.price_eur;
                 const open = () => navigate(`/courses/${course.id}`);
@@ -340,7 +342,7 @@ export const DynamicCourseAd = ({
                 >
                     {adCourses.map((course: any) => {
                         const comingSoon = isComingSoon(course.launch_date);
-                        const isOwned = enrolledCourseIds.has(course.id) || getPlanCourseEntitlement(profile, config, course.id).covered;
+                        const isOwned = enrolledCourseIds.has(course.id) || getPlanCourseEntitlement(planProfile, config, course.id).covered;
                         const alreadyPreRegistered = preRegistered[course.id];
                         const isRegistering = preRegistering[course.id];
 

@@ -1,3 +1,4 @@
+import { usePlanProfile } from '@/hooks/usePlanAccess';
 import { APP_UI, PLANS_ENABLED, PLAY_BILLING, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { courseProduct, loadPlayPrices } from '@/lib/playBilling';
 import { isDesk } from '@/desk/on';
@@ -61,6 +62,7 @@ type TabType = typeof TABS[number];
 
 export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }) {
     const { user, profile } = useAuth() as any;
+    const planProfile = usePlanProfile();
     const { activeExam, allExams } = useExam();
     const [courses, setCourses] = useState<Course[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -75,7 +77,7 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
 
     useEffect(() => {
         fetchCourses();
-    }, [user?.id, activeExam?.id, profile?.selected_plan, profile?.subscription_expiry_date, config?.plans]);
+    }, [user?.id, activeExam?.id, planProfile?.selected_plan, profile?.subscription_expiry_date, config?.plans]);
 
     const fetchCourses = async () => {
         setIsLoading(true);
@@ -123,7 +125,7 @@ export default function Courses({ isMobileLayout }: { isMobileLayout?: boolean }
 
                 // Apply to list (direct enrollments + active plan entitlements such as Global Plus)
                 courseList.forEach(c => {
-                    const planEnt = getPlanCourseEntitlement(profile, config, c.id);
+                    const planEnt = getPlanCourseEntitlement(planProfile, config, c.id);
                     if (enrollMap[c.id]) {
                         c.enrolled = true;
                         c.expires_at = enrollMap[c.id];

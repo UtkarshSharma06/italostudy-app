@@ -472,7 +472,7 @@ export default function MobileSettings() {
                 {
                     icon: CreditCard,
                     label: t('settings.subscription'),
-                    sub: profile?.selected_plan === 'global' ? 'Global Admission Plan' :
+                    sub: profile?.selected_plan === 'global_plus' ? 'Global Plus' : profile?.selected_plan === 'global' ? 'Global Admission Plan' :
                         profile?.selected_plan === 'pro' ? 'Exam Prep Plan' :
                             profile?.selected_plan === 'elite' ? 'Global Admission Plan' :
                                 profile?.selected_plan === 'explorer' ? 'Explorer Plan' : "Free Tier",

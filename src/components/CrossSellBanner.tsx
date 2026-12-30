@@ -7,6 +7,8 @@
  * - Course buyer, no subscription   → subscription upsell with UPGRADE15
  * - Has both                        → nothing
  */
+import { usePlanProfile } from '@/hooks/usePlanAccess';
+import { hasGlobalPlan } from '@/lib/plan';
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { isDesk } from '@/desk/on';
 import { Offer as DeskOffer } from '@/desk/widgets';
@@ -49,7 +51,7 @@ function isCourseLaunched(course: Course): boolean {
 function isSubscriptionActive(profile: any): boolean {
     if (!profile) return false;
     const tier = profile.subscription_tier;
-    if (!tier || tier === 'explorer' || tier === 'free') return false;
+    if (!hasGlobalPlan(profile) && (!tier || tier === 'explorer' || tier === 'free')) return false;
     const expiry = profile.subscription_expiry_date;
     if (!expiry) return true; // no expiry = lifetime
     return new Date(expiry) > new Date();
@@ -59,6 +61,7 @@ export default function CrossSellBanner({ variant = 'banner', onUpgradeClick }: 
     if (!PURCHASES_ENABLED) return null;
 
     const { user, profile } = useAuth() as any;
+    const planProfile = usePlanProfile();
     const navigate = useNavigate();
     const [dismissed, setDismissed] = useState(false);
     const [copied, setCopied] = useState(false);
@@ -77,7 +80,7 @@ export default function CrossSellBanner({ variant = 'banner', onUpgradeClick }: 
             const hasSub = isSubscriptionActive(profile);
 
             // Check if user owns any course OR has a plan covering all courses (e.g. Global Plus)
-            const planIncludesCourses = getPlanCourseEntitlement(profile, config).covered;
+            const planIncludesCourses = getPlanCourseEntitlement(planProfile, config).covered;
             const { data: txns } = await (supabase as any)
                 .from('course_transactions')
                 .select('id')

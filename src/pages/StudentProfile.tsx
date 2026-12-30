@@ -1,3 +1,4 @@
+import { hasGlobalPlan } from '@/lib/plan';
 import { APP_UI } from '@/lib/nativeApp';
 import { Profile } from '@/app-ui/account';
 import { StudentPage } from '@/desk/account';
@@ -175,7 +176,7 @@ export default function StudentProfile({ hideLayout = false }: { hideLayout?: bo
                     {/* Avatar Section */}
                     <div className="w-32 h-32 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 p-1 shadow-2xl relative shrink-0">
                         <div className="absolute -top-2 left-1/2 -translate-x-1/2 bg-slate-900 dark:bg-indigo-600 text-white text-[7px] font-black px-4 py-2 rounded-full uppercase tracking-[0.2em] border-2 border-white dark:border-slate-900 shadow-xl z-30 whitespace-nowrap">
-                            {profileData.plan === 'elite' ? 'Global Admission Plan' : profileData.plan === 'pro' ? 'Exam Prep Plan' : 'Explorer'}
+                            {/plus/i.test(profileData.plan) ? 'Global Plus' : hasGlobalPlan({ selected_plan: profileData.plan }) ? 'Global Admission Plan' : profileData.plan === 'pro' ? 'Exam Prep Plan' : 'Explorer'}
                         </div>
                         <div className="w-full h-full rounded-full bg-white dark:bg-slate-900 flex items-center justify-center overflow-hidden border-2 border-white dark:border-slate-900 shadow-inner">
                             {profileData.avatar_url && !hasError ? (

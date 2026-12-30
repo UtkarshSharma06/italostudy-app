@@ -1,3 +1,4 @@
+import { hasGlobalPlan } from '@/lib/plan';
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +32,7 @@ export default function ConciergeApply() {
             const currentProfile = (profile as any);
 
             if (currentProfile?.role === 'admin' || currentProfile?.role === 'sub_admin' || currentProfile?.role === 'consultant' || currentProfile?.is_consultant ||
-                currentProfile?.subscription_tier === 'global' || currentProfile?.selected_plan === 'global') {
+                hasGlobalPlan(currentProfile)) {
                 return;
             }
 
@@ -44,7 +45,7 @@ export default function ConciergeApply() {
                     .single();
 
                 if (freshProfile?.role === 'admin' || freshProfile?.role === 'sub_admin' || freshProfile?.role === 'consultant' || freshProfile?.is_consultant ||
-                    freshProfile?.subscription_tier === 'global' || freshProfile?.selected_plan === 'global') {
+                    hasGlobalPlan(freshProfile)) {
                     return;
                 }
 

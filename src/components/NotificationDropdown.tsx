@@ -1,3 +1,4 @@
+import { hasGlobalPlan } from '@/lib/plan';
 import { isDesk } from '@/desk/on';
 import { Bell as DeskBell } from '@/desk/popups';
 import { useState, useEffect } from 'react';
@@ -60,8 +61,7 @@ export default function NotificationDropdown() {
         if (!user) return;
 
         // Check if user has Global plan
-        const hasGlobalPlan = profile?.selected_plan?.toLowerCase().includes('global') ||
-            profile?.subscription_tier?.toLowerCase().includes('global');
+        const onGlobal = hasGlobalPlan(profile);
 
         // Fetch active notifications filtered by exam type AND role/plan
         let query = supabase
@@ -83,7 +83,7 @@ export default function NotificationDropdown() {
         const filtered = (notifs || []).filter(n => {
             if (!n.target_role || n.target_role === 'all') return true;
             if (n.target_role === profile?.role) return true;
-            if (n.target_role === 'global') return hasGlobalPlan;
+            if (n.target_role === 'global') return onGlobal;
             return false;
         });
 
@@ -114,8 +114,7 @@ export default function NotificationDropdown() {
         setIsLoadingAll(true);
 
         // Check if user has Global plan
-        const hasGlobalPlan = profile?.selected_plan?.toLowerCase().includes('global') ||
-            profile?.subscription_tier?.toLowerCase().includes('global');
+        const onGlobal = hasGlobalPlan(profile);
 
         let query = supabase
             .from('site_notifications')
@@ -141,7 +140,7 @@ export default function NotificationDropdown() {
         const filtered = (notifs || []).filter(n => {
             if (!n.target_role || n.target_role === 'all') return true;
             if (n.target_role === profile?.role) return true;
-            if (n.target_role === 'global') return hasGlobalPlan;
+            if (n.target_role === 'global') return onGlobal;
             return false;
         });
 

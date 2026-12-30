@@ -1,3 +1,4 @@
+import { hasGlobalPlan } from '@/lib/plan';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -27,11 +28,10 @@ export default function LatestNotificationPopup() {
                         // AND check role/plan targeting
                         const targetRole = newNotif.target_role || 'all';
                         const userRole = profile?.role || 'user';
-                        const hasGlobalPlan = profile?.selected_plan?.toLowerCase().includes('global') ||
-                            profile?.subscription_tier?.toLowerCase().includes('global');
+                        const onGlobal = hasGlobalPlan(profile);
 
                         const isRoleMatch = targetRole === 'all' || targetRole === userRole ||
-                            (targetRole === 'global' && hasGlobalPlan);
+                            (targetRole === 'global' && onGlobal);
                         const isExamMatch = !newNotif.exam_type || newNotif.exam_type === activeExam.id;
 
                         if (newNotif.is_active && isExamMatch && isRoleMatch) {
@@ -52,8 +52,7 @@ export default function LatestNotificationPopup() {
 
         try {
             // Check if user has Global plan
-            const hasGlobalPlan = profile?.selected_plan?.toLowerCase().includes('global') ||
-                profile?.subscription_tier?.toLowerCase().includes('global');
+            const onGlobal = hasGlobalPlan(profile);
 
             // 1. Fetch the latest active notification for this exam AND role
             let query = supabase
@@ -76,7 +75,7 @@ export default function LatestNotificationPopup() {
             const filtered = notifs.filter(n => {
                 if (!n.target_role || n.target_role === 'all') return true;
                 if (n.target_role === profile?.role) return true;
-                if (n.target_role === 'global') return hasGlobalPlan;
+                if (n.target_role === 'global') return onGlobal;
                 return false;
             });
 

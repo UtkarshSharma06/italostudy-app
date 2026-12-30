@@ -1,3 +1,4 @@
+import { usePlanProfile } from '@/hooks/usePlanAccess';
 import { APP_UI, IS_NATIVE_APP, PLAY_BILLING, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { short } from '@/app-ui/pay';
 import { isDesk } from '@/desk/on';
@@ -59,6 +60,7 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
     const { courseId } = useParams<{ courseId: string }>();
     const navigate = useNavigate();
     const { user, profile } = useAuth() as any;
+    const planProfile = usePlanProfile();
     const { allExams } = useExam();
     const { hasAccess, enrollment, isLoading: accessLoading, refetch: refetchAccess } = useCourseAccess(courseId);
 
@@ -82,8 +84,8 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
                         config?.plans.find(p => p.id === 'elite') || 
                         config?.plans.find(p => p.id === 'pro');
     const hasActiveBundleOrCoursePlan =
-        getPlanCourseEntitlement(profile, config, courseId).covered ||
-        profile?.selected_plan === 'global_plus' ||
+        getPlanCourseEntitlement(planProfile, config, courseId).covered ||
+        planProfile?.selected_plan === 'global_plus' ||
         profile?.selected_plan === 'global';
 
     useEffect(() => { if (courseId) fetchCourseData(); }, [courseId]);

@@ -1,3 +1,4 @@
+import { usePlanProfile } from '@/hooks/usePlanAccess';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -54,7 +55,8 @@ interface UseCourseAccessReturn {
 }
 
 export function useCourseAccess(courseId: string | undefined): UseCourseAccessReturn {
-    const { user, profile } = useAuth() as any;
+    const { user } = useAuth() as any;
+    const profile = usePlanProfile();
     const { config } = usePricing();
     const [hasAccess, setHasAccess] = useState(false);
     const [enrollment, setEnrollment] = useState<Enrollment | null>(null);

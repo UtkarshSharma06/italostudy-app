@@ -1,3 +1,4 @@
+import { hasGlobalPlan } from '@/lib/plan';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -47,7 +48,7 @@ export default function SubjectNotes() {
     const [isLoading, setIsLoading] = useState(true);
     const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
-    const isGlobalPlan = profile?.selected_plan === 'global' || profile?.selected_plan === 'global_plus' || profile?.subscription_tier === 'global' || profile?.role === 'admin' || profile?.role === 'sub_admin';
+    const isGlobalPlan = hasGlobalPlan(profile) || profile?.role === 'admin' || profile?.role === 'sub_admin';
 
     useEffect(() => {
         if (subjectId) {

@@ -79,10 +79,7 @@ serve(async (req: Request) => {
         const checkAccess = (profile: any) => {
             if (!profile) return { active: false, msg: "❓ *Unknown User*\n\nYour account is not linked yet. Please start from the website." };
 
-            const isGlobal = profile.selected_plan?.toLowerCase() === 'global' ||
-                profile.selected_plan?.toLowerCase() === 'elite' ||
-                profile.subscription_tier?.toLowerCase() === 'global' ||
-                profile.subscription_tier?.toLowerCase() === 'elite';
+            const isGlobal = /global|plus|elite/i.test(`${profile.selected_plan || ''} ${profile.subscription_tier || ''}`);
 
             const expiryDate = profile.subscription_expiry_date;
             const isExpired = expiryDate ? new Date(expiryDate) < new Date() : false;
@@ -170,10 +167,7 @@ serve(async (req: Request) => {
             }
 
             // Check plan status - Global plan gives full access
-            const isGlobal = profile.subscription_tier?.toLowerCase() === 'global' ||
-                profile.subscription_tier?.toLowerCase() === 'elite' ||
-                profile.selected_plan?.toLowerCase() === 'global' ||
-                profile.selected_plan?.toLowerCase() === 'elite';
+            const isGlobal = /global|plus|elite/i.test(`${profile.selected_plan || ''} ${profile.subscription_tier || ''}`);
 
             if (isGlobal) {
                 await sendTelegramMessage(chatId, `✅ Success! Your ItaloStudy account is linked.\n\n🌟 Plan: Global Admission\n📡 Status: Scanning for seats...\n\nSit back and relax. I'll text you the moment a seat opens up!`);

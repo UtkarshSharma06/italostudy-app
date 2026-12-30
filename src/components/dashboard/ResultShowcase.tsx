@@ -1,3 +1,4 @@
+import { usePlanProfile } from '@/hooks/usePlanAccess';
 import { isDesk } from '@/desk/on';
 import { Modal } from '@/desk/kit';
 import { WatchNext } from '@/desk/widgets';
@@ -49,6 +50,7 @@ export const ResultShowcase = memo(({
     topic,
 }: Props) => {
     const { profile } = useAuth() as any;
+    const planProfile = usePlanProfile();
     const { config } = usePricing();
     const [videos, setVideos] = useState<ShowcaseVideo[]>([]);
     const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
@@ -203,7 +205,7 @@ export const ResultShowcase = memo(({
     if (isLoading || videos.length === 0) return null;
 
     if (APP_UI) {
-        const cards = videos.map((video) => ({ video, open: !video.course_id || enrolledCourseIds.has(video.course_id) || getPlanCourseEntitlement(profile, config, video.course_id).covered || Boolean(video.is_preview) }))
+        const cards = videos.map((video) => ({ video, open: !video.course_id || enrolledCourseIds.has(video.course_id) || getPlanCourseEntitlement(planProfile, config, video.course_id).covered || Boolean(video.is_preview) }))
             .filter((x) => PURCHASES_ENABLED || x.open);
         if (cards.length === 0) return null;
         return (
@@ -223,7 +225,7 @@ export const ResultShowcase = memo(({
     }
 
     if (isDesk()) {
-        const open = (v: ShowcaseVideo) => !v.course_id || enrolledCourseIds.has(v.course_id) || getPlanCourseEntitlement(profile, config, v.course_id).covered || Boolean(v.is_preview);
+        const open = (v: ShowcaseVideo) => !v.course_id || enrolledCourseIds.has(v.course_id) || getPlanCourseEntitlement(planProfile, config, v.course_id).covered || Boolean(v.is_preview);
         const clips = videos.filter((v) => PURCHASES_ENABLED || open(v)).map((v) => ({
             id: v.id, title: v.title, text: v.description, img: v.thumbnail_url || `https://img.youtube.com/vi/${v.youtube_video_id}/hqdefault.jpg`, open: open(v),
             onOpen: () => (open(v) ? setPlayingVideo(v) : navigate(`/courses/${v.course_id}/checkout`)),
@@ -274,7 +276,7 @@ export const ResultShowcase = memo(({
             <div className="overflow-hidden" ref={emblaRef}>
                 <div className="flex gap-3">
                     {videos.map((video) => {
-                        const isPlanCovered = video.course_id ? getPlanCourseEntitlement(profile, config, video.course_id).covered : false;
+                        const isPlanCovered = video.course_id ? getPlanCourseEntitlement(planProfile, config, video.course_id).covered : false;
                         const isAccessible = video.course_id
                             ? (enrolledCourseIds.has(video.course_id) || isPlanCovered || video.is_preview)
                             : true;

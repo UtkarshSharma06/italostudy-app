@@ -1,3 +1,4 @@
+import { hasGlobalPlan } from '@/lib/plan';
 import { PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { useEffect, useState } from "react";
 import { Plus, Hash, Users, Search, MoreVertical, Pencil, Trash, Sparkles, Zap, Shield, ArrowRight, Pin } from "lucide-react";
@@ -393,7 +394,7 @@ export function CommunitySidebar({ activeCommunityId, onSelectCommunity }: Commu
     };
 
     const handleCreateButton = () => {
-        const canCreate = ['elite', 'global', 'admin', 'sub_admin', 'consultant'].includes(profile?.subscription_tier || profile?.role) || profile?.is_consultant;
+        const canCreate = hasGlobalPlan(profile) || ['admin', 'sub_admin', 'consultant'].includes(profile?.role) || profile?.is_consultant;
         if (isPrivate && !canCreate) {
             toast({ title: "Restricted", description: "Only Elite & Global users can create private communities.", variant: "destructive" });
             return;
@@ -425,8 +426,7 @@ export function CommunitySidebar({ activeCommunityId, onSelectCommunity }: Commu
                     <div className="flex gap-2">
                         <Dialog open={isDialogOpen} onOpenChange={(open) => {
                             if (open) {
-                                const tier = profile?.subscription_tier?.toLowerCase();
-                                const isPremium = tier === 'elite' || tier === 'global' || profile?.role === 'admin' || profile?.role === 'sub_admin' || profile?.role === 'consultant' || profile?.is_consultant;
+                                const isPremium = hasGlobalPlan(profile) || profile?.role === 'admin' || profile?.role === 'sub_admin' || profile?.role === 'consultant' || profile?.is_consultant;
                                 if (!isPremium) {
                                     setIsUpgradeDialogOpen(true);
                                     return;
@@ -481,7 +481,7 @@ export function CommunitySidebar({ activeCommunityId, onSelectCommunity }: Commu
                                     </div>
 
                                     {/* Privacy Option for Elite/Global */}
-                                    {(['elite', 'global', 'admin', 'sub_admin', 'consultant'].includes(profile?.subscription_tier?.toLowerCase() || '') || profile?.role === 'admin' || profile?.role === 'sub_admin' || profile?.is_consultant) && (
+                                    {(hasGlobalPlan(profile) || profile?.role === 'admin' || profile?.role === 'sub_admin' || profile?.is_consultant) && (
                                         <div className="flex items-center gap-2">
                                             <input
                                                 type="checkbox"

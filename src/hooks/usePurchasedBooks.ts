@@ -1,3 +1,4 @@
+import { usePlanProfile } from '@/hooks/usePlanAccess';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -13,7 +14,8 @@ export interface PurchasedBookItem {
 }
 
 export function usePurchasedBooks() {
-    const { user, profile } = useAuth() as any;
+    const { user } = useAuth() as any;
+    const profile = usePlanProfile();
     const { config } = usePricing();
     const [books, setBooks] = useState<PurchasedBookItem[]>([]);
     const [isLoading, setIsLoading] = useState(false);

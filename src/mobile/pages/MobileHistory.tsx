@@ -1,6 +1,7 @@
+import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { HistoryList } from '@/app-ui/mocks';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
@@ -28,6 +29,10 @@ export default function MobileHistory() {
     const { user, profile, loading } = useAuth();
     const { activeExam, allExams } = useExam();
     const { openPricingModal } = usePricing();
+    const { hasPremiumAccess } = usePlanAccess();
+    const onFree = profile?.selected_plan === 'explorer' && !hasPremiumAccess;
+    const freeRef = useRef(onFree);
+    freeRef.current = onFree;
     const navigate = useNavigate();
     const [tests, setTests] = useState<any[]>([]);
     const isIELTS = activeExam?.id === 'ielts-academic';
@@ -44,7 +49,7 @@ export default function MobileHistory() {
 
     useEffect(() => {
         if (user && activeExam) fetchTests();
-    }, [user, activeExam?.id]);
+    }, [user, activeExam?.id, onFree]);
 
     const fetchTests = async () => {
         if (!activeExam?.id) return;
@@ -210,7 +215,7 @@ export default function MobileHistory() {
         const mockPool = dedupedMocks;
         const finalUnified = [...practicePool, ...mockPool].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-        const isExplorer = profile?.selected_plan === 'explorer';
+        const isExplorer = freeRef.current;
         if (isExplorer) {
             if (isIELTS) {
                 const reading = finalUnified.filter(t => t.type === 'Reading').slice(0, 2);
@@ -272,7 +277,7 @@ export default function MobileHistory() {
                     subjects={activeTab === 'practice' && !isIELTS ? uniqueSubjects : []} subject={selectedSubject} setSubject={(sub) => { setSelectedSubject(sub); setPage(0); }}
                     stats={{ done: totalCompleted, score: avgScore, time: totalTimeStr, mocks: totalMocks }} tests={pagedTests}
                     onOpen={(test) => navigate(test.is_full_mock ? `/mobile/mock-results/${test.id}` : (test.is_manual ? `/mobile/${test.type.toLowerCase()}/results/${test.id}` : `/mobile/results/${test.id}`))}
-                    page={page} pages={totalPages} setPage={setPage} limited={profile?.selected_plan === 'explorer'} upgrade={openPricingModal}
+                    page={page} pages={totalPages} setPage={setPage} limited={onFree} upgrade={openPricingModal}
                 />
             </MobileLayout>
         );
@@ -472,7 +477,7 @@ export default function MobileHistory() {
                 )}
 
                 {/* Pagination Controls */}
-                {totalPages > 1 && profile?.selected_plan !== 'explorer' && (
+                {totalPages > 1 && !onFree && (
                     <div className="flex items-center justify-between gap-4 mt-8 pb-4">
                         <Button
                             variant="outline"
@@ -497,7 +502,7 @@ export default function MobileHistory() {
                 )}
 
                 {/* Upgrade Banner for Explorer */}
-                {PURCHASES_ENABLED && profile?.selected_plan === 'explorer' && (
+                {PURCHASES_ENABLED && onFree && (
                     <div className="mt-6 p-6 bg-primary rounded-[2.5rem] relative overflow-hidden shadow-2xl shadow-primary/20">
                         <div className="absolute top-0 right-0 p-4 opacity-10"><Sparkles className="w-20 h-20 text-white" /></div>
                         <h3 className="text-white font-black text-lg uppercase tracking-tight relative z-10 leading-tight">Unlock Full Logs</h3>

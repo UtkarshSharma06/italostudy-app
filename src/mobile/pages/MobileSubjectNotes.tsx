@@ -1,3 +1,4 @@
+import { hasGlobalPlan } from '@/lib/plan';
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { SubjectNotes } from '@/app-ui/study';
 import { Skeleton as AppSkeleton } from '@/app-ui/kit';
@@ -48,7 +49,7 @@ export default function MobileSubjectNotes() {
     const [isLoading, setIsLoading] = useState(true);
     const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
-    const isGlobalPlan = profile?.selected_plan === 'global' || profile?.subscription_tier === 'global' || profile?.role === 'admin' || profile?.role === 'sub_admin';
+    const isGlobalPlan = hasGlobalPlan(profile) || profile?.role === 'admin' || profile?.role === 'sub_admin';
 
     useEffect(() => {
         if (subjectId) {

@@ -1,3 +1,4 @@
+import { usePlanProfile } from '@/hooks/usePlanAccess';
 import { APP_UI, IS_NATIVE_APP, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { isDesk } from '@/desk/on';
 import { Lessons } from '@/desk/widgets';
@@ -28,6 +29,7 @@ interface ShowcaseVideo {
 
 export const DashboardShowcase = memo(({ examName, userId }: { examName?: string, userId?: string }) => {
     const { profile } = useAuth() as any;
+    const planProfile = usePlanProfile();
     const { config } = usePricing();
     const [videos, setVideos] = useState<ShowcaseVideo[]>([]);
     const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
@@ -132,7 +134,7 @@ export const DashboardShowcase = memo(({ examName, userId }: { examName?: string
     if (isLoading || videos.length === 0) return null;
 
     if (APP_UI) {
-        const cards = videos.map((video) => ({ video, open: !video.course_id || enrolledCourseIds.has(video.course_id) || getPlanCourseEntitlement(profile, config, video.course_id).covered || Boolean(video.is_preview) }))
+        const cards = videos.map((video) => ({ video, open: !video.course_id || enrolledCourseIds.has(video.course_id) || getPlanCourseEntitlement(planProfile, config, video.course_id).covered || Boolean(video.is_preview) }))
             .filter((x) => PURCHASES_ENABLED || x.open);
         if (cards.length === 0) return null;
         return (
@@ -155,7 +157,7 @@ export const DashboardShowcase = memo(({ examName, userId }: { examName?: string
         return (
             <>
                 <Lessons title="From the video course" clips={videos.map((video) => {
-                    const yours = !video.course_id || enrolledCourseIds.has(video.course_id) || getPlanCourseEntitlement(profile, config, video.course_id).covered;
+                    const yours = !video.course_id || enrolledCourseIds.has(video.course_id) || getPlanCourseEntitlement(planProfile, config, video.course_id).covered;
                     const open = yours || Boolean(video.is_preview);
                     return {
                         id: video.id, title: video.title.replace(/\s+\|\s+/g, ': ').replace(/^lecture/, 'Lecture'), text: video.description, open,
@@ -197,7 +199,7 @@ export const DashboardShowcase = memo(({ examName, userId }: { examName?: string
                 <div className="flex gap-4">
                     {videos.map((video) => {
                         // A video is accessible if enrolled, covered by active plan, or marked as free preview
-                        const isPlanCovered = video.course_id ? getPlanCourseEntitlement(profile, config, video.course_id).covered : false;
+                        const isPlanCovered = video.course_id ? getPlanCourseEntitlement(planProfile, config, video.course_id).covered : false;
                         const isEnrolled = video.course_id ? (enrolledCourseIds.has(video.course_id) || isPlanCovered || video.is_preview) : true;
                         if (!PURCHASES_ENABLED && !isEnrolled) return null;
                         

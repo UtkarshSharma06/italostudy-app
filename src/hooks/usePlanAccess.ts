@@ -1,6 +1,6 @@
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { usePricing } from "@/context/PricingContext";
 
 // Module-level cache to de-duplicate simultaneous hook calls and cache across page loads
@@ -36,11 +36,9 @@ export function usePlanAccess() {
 
     // 'free' and 'initiate' are DB-level values that map to the Explorer/free tier
     const FREE_TIERS = ['free', 'initiate', 'explorer', ''];
-    const isExplorer = (normPlan === 'explorer' || normPlan === 'free' || FREE_TIERS.includes(tier)) && !hasPlusTxn;
     const isPro = normPlan === 'pro'; // Legacy check
     // Only treat as elite/global if tier is explicitly premium (not free/initiate)
     const isElite = (normPlan === 'global' || normPlan === 'global_plus' || normPlan.includes('plus') || tier === 'elite' || tier === 'global' || tier.includes('plus')) && !FREE_TIERS.includes(tier);
-    const isGlobal = (tier === 'global' || normPlan === 'global_plus' || normPlan.includes('plus')) && !FREE_TIERS.includes(tier);
     const isAdmin = profile?.role === 'admin';
 
     // Subscription Expiry Check
@@ -70,6 +68,10 @@ export function usePlanAccess() {
         isPlusPlanConfig;
 
     const isGlobalPlus = Boolean((isProfilePlus || hasPlusTxn) && !isSubscriptionExpired);
+
+    // Global Plus is Global with more in it, whatever the tier column says.
+    const isGlobal = isGlobalPlus || ((tier === 'global' || normPlan.includes('plus')) && !FREE_TIERS.includes(tier));
+    const isExplorer = (normPlan === 'explorer' || normPlan === 'free' || FREE_TIERS.includes(tier)) && !isGlobalPlus;
 
     // Fallback check on completed Plus transactions in case an older checkout wrote 'global' on profile
     useEffect(() => {
@@ -244,7 +246,7 @@ export function usePlanAccess() {
     };
 
     // Simplified check for "Restricted" plans (Explorer, Free, Initiate)
-    const isRestrictedPlan = isExplorer || tier === 'initiate' || tier === 'free';
+    const isRestrictedPlan = !hasPremiumAccess && (isExplorer || tier === 'initiate' || tier === 'free');
 
     // Generic Access Check
     const checkAccess = (feature: 'practice' | 'explanations' | 'mocks' | 'chat', subject?: string): boolean => {
@@ -308,4 +310,11 @@ export function usePlanAccess() {
         openPricingModal,
         refreshLimit: fetchUsageData
     };
+}
+
+/** The profile with the plan the student really has: an older checkout could save a Global Plus purchase as plain Global. */
+export function usePlanProfile() {
+    const { profile } = useAuth() as any;
+    const { isGlobalPlus } = usePlanAccess();
+    return useMemo(() => (profile && isGlobalPlus && !/plus/i.test(profile.selected_plan || '') ? { ...profile, selected_plan: 'global_plus' } : profile), [profile, isGlobalPlus]);
 }

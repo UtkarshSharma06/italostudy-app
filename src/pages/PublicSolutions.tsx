@@ -1,3 +1,4 @@
+import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { isDesk } from '@/desk/on';
 import { Btn as DeskBtn } from '@/desk/kit';
 import { Notice, Opening, SolutionPage } from '@/desk/test';
@@ -61,6 +62,7 @@ export default function PublicSolutions() {
     const [activeTab, setActiveTab] = useState<'quest' | 'passage'>('passage');
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
     const [isShared, setIsShared] = useState(false);
+    const { hasPremiumAccess } = usePlanAccess();
     const [pendingUpgrade, setPendingUpgrade] = useState(false);
 
     useEffect(() => {
@@ -120,11 +122,11 @@ export default function PublicSolutions() {
     useEffect(() => {
         if (pendingUpgrade && user && profile) {
             setPendingUpgrade(false);
-            if (profile.selected_plan !== 'global' && profile.selected_plan !== 'premium') {
+            if (!hasPremiumAccess && profile.selected_plan !== 'global' && profile.selected_plan !== 'premium') {
                 openPricingModal();
             }
         }
-    }, [user, profile, pendingUpgrade, openPricingModal]);
+    }, [user, profile, pendingUpgrade, openPricingModal, hasPremiumAccess]);
 
     const handleAttemptMock = () => {
         navigate(`/waiting-room/${sessionId}`);
@@ -195,7 +197,7 @@ export default function PublicSolutions() {
     }
 
     if (APP_UI) {
-        const included = Boolean(user && profile && (profile.selected_plan === 'global' || profile.selected_plan === 'premium'));
+        const included = Boolean(user && profile && (hasPremiumAccess || profile.selected_plan === 'global' || profile.selected_plan === 'premium'));
         return (
             <SolutionScreen
                 title={`Question ${currentIndex + 1}`} onClose={() => navigate(-1)} q={currentQuestion}
@@ -217,7 +219,7 @@ export default function PublicSolutions() {
     }
 
     if (isDesk()) {
-        const included = Boolean(user && profile && (profile.selected_plan === 'global' || profile.selected_plan === 'premium'));
+        const included = Boolean(user && profile && (hasPremiumAccess || profile.selected_plan === 'global' || profile.selected_plan === 'premium'));
         return (
             <SolutionPage title={session.title} onClose={() => navigate(-1)} number={currentIndex + 1} q={currentQuestion}
                 filter={<><DeskBtn q sm onClick={handleShare}>{isShared ? 'Link copied' : 'Share'}</DeskBtn><DeskBtn sm onClick={handleAttemptMock}>Take this mock</DeskBtn></>}
@@ -533,7 +535,7 @@ export default function PublicSolutions() {
                                                     <p className="text-[10px] text-slate-400 mt-1">Verified Expert Walkthrough</p>
                                                 </div>
                                             </div>
-                                            {!(user && profile && (profile.selected_plan === 'global' || profile.selected_plan === 'premium')) && (
+                                            {!(user && profile && (hasPremiumAccess || profile.selected_plan === 'global' || profile.selected_plan === 'premium')) && (
                                                 <div className="flex items-center gap-2 px-3 py-1.5 bg-rose-50 text-rose-600 rounded-full text-[10px] font-black uppercase tracking-widest">
                                                     <Lock size={12} />
                                                     <span>{PURCHASES_ENABLED ? 'Premium' : 'Locked'}</span>
@@ -543,10 +545,10 @@ export default function PublicSolutions() {
 
                                         <div className={cn(
                                             "relative p-5 lg:p-8 bg-white border border-indigo-100 shadow-xl shadow-indigo-600/5 rounded-2xl lg:rounded-3xl overflow-hidden group",
-                                            !(user && profile && (profile.selected_plan === 'global' || profile.selected_plan === 'premium')) && "min-h-[320px]"
+                                            !(user && profile && (hasPremiumAccess || profile.selected_plan === 'global' || profile.selected_plan === 'premium')) && "min-h-[320px]"
                                         )}>
                                             {/* Gated Content Blur Overlay */}
-                                            {!(user && profile && (profile.selected_plan === 'global' || profile.selected_plan === 'premium')) && (
+                                            {!(user && profile && (hasPremiumAccess || profile.selected_plan === 'global' || profile.selected_plan === 'premium')) && (
                                                 <div className="absolute inset-0 z-10 backdrop-blur-[6px] bg-white/40 flex flex-col items-center justify-center opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity duration-300">
                                                     <div className="bg-white p-6 rounded-3xl shadow-2xl border border-slate-100 text-center max-w-sm mx-4 transform translate-y-0 lg:translate-y-4 lg:group-hover:translate-y-0 transition-transform duration-300">
                                                         <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -578,9 +580,9 @@ export default function PublicSolutions() {
                                                 </div>
                                             )}
                                             
-                                            <div className={cn("transition-all duration-300", !(user && profile && (profile.selected_plan === 'global' || profile.selected_plan === 'premium')) && "blur-[4px] select-none opacity-50")}>
+                                            <div className={cn("transition-all duration-300", !(user && profile && (hasPremiumAccess || profile.selected_plan === 'global' || profile.selected_plan === 'premium')) && "blur-[4px] select-none opacity-50")}>
                                                 <MathText 
-                                                    content={(user && profile && (profile.selected_plan === 'global' || profile.selected_plan === 'premium'))
+                                                    content={(user && profile && (hasPremiumAccess || profile.selected_plan === 'global' || profile.selected_plan === 'premium'))
                                                         ? (currentQuestion.explanation || "No expert explanation provided for this question yet.")
                                                         : !PURCHASES_ENABLED ? "The step-by-step explanation for this question." : "This is a comprehensive premium explanation that breaks down the logic, formulas, and reasoning step-by-step. Upgrading to the Global or Premium plan unlocks all expert walkthroughs to ensure you fully understand the concepts."} 
                                                     className="text-sm sm:text-base lg:text-lg leading-[1.6] text-slate-700 prose prose-indigo max-w-none" 

@@ -32,7 +32,7 @@ export default function ExitIntentPopup({
     const [timeLeft, setTimeLeft] = useState({ h: 0, m: 29, s: 59 });
     const triggered = useRef(false);
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-    const { isGlobal } = usePlanAccess();
+    const { hasPremiumAccess } = usePlanAccess();
     const navigate = useNavigate();
 
     // Check if already dismissed recently
@@ -41,7 +41,7 @@ export default function ExitIntentPopup({
     }, []);
 
     const show = useCallback(() => {
-        if (triggered.current || isDismissed() || isGlobal) return;
+        if (triggered.current || isDismissed() || hasPremiumAccess) return;
         triggered.current = true;
         setIsVisible(true);
         // Countdown timer (30 mins)
@@ -52,7 +52,7 @@ export default function ExitIntentPopup({
             else if (h > 0) { h--; m = 59; s = 59; }
             setTimeLeft({ h, m, s });
         }, 1000);
-    }, [isDismissed, isGlobal]);
+    }, [isDismissed, hasPremiumAccess]);
 
     const dismiss = useCallback(() => {
         setIsVisible(false);

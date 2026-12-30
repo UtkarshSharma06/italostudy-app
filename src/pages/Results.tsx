@@ -1,3 +1,4 @@
+import { examShort } from '@/desk/shop';
 import { isDesk } from '@/desk/on';
 import { Btn } from '@/desk/kit';
 import { MockResult, PracticeResult } from '@/desk/practice';
@@ -134,7 +135,7 @@ function ScoreRing({ score, max, color = '#6366f1' }: { score: number; max: numb
 export default function Results({ hideLayout = false }: { hideLayout?: boolean }) {
   const { testId, id } = useParams<{ testId?: string; id?: string }>();
   const effectiveTestId = testId || id;
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const navigate = useNavigate();
   const { activeExam, allExams } = useExam();
   const { toast } = useToast();
@@ -150,6 +151,8 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
   const [activeTab, setActiveTab] = useState<'summary' | 'leaderboard'>('summary');
   const [showSolutions, setShowSolutions] = useState(() => new URLSearchParams(window.location.search).has('solutions'));
   const [canViewExplanations, setCanViewExplanations] = useState(false);
+  const premiumRef = useRef(hasPremiumAccess);
+  premiumRef.current = hasPremiumAccess;
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -187,6 +190,20 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
     interval = setInterval(fetchRankings, 30000);
     return () => { if (interval) clearInterval(interval); };
   }, [test, user]);
+
+  // The plan can be known a moment after the questions: bring the explanations in then.
+  useEffect(() => {
+    if (!hasPremiumAccess || !effectiveTestId || !questions.length) return;
+    setCanViewExplanations(true);
+    if (questions.some((q) => q.explanation !== undefined)) return;
+    let live = true;
+    (supabase as any).from('questions').select('id, explanation').eq('test_id', effectiveTestId).then(({ data }: any) => {
+      if (!live || !data?.length) return;
+      const text = new Map(data.map((d: any) => [d.id, d.explanation]));
+      setQuestions((all) => all.map((q) => ({ ...q, explanation: (text.get(q.id) as string) ?? null })));
+    });
+    return () => { live = false; };
+  }, [hasPremiumAccess, effectiveTestId, questions]);
 
   // checkExpertAccess logic moved into fetchResults to ensure it runs before fetching questions
   // to properly gate the data fetch
@@ -368,16 +385,15 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
     setSessionTitle(resolvedTitle);
 
     // ── Security Fix: Check expert access BEFORE fetching questions ──
-    let canViewExpert = false;
+    // The plan decides; the database rule is asked too, because it doesn't know every plan by name.
+    let canViewExpert = premiumRef.current;
     if (user) {
       const { data: expertData } = await (supabase as any).rpc('can_view_expert_explanations', { user_uuid: user.id });
       if (expertData && expertData.length > 0) {
-        canViewExpert = expertData[0].allowed;
-        setCanViewExplanations(canViewExpert); // Sync state for UI to use
+        canViewExpert = canViewExpert || Boolean(expertData[0].allowed);
       }
-    } else {
-      setCanViewExplanations(false);
     }
+    setCanViewExplanations(canViewExpert); // Sync state for UI to use
 
     // Only fetch explanation if the user actually has access. 
     // This prevents free users from seeing explanations via React DevTools.
@@ -620,19 +636,23 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
   const topperEntry = rankings?.leaderboard?.[0];
 
   const handleDownloadReport = async () => {
-    await generateResultReportPDF({
-      test,
-      sessionTitle,
-      user,
-      marksObtained: marksObtained as number,
-      maxMarks,
-      accuracy,
-      completedPct,
-      rankings,
-      avgData,
-      sectionPerf,
-      isSessionLive,
+    const topics = new Map<string, { name: string; right: number; total: number }>();
+    questions.forEach(q => {
+      const name = q.topic || q.section_name || q.subject || 'General', t = topics.get(name) || { name, right: 0, total: 0 };
+      topics.set(name, { name, right: t.right + (q.user_answer === q.correct_index ? 1 : 0), total: t.total + 1 });
     });
+    try {
+      await generateResultReportPDF({
+        test, sessionTitle, user, rankings, avgData, sectionPerf, testConfig, accuracy, maxMarks,
+        name: profile?.display_name || user?.user_metadata?.display_name || 'Student',
+        exam: examShort(testConfig?.name),
+        marksObtained: marksObtained as number, topics: [...topics.values()],
+        marks: questions.map(q => q.user_answer === null ? 'skip' : q.user_answer === q.correct_index ? 'right' : 'wrong'),
+      });
+    } catch (error) {
+      console.error('Result PDF:', error);
+      toast({ title: 'The PDF didn’t work', description: 'Check your connection and try again.', variant: 'destructive' });
+    }
   };
 
   // ── Section-wise performance ──────────────────────────────────────────────────

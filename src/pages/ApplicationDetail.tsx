@@ -1,4 +1,5 @@
 
+import { hasGlobalPlan } from '@/lib/plan';
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,7 +28,7 @@ export default function ApplicationDetail() {
             try {
                 const { data: profile } = await supabase
                     .from('profiles')
-                    .select('subscription_tier, role, is_consultant')
+                    .select('subscription_tier, selected_plan, role, is_consultant')
                     .eq('id', user.id)
                     .single();
 
@@ -37,7 +38,7 @@ export default function ApplicationDetail() {
                 }
 
                 // Redirect non-Global users to upgrade page
-                if (profile?.subscription_tier !== 'global') {
+                if (!hasGlobalPlan(profile)) {
                     navigate('/apply-university/upgrade');
                 }
             } catch (error) {

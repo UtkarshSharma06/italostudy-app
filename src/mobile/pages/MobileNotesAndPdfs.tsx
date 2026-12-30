@@ -1,3 +1,4 @@
+import { hasGlobalPlan } from '@/lib/plan';
 import { APP_UI } from '@/lib/nativeApp';
 import { Notes } from '@/app-ui/study';
 import { useState, useEffect } from 'react';
@@ -60,7 +61,7 @@ export default function MobileNotesAndPdfs() {
     const [searchQuery, setSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(true);
 
-    const isGlobalPlan = profile?.selected_plan === 'global' || profile?.subscription_tier === 'global' || profile?.role === 'admin' || profile?.role === 'sub_admin';
+    const isGlobalPlan = hasGlobalPlan(profile) || profile?.role === 'admin' || profile?.role === 'sub_admin';
 
     useEffect(() => {
         fetchData();

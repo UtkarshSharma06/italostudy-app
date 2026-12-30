@@ -12,7 +12,8 @@ import { DynamicStoreAd } from '@/components/store/DynamicStoreAd';
 import { DynamicCourseAd } from '@/components/store/DynamicCourseAd';
 import { Avatar, Btn, H2, Icon, IconBtn, Lk, Meter, Nums, Page, Row, Section, Seg, clock, cx, day, plural, type IconName } from './kit';
 import { SubjectIcon } from './SubjectIcon';
-import { bookName, examShort, firstLine, isSoon, openStore, picture, useShop } from './shop';
+import { BookTurner } from './BookTurner';
+import { bookName, examShort, isSoon, openStore, picture, useShop } from './shop';
 import './home.css';
 
 interface Student { id: string; display_name: string; total_score: number; avatar_url?: string | null }
@@ -84,7 +85,15 @@ export function DeskHome(p: Props) {
   const small = subject?.split(/ & | and | on |,/)[0].toLowerCase();
   const goal = Math.max(5, t.count);
   const book = shop.bookFor(p.weakest?.solved ? p.weakest.subject : subject);
-  const ownBook = shop.has(book);
+  /* The book for the weakest subject first, then the ones the student doesn't have yet, textbooks before mock packs. */
+  const isMock = (b: { title: string }) => /mock|test/i.test(b.title);
+  const shelf = [...(book ? [book] : []), ...shop.books.filter((b) => b.id !== book?.id).sort((a, b) => Number(shop.has(a)) - Number(shop.has(b)) || Number(isMock(a)) - Number(isMock(b)))].filter((b) => b.images?.[0]).slice(0, 12);
+  const bookLabel = (b: (typeof shelf)[number]) => {
+    if (shop.has(b)) return 'In your books';
+    const sub = p.mastery.find((x) => x.solved > 0 && shop.bookFor(x.subject)?.id === b.id);
+    if (b.id === book?.id) return p.weakest?.solved ? `${p.weakest.subject}, your lowest subject` : 'For your first weeks';
+    return sub ? `You’re at ${sub.accuracy}%` : b.is_bundle ? 'All in one' : isMock(b) ? 'Mock tests' : 'For the theory';
+  };
   const globalPlan = shop.plan('global');
   const month = globalPlan?.cycles?.find((c) => c.durationUnit === 'months' && c.durationValue === 1);
   const quarter = globalPlan?.cycles?.find((c) => c.durationUnit === 'months' && c.durationValue === 3);
@@ -173,17 +182,8 @@ export function DeskHome(p: Props) {
             <Buy><strong>{bestCost.text}<small>{quarter ? 'for 3 months' : 'a month'}</small></strong><Btn onClick={openPricingModal}>Get {globalPlan!.name}</Btn></Buy>
             {quarter && month && <small>Or {shop.text(month.price, month.regionalPrices)} month by month</small>}
           </div></div>
-        ) : book ? (
-          <div className="dk-card">
-            {book.images?.[0] && <img src={picture(book.images[0], 480)} alt="" />}
-            <div>
-              <p>{ownBook ? 'In your books' : p.weakest?.solved ? `${p.weakest.subject}, your lowest subject` : 'For your first weeks'}</p>
-              <h3>{bookName(book)[0].replace(/^CEnT-S\s*(20\d\d)?\s*/i, '').replace(/ Theory Textbook$/i, ' textbook')}</h3>
-              <p>{firstLine(book.description, 130)}</p>
-              <Buy>{ownBook ? <Btn onClick={() => navigate('/bookstore')}>Open the book</Btn> : <><strong>{shop.price(book)}</strong><Btn onClick={() => openStore(book)}>Buy the book</Btn></>}</Buy>
-              {!ownBook && book.sample_url && <Lk onClick={() => window.open(book.sample_url!, '_blank', 'noopener,noreferrer')}>See a sample</Lk>}
-            </div>
-          </div>
+        ) : shelf.length ? (
+          <BookTurner books={shelf} has={shop.has} price={shop.price} label={bookLabel} />
         ) : (
           <div className="dk-card"><img src="/desk/reasoning-on-texts-and-data.webp" alt="" className="is-art" /><div><p>Mock tests</p><h3>Sit a full {exam}</h3><p>The same number of questions and minutes as the real one.</p><Buy><Btn onClick={() => navigate('/mock-exams')}>See the mocks</Btn></Buy></div></div>
         )}

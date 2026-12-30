@@ -3,6 +3,7 @@ import { ICONS as SHARED } from '@/app-ui/icons';
 /** Line icons for the desktop site, drawn on the same 24 px grid as the app's. */
 export const ICONS = {
   ...SHARED,
+  turn: '<path d="M8 5.500v13l10.500-6.500z"/>',
   target: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.200"/><circle cx="12" cy="12" r=".6"/>',
   book: '<path d="M5 5.500A2 2 0 0 1 7 3.500h12v14H7a2 2 0 0 0-2 2zM5 19.500a2 2 0 0 0 2 1.500h12v-3.500"/>',
   uni: '<path d="M3 9.500L12 4l9 5.500zM5.500 12v5.500M10 12v5.500M14 12v5.500M18.500 12v5.500M3.500 20h17"/>',

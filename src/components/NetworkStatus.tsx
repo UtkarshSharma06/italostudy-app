@@ -1,5 +1,7 @@
 import { APP_UI } from '@/lib/nativeApp';
 import { Offline } from '@/app-ui/speak';
+import { Line } from '@/desk/alone';
+import { isDesk } from '@/desk/on';
 import { useState, useEffect } from 'react';
 import { Wifi } from 'lucide-react';
 
@@ -29,6 +31,8 @@ export default function NetworkStatus() {
     }, []);
 
     if (APP_UI) return <Offline on={!isOnline} back={showReconnected} />;
+
+    if (isDesk()) return !isOnline ? <Line bad>You’re offline. We’ll reconnect by ourselves.</Line> : showReconnected ? <Line>You’re back online</Line> : null;
 
     // Full Screen Offline Animation
     if (!isOnline) {

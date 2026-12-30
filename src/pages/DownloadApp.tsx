@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
+import { isDesk } from '@/desk/on';
+import { GetApp } from '@/desk/getApp';
 
 const lightScreenshots = [
     { id: 'dashboard', url: '/screenshot-dashboard.jpg', title: 'Dashboard' },
@@ -66,6 +68,7 @@ export default function DownloadApp() {
     }, [navigate]);
 
     if (isNative === true) return null;
+    if (isDesk()) return <GetApp />;
     const APK_DOWNLOAD_URL = "https://jyjhpqtqbwtxxgijxetq.supabase.co/storage/v1/object/public/apk-files/italostudy-v1.0.0-release.apk";
     const VIRUSTOTAL_URL = "https://www.virustotal.com/gui/file/ef41264aa0fdf0a9ba3fab15213dcdc4d4715f1ccc58dbb371f686fea6a1c731?nocache=1";
 

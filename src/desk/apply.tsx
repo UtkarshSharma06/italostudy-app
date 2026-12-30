@@ -306,7 +306,7 @@ export function ApplyStatus({ app, docs, upload }: { app: any; docs: any[]; uplo
       <Back to="/apply-university">Apply to university</Back>
       <H1 sub={[g.university_preferences?.find(Boolean), g.intake && intakeName(g.intake)].filter(Boolean).join(', ') || 'University not chosen yet'} right={<Btn q onClick={() => navigate(`/apply-university/apply/${app.id}`)}>Edit the form</Btn>}>{g.major || 'Your application'}</H1>
       <Track status={app.status} />
-      <div className="dk-two dk-st">
+      <div className="dk-two dk-ast">
         <Summary form={app.application_data || {}} />
         <aside>
           {app.status === 'documents_required' && <div className="nd"><b>Your consultant needs a paper</b><p>The message says which one.</p>{upload}</div>}
@@ -330,7 +330,7 @@ export function StaffApplication(p: { app: any; docs: any[]; messages: any[]; te
     <Page>
       <Back onClick={() => navigate(-1)}>Back</Back>
       <H1 sub={<>Now: {tidy(p.app.status)}</>} right={<><Btn danger onClick={() => p.status('rejected')}>Reject</Btn><Btn onClick={() => p.status('accepted')}>Accept</Btn></>}>{`${who.first_name || ''} ${who.last_name || ''}`.trim() || 'Application'}</H1>
-      <div className="dk-two dk-st">
+      <div className="dk-two dk-ast">
         <Summary staff form={p.app.application_data || {}} />
         <aside><H2>Papers</H2>{p.docs.length ? p.docs.map((d) => <Row key={d.id} title={paperName(d.document_type)} sub={d.file_name} right={<IconBtn n="dl" label="Download" onClick={() => p.get(d)} />} />) : <p className="dk-mut">No papers yet.</p>}</aside>
       </div>

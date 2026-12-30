@@ -34,7 +34,6 @@ import { useCurrency } from '@/hooks/useCurrency';
 import { usePricing } from '@/context/PricingContext';
 import { generateInvoice } from '@/utils/invoiceGenerator';
 import { Download, GraduationCap } from 'lucide-react';
-import GlobalPlusUpsell from '@/components/pricing/GlobalPlusUpsell';
 
 export default function Billing() {
     const { user, profile } = useAuth() as any;

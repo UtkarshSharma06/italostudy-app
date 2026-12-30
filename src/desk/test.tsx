@@ -202,6 +202,8 @@ interface SolutionProps {
   onNext?: () => void;
   onBack?: () => void;
   html?: boolean;
+  /** Nobody answered these, so there is nothing to colour. */
+  plain?: boolean;
   children?: ReactNode;
 }
 /** One question with its answer explained. */
@@ -218,7 +220,7 @@ export function SolutionPage(p: SolutionProps) {
           {p.side}
           <h2>Questions</h2>
           <Grid items={p.items} n={4} onPick={p.onPick} />
-          <div className="dk-key"><p><i className="r" />Right</p><p><i className="w" />Wrong</p><p><i />Skipped</p></div>
+          {!p.plain && <div className="dk-key"><p><i className="r" />Right</p><p><i className="w" />Wrong</p><p><i />Skipped</p></div>}
         </div>
         <div ref={mid}>
           {q ? (

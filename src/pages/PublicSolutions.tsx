@@ -1,3 +1,6 @@
+import { isDesk } from '@/desk/on';
+import { Btn as DeskBtn } from '@/desk/kit';
+import { Notice, Opening, SolutionPage } from '@/desk/test';
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { Btn, Cta, IconBtn, Message, Preparing } from '@/app-ui/kit';
 import { Locked } from '@/app-ui/dialogs';
@@ -160,6 +163,7 @@ export default function PublicSolutions() {
     }, [currentIndex]);
 
     if (isLoading && APP_UI) return <Preparing title="Opening the solutions" />;
+    if (isLoading && isDesk()) return <Opening>Opening the solutions</Opening>;
     if (isLoading) {
         return (
             <div className="h-screen bg-slate-50 flex items-center justify-center">
@@ -174,6 +178,7 @@ export default function PublicSolutions() {
     }
 
     if (APP_UI && (!session || questions.length === 0)) return <Message icon="file" title="No solutions here" foot={<Cta><Btn onClick={() => navigate('/')}>Back to home</Btn></Cta>}>They may have been taken down.</Message>;
+    if (isDesk() && (!session || questions.length === 0)) return <Notice title="No solutions here" actions={<DeskBtn onClick={() => navigate('/')}>Home</DeskBtn>}>They may have been taken down, or the link is wrong.</Notice>;
     if (!session || questions.length === 0) {
         return (
             <div className="h-screen flex items-center justify-center bg-white p-6">
@@ -208,6 +213,18 @@ export default function PublicSolutions() {
                     </>
                 }
             />
+        );
+    }
+
+    if (isDesk()) {
+        const included = Boolean(user && profile && (profile.selected_plan === 'global' || profile.selected_plan === 'premium'));
+        return (
+            <SolutionPage title={session.title} onClose={() => navigate(-1)} number={currentIndex + 1} q={currentQuestion}
+                filter={<><DeskBtn q sm onClick={handleShare}>{isShared ? 'Link copied' : 'Share'}</DeskBtn><DeskBtn sm onClick={handleAttemptMock}>Take this mock</DeskBtn></>}
+                items={questions.map((_, i) => ({ index: i, current: i === currentIndex }))} onPick={setCurrentIndex} plain
+                explanation={included ? (currentQuestion.explanation || 'We haven’t written an explanation for this question yet.') : null}
+                lock={<div className="dk-locked"><p>Explanations for every question come with Global. You can still see the right answer.</p><DeskBtn onClick={openPricingModal}>See plans</DeskBtn></div>}
+                onBack={currentIndex > 0 ? () => setCurrentIndex(currentIndex - 1) : undefined} onNext={currentIndex < questions.length - 1 ? () => setCurrentIndex(currentIndex + 1) : undefined} />
         );
     }
 

@@ -5,6 +5,8 @@ import { RefreshCw, AlertTriangle, Home } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Btn, Cta, Message } from '@/app-ui/kit';
 import { APP_UI } from '@/lib/nativeApp';
+import { Alone, AloneBtn } from '@/desk/alone';
+import { isDesk } from '@/desk/on';
 
 interface Props {
   children: ReactNode;
@@ -65,6 +67,14 @@ class GlobalErrorBoundary extends React.Component<Props, State> {
           <Message icon="warn" title="This page didn’t open" foot={<Cta two><Btn soft onClick={() => window.location.href = '/'}>Home</Btn><Btn onClick={this.handleReset}>Try again</Btn></Cta>}>
             Check your internet and try again. We’ve been told about it.
           </Message>
+        );
+      }
+
+      if (isDesk()) {
+        return (
+          <Alone title="This page didn’t open" actions={<><AloneBtn onClick={this.handleReset}>Try again</AloneBtn><AloneBtn soft onClick={() => { window.location.href = '/'; }}>Home</AloneBtn></>}>
+            Check your internet and try again. We’ve been told about it.
+          </Alone>
         );
       }
 

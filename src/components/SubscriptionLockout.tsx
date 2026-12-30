@@ -8,6 +8,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useEffect } from 'react';
 
 import { usePlanAccess } from '@/hooks/usePlanAccess';
+import { Alone, AloneBtn } from '@/desk/alone';
+import { isDesk } from '@/desk/on';
 
 export const SubscriptionLockout = () => {
     const navigate = useNavigate();
@@ -45,6 +47,16 @@ export const SubscriptionLockout = () => {
             });
         }
     };
+
+    if (isDesk()) {
+        return (
+            <Alone over title={isSubscriptionExpired ? 'Your plan has ended' : 'Pick a plan to go on'}
+                actions={<><AloneBtn onClick={() => navigate('/pricing')}>{isSubscriptionExpired ? 'Renew my plan' : 'See plans'}</AloneBtn><AloneBtn soft onClick={handleSwitchToFree}>Go on with the free plan</AloneBtn></>}
+                foot={<button type="button" className="hover:underline" onClick={() => signOut()}>Sign out</button>}>
+                Your answers, results and saved questions are all still here. The free plan has 5 practice questions a day.
+            </Alone>
+        );
+    }
 
     return (
         <div className="fixed inset-0 z-[150] bg-white/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6">

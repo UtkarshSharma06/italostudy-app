@@ -79,3 +79,4 @@
 .dk-art{display:grid;place-items:center;height:200px;border-radius:20px;background:var(--art);overflow:hidden}.dk-art img{max-width:80%;object-fit:contain;mix-blend-mode:multiply}.dark .dk-art{background:#f5f4f8}
 @media(prefers-reduced-motion:reduce){.dk *,.dk{animation-duration:.01ms!important;transition-duration:.01ms!important}.dk-spin{animation-duration:1.600s!important}}
 .dk-radio{min-height:50px;font-size:16px}.dk-radio .dk-row-t{font-weight:500}.dk-radio>i{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.500px var(--tick);flex:none}.dk-radio[aria-checked=true]>i{box-shadow:inset 0 0 0 6px var(--acc)}.dk-radio+.dk-field{margin-top:12px}[role=radiogroup]+.dk-field{margin-top:14px}
+.dk-empty h2+.dk-btn{margin-top:20px}

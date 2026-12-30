@@ -1,4 +1,6 @@
 import { PURCHASES_ENABLED } from '@/lib/nativeApp';
+import { Alone, AloneBtn } from '@/desk/alone';
+import { isDesk } from '@/desk/on';
 import { motion } from 'framer-motion';
 import { LayoutDashboard, Hammer, Construction, Sparkles, BookOpen, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,6 +20,15 @@ export const MaintenanceOverlay = ({
     onBypass
 }: MaintenanceOverlayProps) => {
     const navigate = useNavigate();
+
+    if (isDesk()) {
+        return (
+            <Alone title={`${pageName || 'This page'} is closed for now`} actions={<><AloneBtn onClick={() => navigate('/dashboard')}>Home</AloneBtn><AloneBtn soft onClick={() => navigate(-1)}>Back</AloneBtn></>}
+                foot={showAdminBypass ? <button type="button" className="hover:underline" onClick={onBypass}>You’re an admin: open it anyway</button> : undefined}>
+                {message}
+            </Alone>
+        );
+    }
 
     return (
         <div className="relative min-h-[calc(100vh-72px)] w-full flex items-center justify-center overflow-hidden bg-white dark:bg-[#020617] p-4 md:p-6">

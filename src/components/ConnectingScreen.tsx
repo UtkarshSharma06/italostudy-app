@@ -1,5 +1,7 @@
 import { APP_UI } from '@/lib/nativeApp';
 import { NoConnection } from '@/app-ui/speak';
+import { Alone, AloneBtn } from '@/desk/alone';
+import { isDesk } from '@/desk/on';
 import { useEffect, useState } from 'react';
 
 const SLOW_AFTER = 7000;
@@ -23,6 +25,7 @@ export function ConnectingScreen() {
     }, []);
 
     if (isSlow && APP_UI) return <NoConnection />;
+    if (isSlow && isDesk()) return <Alone title="We can’t connect" actions={<AloneBtn onClick={() => window.location.reload()}>Try again</AloneBtn>}>Check your internet, then try again.</Alone>;
     if (isSlow) {
         return (
             <div className="flex min-h-screen flex-col items-center justify-center bg-background px-8 text-center">

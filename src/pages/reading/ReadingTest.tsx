@@ -1,15 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import Layout from '@/components/Layout';
-import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Button } from "@/components/ui/button";
-import { MultipleChoiceQuestion, TrueFalseQuestion, GapFillQuestion, MultiSelectQuestion } from "@/components/reading/QuestionTypes";
-import { Loader2, Timer, ChevronLeft, ChevronRight, Save, Bookmark, AlertTriangle, Lock } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from '@/lib/auth';
-import DOMPurify from 'dompurify';
+import { Gone, ReadingPage, Wait } from '@/desk/english';
 
 export default function ReadingTest({
     overrideId,
@@ -36,12 +30,14 @@ export default function ReadingTest({
     const [timeLeft, setTimeLeft] = useState(60 * 60); // 60 minutes
     const [submissionId, setSubmissionId] = useState<string | null>(null);
 
+    // Always the latest version, so the clock hands in the answers that are on the page.
+    const submitNow = useRef(() => {});
     useEffect(() => {
         const timer = setInterval(() => {
             setTimeLeft((prev) => {
                 if (prev <= 0) {
                     clearInterval(timer);
-                    handleSubmit();
+                    submitNow.current();
                     return 0;
                 }
                 return prev - 1;
@@ -49,12 +45,6 @@ export default function ReadingTest({
         }, 1000);
         return () => clearInterval(timer);
     }, []);
-
-    const formatTime = (seconds: number) => {
-        const m = Math.floor(seconds / 60);
-        const s = seconds % 60;
-        return `${m}:${s.toString().padStart(2, '0')}`;
-    };
 
     const handleSubmit = async () => {
         if (!testId || !user) return;
@@ -273,8 +263,7 @@ export default function ReadingTest({
         }
     };
 
-    const handleReport = async (question: any) => {
-        const reason = window.prompt("Why are you reporting this question?");
+    const handleReport = async (question: any, reason: string) => {
         if (!reason || !user) return;
 
         try {
@@ -319,147 +308,15 @@ export default function ReadingTest({
         }
     };
 
-    const currentPassage = passages[currentPassageIndex];
-    const currentQuestions = questions.filter(q => q.passage_id === currentPassage?.id);
+    submitNow.current = handleSubmit;
 
-    if (isLoading) return (
-        isMockSession ?
-            <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div> :
-            <Layout><div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div></Layout>
-    );
-
-    if (!passages.length) return (
-        isMockSession ?
-            <div className="p-10 text-center">No content found for this test.</div> :
-            <Layout><div className="p-10 text-center">No content found for this test.</div></Layout>
-    );
-
-    const Container: any = isMockSession ? ({ children }: { children: React.ReactNode }) => <>{children}</> : Layout;
+    const leave = () => navigate('/subjects');
+    if (isLoading) return <Wait />;
+    if (!passages.length) return <Gone onBack={leave} />;
 
     return (
-        <Container showFooter={false}>
-            <div className="h-[calc(100vh-4.5rem)] flex flex-col bg-slate-50 dark:bg-muted dark:bg-muted">
-                {/* Header / Toolbar */}
-                <div className="h-16 border-b border-slate-200 dark:border-border bg-white dark:bg-card px-6 flex items-center justify-between shrink-0">
-                    <div>
-                        <h1 className="font-bold text-slate-900 dark:text-slate-100 dark:text-slate-100">{test?.title}</h1>
-                        <p className="text-xs text-slate-500">Passage {currentPassageIndex + 1} of {passages.length}</p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-2 px-3 py-1.5 bg-indigo-50 text-indigo-700 rounded-md font-mono text-sm font-bold">
-                            <Timer className="w-4 h-4" /> {formatTime(timeLeft)}
-                        </div>
-                        <Button variant="default" size="sm" className="gap-2" onClick={handleSubmit}>
-                            <Save className="w-4 h-4" /> Submit Test
-                        </Button>
-                    </div>
-                </div>
-
-                {/* Split Screen Content */}
-                <div className="flex-1 overflow-hidden">
-                    <ResizablePanelGroup direction="horizontal">
-
-                        {/* LEFT: Passage */}
-                        <ResizablePanel defaultSize={50} minSize={30}>
-                            <ScrollArea className="h-full">
-                                <div className="p-8 lg:p-12 prose prose-slate max-w-none">
-                                    <h2 className="text-3xl font-black text-slate-900 dark:text-slate-100 mb-8">{currentPassage?.title}</h2>
-                                    {currentPassage?.image_url && (
-                                        <img src={currentPassage.image_url} alt="Passage" className="w-full rounded-lg mb-8" />
-                                    )}
-                                    <div
-                                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(currentPassage?.content || '') }}
-                                        className="whitespace-pre-wrap leading-relaxed text-lg"
-                                    />
-                                </div>
-                            </ScrollArea>
-                        </ResizablePanel>
-
-                        <ResizableHandle withHandle />
-
-                        {/* RIGHT: Questions */}
-                        <ResizablePanel defaultSize={50} minSize={30}>
-                            <ScrollArea className="h-full bg-slate-50/50">
-                                <div className="p-8 lg:p-12 space-y-12">
-                                    <div className="flex items-center justify-between mb-8">
-                                        <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 dark:text-slate-100">Questions</h3>
-                                        <div className="flex gap-2">
-                                            <Button
-                                                variant="outline" size="icon"
-                                                disabled={currentPassageIndex === 0}
-                                                onClick={() => setCurrentPassageIndex(p => p - 1)}
-                                            >
-                                                <ChevronLeft className="w-4 h-4" />
-                                            </Button>
-                                            <Button
-                                                variant="outline" size="icon"
-                                                disabled={currentPassageIndex === passages.length - 1}
-                                                onClick={() => setCurrentPassageIndex(p => p + 1)}
-                                            >
-                                                <ChevronRight className="w-4 h-4" />
-                                            </Button>
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-10">
-                                        {currentQuestions.map((q, i) => (
-                                            <div key={q.id} className="bg-white dark:bg-card p-6 rounded-xl border border-slate-200 dark:border-border shadow-sm">
-                                                <div className="flex gap-4">
-                                                    <span className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 text-slate-600 dark:text-slate-400 font-bold text-sm">
-                                                        {i + 1}
-                                                    </span>
-                                                    <div className="flex-1">
-                                                        <div className="flex justify-between items-start mb-4">
-                                                            <div className="flex-1">
-                                                                {q.question_type === 'mcq' && <MultipleChoiceQuestion question={q} value={answers[q.id] || ''} onChange={(v) => handleAnswerChange(q.id, v)} />}
-                                                                {q.question_type === 'bool' && <TrueFalseQuestion question={q} value={answers[q.id] || ''} onChange={(v) => handleAnswerChange(q.id, v)} />}
-                                                                {(q.question_type === 'gap' || q.question_type === 'short_answer') && <GapFillQuestion question={q} value={answers[q.id] || ''} onChange={(v) => handleAnswerChange(q.id, v)} />}
-                                                                {q.question_type === 'multi_select' && <MultiSelectQuestion question={q} value={answers[q.id] || []} onChange={(v) => handleAnswerChange(q.id, v)} />}
-                                                            </div>
-                                                            <div className="flex gap-2">
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    onClick={() => handleReport(q)}
-                                                                    className="text-slate-300 hover:text-rose-500 hover:bg-rose-50 border border-slate-100"
-                                                                    title="Report Issue"
-                                                                >
-                                                                    <AlertTriangle className="w-4 h-4" />
-                                                                </Button>
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    onClick={() => handleBookmark(q)}
-                                                                    disabled={q.is_saved && q.is_reported_by_user && !q.is_corrected}
-                                                                    className={`transition-all border shadow-sm ${q.is_saved
-                                                                        ? q.is_reported_by_user && !q.is_corrected
-                                                                            ? 'bg-slate-50 border-slate-200 text-slate-300 cursor-not-allowed'
-                                                                            : 'bg-indigo-50 border-indigo-200 text-indigo-600'
-                                                                        : 'bg-white dark:bg-card border-slate-200 dark:border-border text-slate-500 hover:text-indigo-600 hover:border-indigo-100 hover:bg-slate-50'}`}
-                                                                >
-                                                                    {q.is_saved && q.is_reported_by_user && !q.is_corrected ? (
-                                                                        <Lock className="w-4 h-4" />
-                                                                    ) : (
-                                                                        <Bookmark className={`w-4 h-4 ${q.is_saved ? 'fill-indigo-600' : ''}`} />
-                                                                    )}
-                                                                </Button>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ))}
-                                        {currentQuestions.length === 0 && (
-                                            <div className="text-center text-slate-400 py-10">No questions for this passage.</div>
-                                        )}
-                                    </div>
-                                </div>
-                            </ScrollArea>
-                        </ResizablePanel>
-
-                    </ResizablePanelGroup>
-                </div>
-            </div>
-        </Container>
+        <ReadingPage mock={isMockSession} onLeave={leave} onFinish={handleSubmit} left={timeLeft}
+            parts={passages} at={currentPassageIndex} onPart={setCurrentPassageIndex} questions={questions} partOf={(q) => q.passage_id}
+            answers={answers} onAnswer={handleAnswerChange} onSave={handleBookmark} onReport={handleReport} />
     );
 }

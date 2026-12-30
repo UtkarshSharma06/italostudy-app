@@ -415,6 +415,11 @@ const WebRouter = ({ user, authLoading }: { user: any, authLoading: boolean }) =
     <Route path="/writing/:taskId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><WritingTest /></ProtectedRoute>} />
     <Route path="/speaking" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><SpeakingLobby /></ProtectedRoute>} />
     <Route path="/speaking/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><SpeakingSession /></ProtectedRoute>} />
+    <Route path="/reading/results/:submissionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><ReadingResult /></ProtectedRoute>} />
+    <Route path="/listening/results/:submissionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><ListeningResult /></ProtectedRoute>} />
+    <Route path="/writing/results/:submissionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><WritingTest /></ProtectedRoute>} />
+    <Route path="/writing/history" element={<Navigate to="/history" replace />} />
+    <Route path="/speaking/history" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><SpeakingHistory /></ProtectedRoute>} />
     <Route path="/ielts-flow/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><IELTSFlow /></ProtectedRoute>} />
 
     {/* Store Cluster (Externalized) */}

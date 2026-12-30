@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { uploadToCloudinary } from "@/lib/cloudinary";
+import { isDesk } from "@/desk/on";
+import { Upload as FileBox } from "@/desk/apply";
 
 interface DocumentUploaderProps {
     applicationId: string;
@@ -92,6 +94,8 @@ export function DocumentUploader({
             setProgress(0);
         }
     };
+
+    if (isDesk()) return <FileBox label={label} file={file} now={currentFile} busy={isUploading} pick={handleFileSelect} clear={() => setFile(null)} send={handleUpload} />;
 
     return (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 transition-all hover:bg-slate-50 dark:hover:bg-slate-800 group shadow-sm">

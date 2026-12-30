@@ -4,9 +4,8 @@ import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import Layout from "@/components/Layout";
-import { StepReview } from "@/components/concierge/steps/StepReview";
-import { Button } from "@/components/ui/button";
-import { Loader2, ArrowLeft, Download, FileText, MessageSquare, Send } from "lucide-react";
+import { Btn, Empty, Loading } from "@/desk/kit";
+import { StaffApplication } from "@/desk/apply";
 import { useToast } from "@/hooks/use-toast";
 
 export default function ApplicationDetail() {
@@ -190,191 +189,19 @@ export default function ApplicationDetail() {
         }
     };
 
-    if (isLoading) {
-        return (
-            <Layout>
-                <div className="flex items-center justify-center min-h-screen">
-                    <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
-                </div>
-            </Layout>
-        );
-    }
-
-    if (!application) {
-        return (
-            <Layout>
-                <div className="flex flex-col items-center justify-center min-h-screen text-center">
-                    <h1 className="text-2xl font-bold text-slate-900">Application Not Found</h1>
-                    <Button onClick={() => navigate(-1)} className="mt-4">Go Back</Button>
-                </div>
-            </Layout>
-        );
-    }
+    if (isLoading) return <Layout><Loading /></Layout>;
+    if (!application) return <Layout><Empty title="We can’t find this application" action={<Btn onClick={() => navigate(-1)}>Go back</Btn>} /></Layout>;
 
     return (
         <Layout>
-            <div className="container mx-auto px-6 py-12 max-w-5xl">
-                <Button
-                    variant="ghost"
-                    onClick={() => navigate(-1)}
-                    className="mb-6 hover:bg-slate-100 -ml-4"
-                >
-                    <ArrowLeft className="w-4 h-4 mr-2" /> Back to Dashboard
-                </Button>
-
-                <div className="flex items-center justify-between mb-8">
-                    <div>
-                        <h1 className="text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
-                            Student <span className="text-indigo-600">Review</span>
-                        </h1>
-                        <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">
-                            Application ID: {id?.substring(0, 8)} • Status: {application.status}
-                        </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <Button
-                            variant="outline"
-                            className="border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 font-bold"
-                            onClick={() => handleStatusUpdate('rejected')}
-                        >
-                            Reject Application
-                        </Button>
-                        <Button
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-lg shadow-emerald-200"
-                            onClick={() => handleStatusUpdate('accepted')}
-                        >
-                            Approve & Accept
-                        </Button>
-                    </div>
-                </div>
-
-                <div className="grid lg:grid-cols-3 gap-8">
-                    {/* Main Content: Reusing StepReview */}
-                    <div className="lg:col-span-2 space-y-8">
-                        <div className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-xl">
-                            <StepReview formData={application.application_data || {}} />
-                        </div>
-                    </div>
-
-                    {/* Sidebar: Documents */}
-                    <div className="space-y-6">
-                        <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-xl">
-                            <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight mb-4 flex items-center gap-2">
-                                <FileText className="w-5 h-5 text-indigo-500" />
-                                Documents
-                            </h3>
-
-                            {docs.length === 0 ? (
-                                <p className="text-slate-400 text-xs font-bold uppercase tracking-widest text-center py-4">
-                                    No documents uploaded
-                                </p>
-                            ) : (
-                                <div className="space-y-3">
-                                    {docs.map((doc) => (
-                                        <div key={doc.id} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between group hover:bg-indigo-50 transition-colors">
-                                            <div className="overflow-hidden">
-                                                <p className="font-bold text-slate-900 text-xs truncate">
-                                                    {doc.document_type.replace('_', ' ').toUpperCase()}
-                                                </p>
-                                                <p className="text-[10px] text-slate-400 truncate">
-                                                    {doc.file_name}
-                                                </p>
-                                            </div>
-                                            <Button
-                                                size="icon"
-                                                variant="ghost"
-                                                className="h-8 w-8 text-slate-400 hover:text-indigo-600 hover:bg-white"
-                                                onClick={() => handleDownload(doc.file_path, doc.file_name)}
-                                            >
-                                                <Download className="w-4 h-4" />
-                                            </Button>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* CHAT & REQUESTS SECTION */}
-                        <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-xl flex flex-col h-[500px]">
-                            <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight mb-4 flex items-center gap-2">
-                                <MessageSquare className="w-5 h-5 text-indigo-500" />
-                                Consultant Chat
-                            </h3>
-
-                            {/* Messages Area */}
-                            <div className="flex-1 overflow-y-auto space-y-4 mb-4 pr-2 scrollbar-thin scrollbar-thumb-slate-200">
-                                {messages.length === 0 ? (
-                                    <p className="text-center text-slate-300 text-xs font-bold uppercase tracking-widest py-10">
-                                        No messages yet.
-                                    </p>
-                                ) : (
-                                    messages.map((msg, idx) => (
-                                        <div key={idx} className={`flex ${msg.is_from_consultant ? 'justify-end' : 'justify-start'}`}>
-                                            <div className={`max-w-[85%] p-3 rounded-2xl text-xs font-medium ${msg.is_from_consultant
-                                                ? 'bg-indigo-600 text-white rounded-tr-none'
-                                                : 'bg-slate-100 text-slate-700 rounded-tl-none'
-                                                }`}>
-                                                {msg.message}
-                                                <div className={`text-[9px] mt-1 font-bold uppercase tracking-wider ${msg.is_from_consultant ? 'text-indigo-200' : 'text-slate-400'
-                                                    }`}>
-                                                    {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    ))
-                                )}
-                            </div>
-
-                            {/* Input Area */}
-                            <div className="space-y-3">
-                                {/* Quick Actions */}
-                                <div className="flex gap-2 overflow-x-auto pb-2">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        className="text-[10px] font-bold uppercase tracking-wider h-7 whitespace-nowrap border-amber-200 text-amber-700 hover:bg-amber-50"
-                                        onClick={() => {
-                                            const docName = prompt("What document do you need? (e.g. Passport, Transcript)");
-                                            if (docName) {
-                                                handleSendMessage(`ACTION REQUIRED: Please upload your ${docName}`, true);
-                                                handleStatusUpdate('documents_required');
-                                            }
-                                        }}
-                                    >
-                                        Request Document
-                                    </Button>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        className="text-[10px] font-bold uppercase tracking-wider h-7 whitespace-nowrap"
-                                        onClick={() => handleSendMessage("We received your documents. Proceeding to review.")}
-                                    >
-                                        Ack Receipt
-                                    </Button>
-                                </div>
-
-                                <div className="flex gap-2">
-                                    <input
-                                        className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        placeholder="Type a message..."
-                                        value={newMessage}
-                                        onChange={(e) => setNewMessage(e.target.value)}
-                                        onKeyDown={(e) => e.key === 'Enter' && handleSendMessage(newMessage)}
-                                    />
-                                    <Button
-                                        size="icon"
-                                        className="bg-indigo-600 hover:bg-indigo-700 rounded-xl"
-                                        onClick={() => handleSendMessage(newMessage)}
-                                        disabled={!newMessage.trim()}
-                                    >
-                                        <Send className="w-4 h-4" />
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <StaffApplication
+                app={application} docs={docs} messages={messages} text={newMessage} setText={setNewMessage}
+                send={handleSendMessage} status={handleStatusUpdate} get={(doc) => handleDownload(doc.file_path, doc.file_name)}
+                ask={(paper) => {
+                    handleSendMessage(`ACTION REQUIRED: Please upload your ${paper}`, true);
+                    handleStatusUpdate('documents_required');
+                }}
+            />
         </Layout>
     );
 }

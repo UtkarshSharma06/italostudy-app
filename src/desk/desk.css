@@ -63,6 +63,8 @@
 .dk-f2{display:grid;grid-template-columns:1fr 1fr;gap:18px 20px}.dk-f2 .is-full{grid-column:1/3}
 .dk-toggle{width:48px;height:28px;border-radius:14px;background:var(--tick);padding:3px;transition:background .18s;flex:none}.dk-toggle i{display:block;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px #14102a40}.dk-toggle.on{background:var(--acc)}.dk-toggle.on i{transform:translateX(20px)}.dk-toggle:disabled{opacity:.5}
 
+.dk .dk-in :focus-visible:not(button),.dk .dk-search input:focus-visible,.dk .dk-field textarea:focus-visible{outline:0}.dark .dk input,.dark .dk select{color-scheme:dark}
+
 /* states */
 .dk-empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:70px 20px}.dk-empty h2{font-size:32px;line-height:38px;letter-spacing:-.03em;margin:34px 0 6px}.dk-empty p{font-size:18px;line-height:27px;color:var(--mut);max-width:440px;margin-bottom:26px}.dk-empty .dk-meter i{width:4px;border-radius:2px}
 .dk-load i{display:block;border-radius:18px;background:var(--soft);margin-bottom:16px;animation:dk-load 1.400s ease-in-out infinite alternate}@keyframes dk-load{to{opacity:.45}}

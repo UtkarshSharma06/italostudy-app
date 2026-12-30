@@ -427,7 +427,8 @@ const WebRouter = ({ user, authLoading }: { user: any, authLoading: boolean }) =
 
     {/* University Application Cluster */}
     <Route path="/apply-university" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Concierge /></ProtectedRoute>} />
-    <Route path="/apply-university/apply" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><ConciergeApply /></ProtectedRoute>} />
+    <Route path="/apply-university/apply" element={<Navigate to="/apply-university" replace />} />
+    <Route path="/apply-university/apply/:id" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><ConciergeApply /></ProtectedRoute>} />
     <Route path="/apply-university/status/:id" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><StudentApplicationStatus /></ProtectedRoute>} />
     <Route path="/apply-university/application/:id" element={<ProtectedRoute allowedRoles={['consultant', 'admin', 'sub_admin', 'user']}><ApplicationDetail /></ProtectedRoute>} />
     <Route path="/apply-university/upgrade" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><ConciergeUpgrade /></ProtectedRoute>} />

@@ -14,13 +14,17 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { isDesk } from "@/desk/on";
+import { Messages } from "@/desk/apply";
 
 interface AdmissionChatProps {
     applicationId: string;
     isConsultant?: boolean;
+    /** Computer only: what stands next to the messages. */
+    aside?: React.ReactNode;
 }
 
-export function AdmissionChat({ applicationId, isConsultant: propIsConsultant }: AdmissionChatProps) {
+export function AdmissionChat({ applicationId, isConsultant: propIsConsultant, aside }: AdmissionChatProps) {
     const { user } = useAuth();
     const [messages, setMessages] = useState<any[]>([]);
     const [newMessage, setNewMessage] = useState("");
@@ -170,6 +174,13 @@ export function AdmissionChat({ applicationId, isConsultant: propIsConsultant }:
             setIsSending(false);
         }
     };
+
+    if (isDesk()) return (
+        <Messages
+            messages={messages} loading={isLoading} staff={isConsultant} who={counterpart} text={newMessage} setText={setNewMessage} send={() => handleSend()} sending={isSending} aside={aside}
+            mine={(msg) => (isConsultant ? msg.is_from_consultant : (!msg.is_from_consultant && msg.user_id === user?.id))}
+        />
+    );
 
     return (
         <div className="bg-slate-50/30 dark:bg-slate-950/30 flex flex-col h-full overflow-hidden">

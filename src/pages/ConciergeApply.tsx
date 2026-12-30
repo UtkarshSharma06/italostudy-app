@@ -2,18 +2,12 @@ import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
-import Layout from "@/components/Layout";
-import { ApplicationStepper, StepNavigation, STEPS } from "@/components/concierge/ApplicationStepper";
-import { StepPersonal } from "@/components/concierge/steps/StepPersonal";
-import { StepAcademic } from "@/components/concierge/steps/StepAcademic";
-import { StepAddress } from "@/components/concierge/steps/StepAddress";
-import { StepTestScores } from "@/components/concierge/steps/StepTestScores";
-import { StepProgram } from "@/components/concierge/steps/StepProgram";
-import { StepReview } from "@/components/concierge/steps/StepReview";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
 import _ from "lodash";
-import { Button } from "@/components/ui/button";
+import { Loading } from "@/desk/kit";
+import { ApplyForm } from "@/desk/apply";
+
+const STEPS = ['personal', 'address', 'academic', 'tests', 'program', 'review'];
 
 export default function ConciergeApply() {
     const { id } = useParams();
@@ -23,6 +17,7 @@ export default function ConciergeApply() {
 
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
+    const [isSending, setIsSending] = useState(false);
     const [currentStepId, setCurrentStepId] = useState('personal');
     const [formData, setFormData] = useState<any>({});
     const [completedSteps, setCompletedSteps] = useState<string[]>([]);
@@ -94,8 +89,8 @@ export default function ConciergeApply() {
             } catch (error) {
                 console.error('Error loading application:', error);
                 toast({
-                    title: "Error",
-                    description: "Failed to load application data",
+                    title: "Your application didn’t load",
+                    description: "Check your connection and open it again.",
                     variant: "destructive"
                 });
             } finally {
@@ -158,8 +153,8 @@ export default function ConciergeApply() {
                     !personal.email?.trim() || !personal.phone?.trim() ||
                     !personal.date_of_birth || !personal.nationality?.trim()) {
                     toast({
-                        title: "Required Fields Missing",
-                        description: "Please fill in all required fields in Personal Information",
+                        title: "Something is missing",
+                        description: "We need your name, date of birth, nationality, email and phone.",
                         variant: "destructive"
                     });
                     return false;
@@ -171,8 +166,8 @@ export default function ConciergeApply() {
                 if (!address.street?.trim() || !address.city?.trim() ||
                     !address.country?.trim() || !address.postal_code?.trim()) {
                     toast({
-                        title: "Required Fields Missing",
-                        description: "Please fill in all required fields in Address",
+                        title: "Something is missing",
+                        description: "We need the street, city, postal code and country.",
                         variant: "destructive"
                     });
                     return false;
@@ -184,8 +179,8 @@ export default function ConciergeApply() {
                 const history = academic.history || [];
                 if (history.length === 0) {
                     toast({
-                        title: "Required Fields Missing",
-                        description: "Please add at least one academic institution",
+                        title: "Something is missing",
+                        description: "Add at least one school.",
                         variant: "destructive"
                     });
                     return false;
@@ -194,8 +189,8 @@ export default function ConciergeApply() {
                 for (const edu of history) {
                     if (!edu.institution?.trim() || !edu.degree?.trim()) {
                         toast({
-                            title: "Required Fields Missing",
-                            description: "Please fill in Institution Name and Degree for all academic entries",
+                            title: "Something is missing",
+                            description: "Every school needs its name and the certificate you got.",
                             variant: "destructive"
                         });
                         return false;
@@ -208,8 +203,8 @@ export default function ConciergeApply() {
                 if (!program.degree_level?.trim() || !program.major?.trim() ||
                     !program.intake?.trim() || !program.preferred_country?.trim()) {
                     toast({
-                        title: "Required Fields Missing",
-                        description: "Please fill in all required fields in Program Selection",
+                        title: "Something is missing",
+                        description: "Choose the country, level, start and subject.",
                         variant: "destructive"
                     });
                     return false;
@@ -227,9 +222,9 @@ export default function ConciergeApply() {
         }
 
         debouncedSave.flush();
-        const currentIndex = STEPS.findIndex(s => s.id === currentStepId);
+        const currentIndex = STEPS.indexOf(currentStepId);
         if (currentIndex < STEPS.length - 1) {
-            const nextStep = STEPS[currentIndex + 1].id;
+            const nextStep = STEPS[currentIndex + 1];
 
             // Mark current as complete if it's not already
             if (!completedSteps.includes(currentStepId)) {
@@ -244,6 +239,7 @@ export default function ConciergeApply() {
     };
 
     const handleSubmit = async () => {
+        setIsSending(true);
         try {
             const { error } = await supabase
                 .from('admission_applications')
@@ -256,140 +252,27 @@ export default function ConciergeApply() {
             if (error) throw error;
 
             toast({
-                title: "Application Submitted",
-                description: "Your application has been sent for review!",
+                title: "Your application is sent",
+                description: "A consultant reads it and writes to you.",
             });
             navigate('/apply-university');
         } catch (error) {
             toast({
-                title: "Submission Failed",
-                description: "Please try again",
+                title: "It wasn’t sent",
+                description: "Check your connection and try again.",
                 variant: "destructive"
             });
+            setIsSending(false);
         }
     };
 
-    if (isLoading) {
-        return (
-            <Layout>
-                <div className="flex items-center justify-center min-h-screen">
-                    <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
-                </div>
-            </Layout>
-        );
-    }
-
-    const renderStep = () => {
-        switch (currentStepId) {
-            case 'personal':
-                return (
-                    <StepPersonal
-                        data={formData.personal_info || {}}
-                        onChange={(data) => handleDataChange('personal_info', data)}
-                    />
-                );
-            case 'address':
-                return (
-                    <StepAddress
-                        data={formData.address_info || {}}
-                        onChange={(data) => handleDataChange('address_info', data)}
-                    />
-                );
-            case 'academic':
-                return (
-                    <StepAcademic
-                        data={formData.academic_history || {}}
-                        onChange={(data) => handleDataChange('academic_history', data)}
-                    />
-                );
-            case 'tests':
-                return (
-                    <StepTestScores
-                        data={formData.test_scores || {}}
-                        onChange={(data) => handleDataChange('test_scores', data)}
-                    />
-                );
-            case 'program':
-                return (
-                    <StepProgram
-                        data={formData.program_info || {}}
-                        onChange={(data) => handleDataChange('program_info', data)}
-                    />
-                );
-            case 'review':
-                return (
-                    <StepReview formData={formData} />
-                );
-            default:
-                return (
-                    <div className="flex flex-col items-center justify-center py-20 text-center space-y-4">
-                        <div className="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center">
-                            <Loader2 className="w-6 h-6 text-slate-300" />
-                        </div>
-                        <p className="text-slate-400 font-bold uppercase text-xs tracking-widest">
-                            Step not found
-                        </p>
-                    </div>
-                );
-        }
-    };
-
-    const currentStepIndex = STEPS.findIndex(s => s.id === currentStepId);
+    if (isLoading) return <div className="dk"><Loading /></div>;
 
     return (
-        <Layout>
-            <div className="container mx-auto px-6 py-12 max-w-5xl">
-                <div className="mb-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight mb-2">
-                            Admission <span className="text-indigo-600">Protocol</span>
-                        </h1>
-                        <div className="flex items-center gap-4">
-                            <p className="text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest text-xs">
-                                Application Reference: {id?.substring(0, 8)}
-                            </p>
-                            {isSaving && (
-                                <span className="text-[10px] text-indigo-500 font-bold uppercase tracking-widest animate-pulse">
-                                    Saving...
-                                </span>
-                            )}
-                        </div>
-                    </div>
-                    <Button
-                        variant="outline"
-                        onClick={() => {
-                            debouncedSave.flush();
-                            toast({ title: "Draft Saved", description: "Your progress has been saved securely." });
-                        }}
-                        className="w-full md:w-auto border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-bold text-xs uppercase tracking-wider hover:bg-slate-50 dark:hover:bg-slate-800"
-                    >
-                        Save Draft
-                    </Button>
-                </div>
-
-                <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-none">
-                    <div className="mb-10 border-b border-slate-100 dark:border-slate-800 pb-8">
-                        <ApplicationStepper
-                            currentStepId={currentStepId}
-                            onStepChange={setCurrentStepId}
-                            completedSteps={completedSteps}
-                        />
-                    </div>
-
-                    <div className="min-h-[400px]">
-                        {renderStep()}
-                    </div>
-
-                    <StepNavigation
-                        onNext={handleNext}
-                        onBack={currentStepIndex > 0 ? () => {
-                            setCurrentStepId(STEPS[currentStepIndex - 1].id);
-                        } : undefined}
-                        isLastStep={currentStepIndex === STEPS.length - 1}
-                        canNavigateNext={true}
-                    />
-                </div>
-            </div>
-        </Layout>
+        <ApplyForm
+            steps={STEPS} step={currentStepId} go={setCurrentStepId} done={completedSteps} form={formData} set={handleDataChange}
+            next={handleNext} saving={isSaving} sending={isSending}
+            leave={() => { debouncedSave.flush(); navigate('/apply-university'); }}
+        />
     );
 }

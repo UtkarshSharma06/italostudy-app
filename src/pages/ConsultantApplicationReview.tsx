@@ -9,7 +9,7 @@ export default function ApplicationReviewPage() {
 
     return (
         <ConsultantApplicationLayout activeTab={currentTab as any}>
-            <ConsultantApplicationDetail applicationId={id!} hideSidebar />
+            <ConsultantApplicationDetail applicationId={id!} />
         </ConsultantApplicationLayout>
     );
 }

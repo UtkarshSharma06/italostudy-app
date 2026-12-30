@@ -1,3 +1,7 @@
+import { Onboarding as DeskOnboarding } from '@/desk/onboarding';
+import { Loading as DeskLoading } from '@/desk/kit';
+import { useMoney } from '@/desk/shop';
+import { isDesk } from '@/desk/on';
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, Mail, Phone } from 'lucide-react';
@@ -150,6 +154,9 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
   const { currency, formatPrice, getRegionalPrice } = useCurrency();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const desk = !isMobileView && isDesk();
+  const deskMoney = useMoney();
+  const [offer, setOffer] = useState('global_plus');
 
   const draftStorageKey = user?.id ? `italostudy_onb3_${user.id}` : 'italostudy_onb3';
 
@@ -423,8 +430,9 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
   const flowSteps = useMemo<StepId[]>(() => {
     const f: StepId[] = ['exam', 'goal', 'when'];
     if (isCentsActive) f.push('seat');
+    if (desk) return [...f, 'level', 'time', 'quiz', 'profile', 'building', 'plan'];
     return [...f, 'proof', 'level', 'time', 'quiz', 'profile', 'building', 'plan', 'free'];
-  }, [isCentsActive]);
+  }, [isCentsActive, desk]);
 
   const showStep = useCallback(
     (step: StepId, isBack = false) => {
@@ -1014,6 +1022,7 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
     handleProfileSubmit,
   ]);
 
+  if ((isSyncing || authLoading || isConfigLoading || !examsReady) && desk) return <div className="dk"><DeskLoading /></div>;
   if (isSyncing || authLoading || isConfigLoading || !examsReady) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-white text-[#16161a]">
@@ -1042,6 +1051,96 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
   const selectedReg = selectedBill === 'quarterly' ? pricingDetails.qReg : pricingDetails.mReg;
   const activeCheckoutCycle = selectedBill === 'quarterly' ? pricingDetails.qCycle : pricingDetails.mCycle;
   const activeGlobalFallbackEur = selectedBill === 'quarterly' ? 39 : 19;
+
+  if (desk) {
+    const plus = config?.plans?.find((p) => p.id === 'global_plus' && p.isVisible !== false);
+    const plusCycle = plus?.cycles?.find((c) => c.isOneTime) || plus?.cycles?.[0];
+    const isPlus = offer === 'global_plus' && !!plusCycle;
+    const first = Math.max(1, Math.round(planSummary.weeks * (draft.level === 'ready' ? 0.15 : 0.3)));
+    const last = Math.max(1, Math.round(planSummary.weeks * 0.25));
+    const middle = Math.max(1, planSummary.weeks - first - last);
+    const focus = focusOfPlan.toLowerCase();
+    const books = (plus?.includedProductIds || []).length;
+    const typing = document.activeElement === phoneInputRef.current;
+    const answer = (key: 'goal' | 'when' | 'seat' | 'level' | 'time', id: string) => {
+      persistDraft((prev) => ({ ...prev, [key]: id, ...(key === 'time' ? { committed: false } : {}) }));
+      trackEvent('onboarding_answer', { question: key, answer: id });
+    };
+    return (
+      <DeskOnboarding
+        step={cur} at={flowSteps.indexOf(cur) + 1} of={flowSteps.indexOf('building')} onBack={stack.length ? goBack : undefined} free={ONBOARDING_CONFIG.free.perDay}
+        next={() => {
+          if (cur === 'time') {
+            persistDraft((prev) => ({ ...prev, committed: true }));
+            trackEvent('daily_goal_commit', { minutes: draft.time });
+          }
+          goNext();
+        }}
+        exams={launchedExams.map((e) => ({ slug: e.slug, name: e.name, subtitle: e.subtitle, questions: allExams[e.slug]?.totalQuestions, minutes: allExams[e.slug]?.durationMinutes }))} exam={selectedLaunchedExam?.slug}
+        onExam={(slug) => {
+          const changed = Boolean(selectedLaunchedExam) && selectedLaunchedExam!.slug !== slug;
+          persistDraft((prev) => {
+            const next: DraftState = { ...prev, exam: slug };
+            if (!slug.toLowerCase().includes('cent-s')) delete next.seat;
+            if (changed) { next.quiz = []; next.quizDone = false; }
+            return next;
+          });
+          trackEvent('onboarding_answer', { question: 'exam', answer: slug });
+        }}
+        goal={draft.goal} when={draft.when} seat={draft.seat} level={draft.level} time={draft.time} pick={answer}
+        quiz={currentExam.quiz} qi={qi} answers={quizAnswers}
+        onAnswer={(k) => {
+          const nextQuiz = [...quizAnswers];
+          nextQuiz[qi] = k;
+          persistDraft((prev) => ({ ...prev, quiz: nextQuiz }));
+          trackEvent('warmup_answer', { exam: currentExam.key, q: qi + 1, correct: k === currentExam.quiz[qi].a });
+        }}
+        onQuiz={() => { if (qi < currentExam.quiz.length - 1) setQi((n) => n + 1); else { persistDraft((prev) => ({ ...prev, quizDone: true })); goNext(); } }}
+        onSkip={() => { persistDraft((prev) => ({ ...prev, quizDone: false, quiz: [] })); trackEvent('warmup_skip'); goNext(); }}
+        first={firstName} last={lastName} user={username}
+        setFirst={(x) => { const v = x.replace(/[0-9]/g, ''); setFirstName(v); maybeAutoUser(v, lastName); }} setLast={(x) => { const v = x.replace(/[0-9]/g, ''); setLastName(v); maybeAutoUser(firstName, v); }}
+        setUser={(v) => { userTouchedRef.current = true; setUsername(v.toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, 20)); }} left={(k) => setTouched((prev) => ({ ...prev, [k]: true }))}
+        bad={{ first: !!touched.first && !firstValid, last: !!touched.last && !lastValid, user: !!touched.user && !userFormatValid(username), phone: !!touched.phone && !!phone.length && !phoneValid && !typing && !phoneStripped }}
+        taken={usernameStatus === 'taken'} checking={usernameStatus === 'checking'} userOk={userFormatValid(username) && usernameStatus === 'available'} ready={profileValid} saving={isSavingProfile} onSave={handleProfileSubmit}
+        land={selectedCountry} lands={flatCountries} hit={pickerActiveIdx} open={pickerOpen} setOpen={setPickerOpen} search={pickerSearch} setSearch={setPickerSearch} box={ccPopRef} opener={ccBtnRef} onLand={handleSelectCountry}
+        onKey={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setPickerActiveIdx((i) => Math.min(i + 1, flatCountries.length - 1)); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setPickerActiveIdx((i) => Math.max(-1, i - 1)); }
+          else if (e.key === 'Enter') { e.preventDefault(); if (flatCountries[pickerActiveIdx]) handleSelectCountry(flatCountries[pickerActiveIdx]); }
+          else if (e.key === 'Escape') { e.preventDefault(); setPickerOpen(false); ccBtnRef.current?.focus(); }
+        }}
+        phone={phone} setPhone={(v) => { const c = cleanPhone(v); setPhone(c.digits); setPhoneStripped(c.stripped); }} phoneRef={phoneInputRef} phoneOk={phoneValid}
+        phoneNote={phoneStripped && !phoneValid ? `No need for the ${selectedCountry.np} in front. We removed it.` : `${lensText.replace('-digit', ' digits')} for ${selectedCountry.name}. We use it for account recovery and exam alerts.`}
+        built={buildPct} examName={planSummary.ex.name} weeks={planSummary.weeks} daily={TIME_META[draft.time || '60'].label.replace('30 min', '30 minutes')} until={planSummary.ready.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}
+        phases={[
+          { when: phases[0].when, t: draft.level === 'ready' ? `A first full mock, then ${focus}` : `Theory, starting with ${focus}` },
+          { when: phases[1].when, t: 'Daily questions and a mock each week' }, { when: phases[2].when, t: 'Full mocks and corrections' },
+        ]}
+        focus={focus} share={[first, middle, last].map((n) => n / Math.max(first, middle, last))} seatNote={isCentsActive && (draft.seat === 'no' || draft.seat === 'unknown')}
+        offers={[
+          ...(plus && plusCycle ? [{ id: 'global_plus', name: plus.name.replace(/ plan$/i, ''), text: `Everything in Global, every course${books ? ` and ${books} books and mock packs` : ''}`, price: deskMoney.text(plusCycle.price, plusCycle.regionalPrices || plus.regionalPrices), per: 'for a year' }] : []),
+          { id: 'quarterly', name: 'Global', text: 'No daily limit, every full mock, every answer explained', price: deskMoney.sum(pricingDetails.qReg.amount, pricingDetails.qReg.currency), per: 'for 3 months' },
+          { id: 'monthly', name: 'Global, monthly', text: 'The same, one month at a time', price: deskMoney.sum(pricingDetails.mReg.amount, pricingDetails.mReg.currency), per: 'a month' },
+          { id: 'explorer', name: 'Explorer', text: `${ONBOARDING_CONFIG.free.perDay} questions a day`, price: deskMoney.text(0), per: '' },
+        ]}
+        offer={isPlus || offer !== 'global_plus' ? offer : 'quarterly'}
+        setOffer={(id) => { setOffer(id); if (id === 'quarterly' || id === 'monthly') persistDraft((prev) => ({ ...prev, bill: id })); trackEvent('plan_toggle', { plan: id }); }}
+        note={isPlus ? 'One payment for a year. It doesn’t renew.' : offer === 'monthly' ? 'Renews every month.' : 'Renews every 3 months.'}
+        onBuy={() => (isPlus ? (trackEvent('checkout_click', { plan: 'global_plus', exam: draft.exam, source: 'card' }), setShowCheckout(true)) : handleStartGlobalCheckout('card'))}
+        onFree={() => { trackEvent('continue_free', { exam: draft.exam }); handleStartFreeExplorer(); }} busy={isFinalizingFree}
+      >
+        <CheckoutModal
+          isOpen={showCheckout} onClose={() => setShowCheckout(false)} currency="EUR"
+          {...(isPlus ? {
+            planId: plus!.id, planName: plus!.name, amount: plusCycle!.price, billingCycle: plusCycle!.name, durationValue: plusCycle!.durationValue, durationUnit: plusCycle!.durationUnit, regionalPrices: plusCycle!.regionalPrices || plus!.regionalPrices, isOneTime: true,
+          } : {
+            planId: pricingDetails.globalPlan?.id || 'global', planName: pricingDetails.globalPlan?.name || 'Global Plan', amount: activeCheckoutCycle?.price ?? activeGlobalFallbackEur, billingCycle: selectedBill,
+            durationValue: activeCheckoutCycle?.durationValue ?? (selectedBill === 'quarterly' ? 3 : 1), durationUnit: activeCheckoutCycle?.durationUnit ?? 'months', regionalPrices: activeCheckoutCycle?.regionalPrices || pricingDetails.globalPlan?.regionalPrices,
+          })}
+        />
+      </DeskOnboarding>
+    );
+  }
 
   return (
     <>

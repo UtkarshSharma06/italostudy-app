@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NewPassword } from '@/desk/auth';
+import { isDesk } from '@/desk/on';
 import { useToast } from '@/hooks/use-toast';
 import { Lock, Loader2, Sparkles } from 'lucide-react';
 
@@ -54,6 +56,8 @@ export default function ResetPassword() {
             setIsLoading(false);
         }
     };
+
+    if (isDesk()) return <NewPassword a={password} b={confirmPassword} setA={setPassword} setB={setConfirmPassword} busy={isLoading} onSubmit={handleUpdatePassword} onBack={() => navigate('/auth')} />;
 
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-muted flex items-center justify-center p-6 selection:bg-indigo-100 selection:text-indigo-900">

@@ -89,10 +89,13 @@ export function Notes(p: NotesProps) {
   const [reading, setReading] = useState<Material | null>(null);
   if (p.loading) return <Loading />;
   const chapter = (m: Material) => p.chapters.find((c) => c.id === m.chapter_id);
-  const of = (id: string) => p.materials.filter((m) => chapter(m)?.subject_id === id);
+  // Subjects and chapters arrive in the order set in the admin panel. Files of one chapter keep their own order.
+  const place = (m: Material) => { const c = p.chapters.findIndex((x) => x.id === m.chapter_id); return p.subjects.findIndex((s) => s.id === p.chapters[c]?.subject_id) * 1e4 + c; };
+  const files = p.materials.map((m) => ({ m, at: place(m) })).sort((x, y) => x.at - y.at).map((x) => x.m);
+  const of = (id: string) => files.filter((m) => chapter(m)?.subject_id === id);
   const now = p.subjects.find((s) => s.id === picked) || p.subjects.find((s) => of(s.id).length) || p.subjects[0];
   const want = search.trim().toLowerCase();
-  const rows = want ? p.materials.filter((m) => { const c = chapter(m), s = p.subjects.find((x) => x.id === c?.subject_id); return s && [m.title, c?.title, s.title].some((t) => t?.toLowerCase().includes(want)); }) : now ? of(now.id) : [];
+  const rows = want ? files.filter((m) => { const c = chapter(m), s = p.subjects.find((x) => x.id === c?.subject_id); return s && [m.title, c?.title, s.title].some((t) => t?.toLowerCase().includes(want)); }) : now ? of(now.id) : [];
   const open = (m: Material) => m.is_free || p.hasPlan;
   const show = rows.find((m) => m.id === seen) || rows.find(open) || rows[0];
   const locked = p.materials.filter((m) => !open(m)).length;

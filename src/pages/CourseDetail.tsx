@@ -30,7 +30,6 @@ import LessonPlayer from '@/components/courses/LessonPlayer';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import SocialProofToast from '@/components/SocialProofToast';
-import LaunchCountdownBanner from '@/components/LaunchCountdownBanner';
 
 
 import { SubjectIcon, getSubjectColorClass } from '@/components/ui/SubjectIcon';
@@ -344,7 +343,6 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
             <div className="min-h-screen bg-[#f3f4f6] dark:bg-slate-950 pb-[100px]">
                 {DemoVideoModal}
                 <SocialProofToast />
-                <LaunchCountdownBanner endDate="2026-08-22T00:00:00+05:30" message="🚀 Early bird price — ends soon!" />
                     {/* Top Poster Image */}
                     <div className="relative w-full aspect-video bg-slate-900 overflow-hidden group">
                         <button onClick={() => navigate('/courses')} className="absolute top-4 left-4 z-10 w-8 h-8 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-full text-white active:scale-95 transition-transform">
@@ -574,7 +572,6 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
             <SocialProofToast />
             <CrossSellBanner variant="banner" />
             <div className="bg-[#f3f4f6] dark:bg-slate-950 min-h-screen">
-                <LaunchCountdownBanner endDate="2026-08-22T00:00:00+05:30" message="🚀 Early bird price — ends soon!" />
                     
                     {/* Top Purple Banner */}
                     <div className="bg-gradient-to-r from-[#6b46c1] to-[#805ad5] px-6 py-10 md:py-14 relative overflow-hidden">

@@ -1,3 +1,5 @@
+import { openNote } from '@/lib/noteFile';
+import { toast } from '@/hooks/use-toast';
 import { hasGlobalPlan } from '@/lib/plan';
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { SubjectNotes } from '@/app-ui/study';
@@ -78,37 +80,9 @@ export default function MobileSubjectNotes() {
         }
         
         setDownloadingId(material.id);
-        await new Promise(resolve => setTimeout(resolve, 50));
+        if (!(await openNote(material))) toast({ title: 'The file didn’t open', description: 'Check your connection and try again.', variant: 'destructive' });
         
-        let downloadUrl = material.pdf_url;
-        let isDriveLink = false;
-        
-        if (downloadUrl.includes('drive.google.com/file/d/')) {
-            const match = downloadUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
-            if (match && match[1]) {
-                downloadUrl = `https://drive.google.com/uc?export=download&id=${match[1]}`;
-                isDriveLink = true;
-            }
-        } else if (downloadUrl.includes('drive.google.com/open?id=')) {
-             const match = downloadUrl.match(/id=([a-zA-Z0-9_-]+)/);
-             if (match && match[1]) {
-                 downloadUrl = `https://drive.google.com/uc?export=download&id=${match[1]}`;
-                 isDriveLink = true;
-             }
-        }
-        
-        if (isDriveLink) {
-            const link = document.createElement('a');
-            link.href = downloadUrl;
-            link.setAttribute('download', `${material.title}.pdf`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        } else {
-            window.open(downloadUrl, '_blank');
-        }
-        
-        setTimeout(() => setDownloadingId(null), 2000);
+        setDownloadingId(null);
     };
 
     if (APP_UI) {

@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { useExam } from '@/context/ExamContext';
 import { usePricing } from '@/context/PricingContext';
 import { Back, Btn, cx, Empty, H1, Icon, IconBtn, Lk, Loading, Meter, Page, Pills, plural, Row, Search, subjectArt } from './kit';
+import { noteLink } from '@/lib/noteFile';
 import { examShort } from './shop';
 import './learn.css';
 
@@ -140,10 +141,17 @@ export function PdfPage({ title, url, onDownload, onClose }: { title: string; ur
     return () => { document.removeEventListener('keydown', key); document.body.style.overflow = ''; };
   }, [onClose]);
   const id = driveId(url);
+  const [src, setSrc] = useState<string | null | undefined>(id ? `https://drive.google.com/file/d/${id}/preview` : undefined);
+  useEffect(() => {
+    if (id) return;
+    let on = true;
+    noteLink(url).catch(() => null).then((link) => on && setSrc(link));
+    return () => { on = false; };
+  }, [url, id]);
   return createPortal(
     <div className="dk dk-pdf" role="dialog" aria-modal="true" aria-label={title}>
       <header><div><IconBtn n="back" label="Close" onClick={onClose} s={24} autoFocus /><b>{title}</b></div>{onDownload && <Btn sm onClick={onDownload}><Icon n="dl" s={18} />Download</Btn>}</header>
-      <iframe src={id ? `https://drive.google.com/file/d/${id}/preview` : url} title={title} allow="fullscreen" />
+      {src ? <iframe src={src} title={title} allow="fullscreen" /> : src === undefined ? <Loading /> : <Empty title="The file didn’t open">Check your connection, close this page and try again.</Empty>}
     </div>, document.body);
 }
 

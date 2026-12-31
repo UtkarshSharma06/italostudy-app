@@ -498,6 +498,7 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
       {!APP_UI && <Route path="/mobile/labs" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLabs /></ProtectedRoute>} />}
       <Route path="/mobile/test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileTest /></ProtectedRoute>} />
       <Route path="/mobile/sectioned-test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileSectionedTest /></ProtectedRoute>} />
+      <Route path="/mobile/bocconi-test/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><Test /></ProtectedRoute>} />
       <Route path="/mobile/results/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileResults /></ProtectedRoute>} />
       <Route path="/mobile/detailed-analysis/:testId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileDetailedAnalysis /></ProtectedRoute>} />
       <Route path="/mobile/waiting-room/:sessionId" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileMockWaitingRoom /></ProtectedRoute>} />

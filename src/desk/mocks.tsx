@@ -1,3 +1,4 @@
+import { isBocconi, marksText, RULES as PAGE_RULES } from '@/lib/bocconi';
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import DOMPurify from 'dompurify';
 import { Avatar, Btn, clock, cx, day, Empty, H1, H2, Icon, Lk, Meter, mins, Modal, Page, Pills, plural, Row, Section, Tag } from './kit';
@@ -97,20 +98,20 @@ export const ScheduleWindow = ({ open, onClose, title, html }: { open: boolean; 
 
 export interface Sec { name: string; questionCount: number; durationMinutes: number }
 const SHADES = ['#14102a', '#5a2fe0', '#8f7ad8', '#a78bfa', '#cfc6ee', '#6d6b76', '#d9a441', '#0f8a5f'];
-export const SectionPlan = ({ sections }: { sections: Sec[] }) => {
-  const timed = sections.some((s) => s.durationMinutes > 0);
+export const SectionPlan = ({ sections, mixed, oneClock }: { sections: Sec[]; mixed?: boolean; oneClock?: boolean }) => {
+  const timed = !mixed && !oneClock && sections.some((s) => s.durationMinutes > 0);
   return (
     <>
       <div className="dk-sp" aria-hidden="true">{sections.map((s, k) => <i key={s.name} style={{ flex: (timed ? s.durationMinutes : s.questionCount) || 1, background: SHADES[k % 8] }} />)}</div>
-      <table><thead><tr><th>Section, in this order</th><th className="n">Questions</th>{timed && <th className="n">Minutes</th>}</tr></thead><tbody>{sections.map((s, k) => <tr key={s.name}><td><i className="dk-sq" style={{ background: SHADES[k % 8] }} /><b>{s.name}</b></td><td className="n">{s.questionCount}</td>{timed && <td className="n">{s.durationMinutes}</td>}</tr>)}</tbody></table>
+      <table><thead><tr><th>{mixed ? 'Subject, all mixed together' : 'Section, in this order'}</th><th className="n">Questions</th>{timed && <th className="n">Minutes</th>}</tr></thead><tbody>{sections.map((s, k) => <tr key={s.name}><td><i className="dk-sq" style={{ background: SHADES[k % 8] }} /><b>{s.name}</b></td><td className="n">{s.questionCount}</td>{timed && <td className="n">{s.durationMinutes}</td>}</tr>)}</tbody></table>
     </>
   );
 };
-interface RulesProps { title: string; questions?: number; minutes?: number; sections: Sec[]; marks: { correct: number; incorrect: number }; name: string; photo?: string | null; mode: 'standard' | 'proctor' | null; setMode: (m: 'standard' | 'proctor') => void; official: boolean; ready: boolean; setReady: (r: boolean) => void; onBack: () => void; onStart: () => void; closes?: string }
+interface RulesProps { exam?: string; /** All sections share one clock. */ oneClock?: boolean; title: string; questions?: number; minutes?: number; sections: Sec[]; marks: { correct: number; incorrect: number }; name: string; photo?: string | null; mode: 'standard' | 'proctor' | null; setMode: (m: 'standard' | 'proctor') => void; official: boolean; ready: boolean; setReady: (r: boolean) => void; onBack: () => void; onStart: () => void; closes?: string }
 export const MockRules = (p: RulesProps) => (
   <Focus scroll left={<Leave icon="back" label="Mock tests" onClick={p.onBack} />} right={<><span className="dk-mut">{p.name}</span><Avatar src={p.photo} name={p.name} /></>}>
     <div className="dk-ru">
-      <div><h1>{p.title}</h1><p className="dk-ru-s">{[p.questions && `${p.questions} questions`, p.sections.length > 0 && `${words[p.sections.length] || p.sections.length} sections`, p.minutes && `${p.minutes} minutes`].filter(Boolean).join(', ')}</p>{p.sections.length > 0 && <SectionPlan sections={p.sections} />}</div>
+      <div><h1>{p.title}</h1><p className="dk-ru-s">{[p.questions && `${p.questions} questions`, p.sections.length > 0 && `${words[p.sections.length] || p.sections.length} ${isBocconi(p.exam) ? 'subjects' : 'sections'}`, p.minutes && `${p.minutes} minutes`].filter(Boolean).join(', ')}</p>{p.sections.length > 0 && <SectionPlan sections={p.sections} oneClock={p.oneClock} mixed={isBocconi(p.exam)} />}</div>
       <aside>
         {p.closes && +new Date(p.closes) > Date.now() && <p className="dk-mut" style={{ marginBottom: 14 }}>Closes in {mins((+new Date(p.closes) - Date.now()) / 1000)}</p>}
         <h2>How do you want to sit it?</h2>
@@ -119,7 +120,7 @@ export const MockRules = (p: RulesProps) => (
           <button type="button" role="radio" aria-checked={p.mode === 'proctor'} onClick={() => p.setMode('proctor')}><b>Proctored</b>Camera on, like the test at home. The picture stays on your computer and isn’t recorded.</button>
         </div>
         <h2>Before you start</h2>
-        <ul><li>+{p.marks.correct} for a right answer, {p.marks.incorrect ? `−${Math.abs(p.marks.incorrect)} for a wrong one` : 'nothing taken off for a wrong one'}</li><li>When a section closes you can’t go back</li><li>Leaving the tab is recorded, and too often ends the test</li><li>The clock starts at once. If the internet drops, come back from Home</li></ul>
+        <ul><li>+{p.marks.correct} for a right answer, {marksText(p.exam, p.marks.incorrect)}</li>{isBocconi(p.exam) ? <><li>{PAGE_RULES.order}, one clock for all of it</li><li>{PAGE_RULES.back}</li></> : <>{p.oneClock && <li>One clock for the whole test</li>}<li>When a section closes you can’t go back</li></>}<li>Leaving the tab is recorded, and too often ends the test</li><li>The clock starts at once. If the internet drops, come back from Home</li></ul>
         <label className="dk-ck"><input type="checkbox" checked={p.ready} onChange={(e) => p.setReady(e.target.checked)} /><i><Icon n="ok" s={15} w={3} /></i>I’ve read this and I’m ready</label>
         <Btn lg wide disabled={!p.ready || !p.mode} onClick={p.onStart}>Start the mock</Btn>
       </aside>

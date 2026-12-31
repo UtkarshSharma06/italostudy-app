@@ -1,3 +1,4 @@
+import { testMarks } from '@/lib/bocconi';
 import { examShort } from '@/desk/shop';
 import { hasGlobalPlan } from '@/lib/plan';
 import { isDesk } from '@/desk/on';
@@ -166,7 +167,7 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
         const incorrPts = isImat ? 0.4 : Math.abs(examObj?.scoring?.incorrect || 0);
         
         return Math.max(...advancedData.mockHistory.map(m => {
-            const score = (m.correct_answers || 0) * corrPts - (m.wrong_answers || 0) * incorrPts;
+            const score = testMarks(m, { correct: corrPts, incorrect: -incorrPts });
             return Number(score.toFixed(1));
         }), 0);
     }, [advancedData.mockHistory, effectiveExamId, examObj]);
@@ -509,7 +510,7 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
         const incorrPts = isImat ? 0.4 : Math.abs(examObj?.scoring?.incorrect || 0);
 
         return advancedData.mockHistory.map(m => {
-            const rawScore = (m.correct_answers || 0) * corrPts - (m.wrong_answers || 0) * incorrPts;
+            const rawScore = testMarks(m, { correct: corrPts, incorrect: -incorrPts });
             return {
                 date: format(new Date(m.completed_at), 'MMM d'),
                 score: isImat ? Number(rawScore.toFixed(1)) : (m.total_questions > 0 ? Math.round((m.correct_answers / m.total_questions) * 100) : 0)
@@ -586,7 +587,7 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
             const incorrPts = isImat ? 0.4 : ((isCents || isTilI) ? 0.25 : Math.abs(examObj?.scoring?.incorrect || 0));
 
             const currentGross = (m.correct_answers || 0) * corrPts;
-            const currentPenalty = (m.wrong_answers || 0) * incorrPts;
+            const currentPenalty = currentGross - testMarks(m, { correct: corrPts, incorrect: -incorrPts });
 
             stats.gross += currentGross;
             stats.penalty += currentPenalty;
@@ -707,7 +708,7 @@ export default function AnalyticsDashboard({ userId: propUserId, isMobile: propI
                         syllabus={examObj?.syllabus} trigger={button}
                     />
                 ) : button}
-                stats={displayStats} rank={displayRank} points={displayPoints} scoring={examObj?.scoring} sections={examObj?.sections}
+                stats={displayStats} rank={displayRank} points={displayPoints} exam={examObj?.id} scoring={examObj?.scoring} sections={examObj?.sections}
                 subjects={displaySubjectData} subject={selectedSubject} setSubject={setSelectedSubject} topics={filteredTopics}
                 sets={advancedData.practiceHistory || []} mocks={advancedData.mockHistory}
             />

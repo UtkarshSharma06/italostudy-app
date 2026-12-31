@@ -106,6 +106,7 @@ interface ResultProps {
   onUpgrade: () => void;
   onDetail: () => void;
   you: string;
+  note?: string;
   best?: Side | null;
   average?: Side | null;
   board: { id: string; name: string; score: number; right: number; rank: number; me: boolean }[];
@@ -129,6 +130,7 @@ export const ResultScreen = (p: ResultProps) => {
         {p.tab === 'summary' ? (
           <>
             <div className="au-score"><b>{p.score}</b><span>out of {p.max}</span></div>
+            {p.note && <p className="au-mut" style={{ margin: '10px 0 20px' }}>{p.note}</p>}
             {p.marks.length > 0 && <><Marks big marks={p.marks} label={`${t.right} right, ${t.wrong} wrong, ${t.skipped} skipped`} /><div className="au-ends"><span>Question 1</span><span>{p.marks.length}</span></div></>}
             <div style={{ marginTop: 26 }}><Nums items={[{ n: t.right, t: 'right', tone: 'right' }, { n: t.wrong, t: 'wrong', tone: 'wrong' }, { n: t.skipped, t: 'skipped' }, { n: clock(t.seconds || 0), t: 'time used' }]} /></div>
             <div className="au-list" style={{ marginTop: 18 }}>

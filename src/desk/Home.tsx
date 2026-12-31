@@ -1,3 +1,4 @@
+import { testMarks } from '@/lib/bocconi';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -74,7 +75,7 @@ export function DeskHome(p: Props) {
   const s = p.exam?.scoring;
   const m = p.lastMock;
   const full = Math.round((m?.total_questions || 0) * (s?.correct || 1));
-  const mark = m && s ? Math.max(0, (m.correct_answers || 0) * s.correct + (m.wrong_answers || 0) * s.incorrect + (m.skipped_answers || 0) * (s.skipped || 0)) : null;
+  const mark = m && s ? Math.max(0, testMarks(m, s)) : null;
   const target = Number(profile?.target_score) || Number(t.plan?.targetScore) || 0;
   const byMarks = mark !== null && target > 0 && target <= full && full >= 40;
   const gap = byMarks ? Math.ceil(target - mark!) : 0;

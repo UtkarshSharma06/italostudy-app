@@ -1,3 +1,4 @@
+import { isBocconi, testMarks, threeAnswers, wrongMark } from '@/lib/bocconi';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { cx, day, Empty, H1, H2, Btn, Lk, Loading, Meter, Nums, Page, plural, Row, Seg, Select } from './kit';
@@ -5,12 +6,12 @@ import { SubjectIcon } from './SubjectIcon';
 import { by, tally, useRows, type Q } from './rows';
 import './analytics.css';
 
-interface Test { id: string; created_at: string; status?: string; total_questions: number; correct_answers: number | null; wrong_answers: number | null; skipped_answers: number | null }
+interface Test { id: string; created_at: string; status?: string; total_questions: number; correct_answers: number | null; wrong_answers: number | null; skipped_answers: number | null; exam_type?: string; precise_score?: number | null }
 interface Props {
   /** Under a student's name, for the consultant. */ embedded?: boolean; own: boolean; name?: string; loading: boolean; locked: boolean; upgrade: () => void; report: ReactNode;
   stats: { accuracy: string; timeSpent: string; verifiedSkills: string; percentile: string }; rank: number; points: number;
   /** Everything this exam has, in its own order. */ subjects: { subject: string; accuracy: number; total: number }[]; subject: string | null; setSubject: (s: string) => void; topics: { topic: string }[];
-  /** Newest first. */ sets: Test[]; mocks: Test[]; scoring?: { correct: number; incorrect: number }; sections?: { name: string; questionCount: number; durationMinutes: number }[];
+  /** Newest first. */ sets: Test[]; mocks: Test[]; exam?: string; scoring?: { correct: number; incorrect: number }; sections?: { name: string; questionCount: number; durationMinutes: number }[];
 }
 
 /* ---------- small parts ---------- */
@@ -199,10 +200,12 @@ function Mocks(p: Props & { blank: number; practice: Test[] }) {
   const navigate = useNavigate();
   const [one, setOne] = useState('all');
   const go = !p.embedded;
-  const { rows, failed } = useRows(p.mocks, p.own);
+  const { rows, failed } = useRows(p.mocks, p.own, isBocconi(p.exam));
   const { rows: sets } = useRows(useMemo(() => p.practice.slice(0, MOST), [p.practice]), p.own);
   const won = p.scoring?.correct || 1, lost = Math.abs(p.scoring?.incorrect || 0);
-  const mocks = useMemo(() => p.mocks.map((m) => ({ ...m, when: short(m.created_at), score: (m.correct_answers || 0) * won - (m.wrong_answers || 0) * lost, of: m.total_questions * won, skip: Math.max(0, m.total_questions - done(m)) })), [p.mocks, won, lost]);
+  const off = (q: Q) => (q.right || q.skip ? 0 : Math.abs(wrongMark(p.exam, { correct: won, incorrect: -lost }, q.three ? [0, 0, 0] : [])));
+  const allOff = (list: Q[]) => list.reduce((a, q) => a + off(q), 0);
+  const mocks = useMemo(() => p.mocks.map((m) => ({ ...m, when: short(m.created_at), score: testMarks({ exam_type: p.exam, ...m }, { correct: won, incorrect: -lost }), of: m.total_questions * won, skip: Math.max(0, m.total_questions - done(m)) })), [p.mocks, won, lost]);
   const places = useMemo(() => {
     const size = new Map<string, number>(); (rows || []).forEach((q) => size.set(q.test, Math.max(size.get(q.test) || 0, q.at)));
     return (q: Q) => Math.min(3, Math.floor(((q.at - 1) / Math.max(1, size.get(q.test) || 1)) * 4));
@@ -214,14 +217,15 @@ function Mocks(p: Props & { blank: number; practice: Test[] }) {
   const avg = mocks.reduce((a, m) => a + m.score, 0) / mocks.length;
   const chosen = one === 'all' ? mocks : mocks.filter((m) => m.id === one), many = chosen.length;
   const right = chosen.reduce((a, m) => a + (m.correct_answers || 0), 0), wrong = chosen.reduce((a, m) => a + (m.wrong_answers || 0), 0), skip = chosen.reduce((a, m) => a + m.skip, 0), n = right + wrong + skip;
+  const total = chosen.reduce((a, m) => a + m.score, 0), took = Math.max(0, right * won - total);
   const ids = new Set(chosen.map((m) => m.id)), mine = (rows || []).filter((q) => ids.has(q.test));
   const order = (s: string) => { const k = (p.sections || []).findIndex((x) => same(x.name, s)); return k < 0 ? 99 : k; };
-  const sections = by(mine, (q) => q.subject).sort((a, b) => order(a.name) - order(b.name)).map((s) => { const e = p.sections?.find((x) => same(x.name, s.name)); return { ...s, tests: new Set(s.rows.map((q) => q.test)).size, given: e?.questionCount && e.durationMinutes ? Math.round((e.durationMinutes * 60) / e.questionCount) : 0, score: s.right * won - s.wrong * lost }; });
+  const sections = by(mine, (q) => q.subject).sort((a, b) => order(a.name) - order(b.name)).map((s) => { const e = p.sections?.find((x) => same(x.name, s.name)); return { ...s, tests: new Set(s.rows.map((q) => q.test)).size, given: e?.questionCount && e.durationMinutes ? Math.round((e.durationMinutes * 60) / e.questionCount) : 0, score: s.right * won - allOff(s.rows) }; });
   const gap = (s: { n: number; score: number }) => 1 - s.score / Math.max(1, s.n * won);
   const worst = sections.length > 1 ? [...sections].sort((a, b) => gap(b) - gap(a))[0] : undefined;
   const parts = PARTS.map((label, k) => ({ label, ...tally(mine.filter((q) => places(q) === k)) })), share = (x: { right: number; n: number }) => (x.n ? Math.round((x.right / x.n) * 100) : 0);
   const drop = share(parts[0]) - share(parts[3]);
-  const topics = by(mine, (q) => (same(q.topic, q.subject) ? '' : q.topic)).map((x) => ({ ...x, subject: x.rows[0].subject, cost: (x.wrong + x.skip) * won + x.wrong * lost })).filter((x) => x.cost > 0).sort((a, b) => b.cost - a.cost).slice(0, 6);
+  const topics = by(mine, (q) => (same(q.topic, q.subject) ? '' : q.topic)).map((x) => ({ ...x, subject: x.rows[0].subject, cost: (x.wrong + x.skip) * won + allOff(x.rows) })).filter((x) => x.cost > 0).sort((a, b) => b.cost - a.cost).slice(0, 6);
   const versus = by(rows || [], (q) => q.subject).sort((a, b) => order(a.name) - order(b.name)).map((m) => ({ name: m.name, mock: m, set: tally((sets || []).filter((q) => same(q.subject, m.name))) })).filter((x) => x.set.right + x.set.wrong >= 5 && x.mock.right + x.mock.wrong >= 3);
   const slips = [...versus].map((x) => ({ name: x.name, d: x.set.acc - x.mock.acc })).sort((a, b) => b.d - a.d)[0];
   const tail = many === 1 ? '' : ` over ${plural(many, 'mock')}`;
@@ -236,9 +240,9 @@ function Mocks(p: Props & { blank: number; practice: Test[] }) {
       <div className="dk-an-scope"><h2>Breakdown</h2>{mocks.length > 1 && <Select aria-label="Mock" value={one} onChange={(e) => setOne(e.target.value)}><option value="all">All {mocks.length} mocks together</option>{mocks.map((m) => <option key={m.id} value={m.id}>{day(m.created_at)}, {mark(m.score)} of {mark(m.of)}</option>)}</Select>}</div>
       <div className="dk-an-marks">
         <div><p>Marks won</p><b className="dk-right">{mark(right * won)}</b><span>{plural(right, 'right answer')}</span></div>
-        <div><p>Lost to wrong answers</p><b className="dk-wrong">{lost ? `−${mark(wrong * lost)}` : '0'}</b><span>{lost ? `${wrong} wrong, −${mark(lost)} each` : `${wrong} wrong, no penalty in this exam`}</span></div>
+        <div><p>Lost to wrong answers</p><b className="dk-wrong">{lost ? `−${mark(took)}` : '0'}</b><span>{lost ? `${wrong} wrong, −${mark(lost)} each${isBocconi(p.exam) ? ` or ${threeAnswers} with three answers` : ''}` : `${wrong} wrong, no penalty in this exam`}</span></div>
         <div><p>Left blank</p><b>{mark(skip * won)}</b><span>marks in {plural(skip, 'skipped question')}</span></div>
-        <div><p>{many === 1 ? 'Score' : 'Score, all added up'}</p><b>{mark(right * won - wrong * lost)}</b><span>of {mark(n * won)}{tail}</span></div>
+        <div><p>{many === 1 ? 'Score' : 'Score, all added up'}</p><b>{mark(total)}</b><span>of {mark(n * won)}{tail}</span></div>
       </div>
       <Split right={right} wrong={wrong} skip={skip} h={24} />
       <div className="dk-an-keys"><Key /><span className="dk-mut">{lost > 0 && wrong > 0 ? right / Math.max(1, right + wrong) > lost / (won + lost) + 0.15 ? 'You gain more than you lose by answering. Skip only when you can’t rule out any option.' : 'You’re close to losing as much as you win by answering. Skip a question when you can’t rule out any option.' : ''}</span></div>

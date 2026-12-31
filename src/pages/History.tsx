@@ -1,3 +1,4 @@
+import { testMarks } from '@/lib/bocconi';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { useState, useEffect, useRef, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -178,9 +179,7 @@ export default function History() {
               const total = t.total_questions || (correct + wrong + skipped);
 
               maxScore = total * examConfig.scoring.correct;
-              rawScore = (correct * examConfig.scoring.correct) +
-                (wrong * examConfig.scoring.incorrect) +
-                (skipped * examConfig.scoring.skipped);
+              rawScore = testMarks(t, examConfig.scoring);
               rawScore = Number(rawScore.toFixed(2));
             }
           }

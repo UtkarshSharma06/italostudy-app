@@ -1,3 +1,4 @@
+import { isBocconi, threeAnswers, mixQuestions, mockMinutes } from '@/lib/bocconi';
 import { APP_UI } from '@/lib/nativeApp';
 import { Btn, Cta, Message, Preparing } from '@/app-ui/kit';
 import { WaitingRoom } from '@/app-ui/mocks';
@@ -18,6 +19,8 @@ import { AuthModal } from '@/components/auth/AuthModal';
 // import MockGuidelineModal from '@/components/MockGuidelineModal';
 
 interface MockSession {
+    section_timing_mode?: string | null;
+    is_sections_locked?: boolean | null;
     id: string;
     title: string;
     description: string;
@@ -212,7 +215,9 @@ export default function MobileMockWaitingRoom() {
                     subject: session.title,
                     difficulty: 'mixed',
                     total_questions: sortedQuestions.length,
-                    time_limit_minutes: session.duration || 100,
+                    time_limit_minutes: mockMinutes(examConfig, session.exam_type, sQs.length, session.duration) || 100,
+                    section_timing_mode: session.section_timing_mode || 'section',
+                    is_sections_locked: session.is_sections_locked ?? true,
                     status: 'in_progress',
                     test_type: 'mock',
                     exam_type: session.exam_type,
@@ -270,12 +275,13 @@ export default function MobileMockWaitingRoom() {
                 return examConfig?.sections.findIndex(s => s.name === resolved) ?? 999;
             };
 
-            const sortedSessionQuestions = [...sQs].sort((a: any, b: any) => {
+            let sortedSessionQuestions = [...sQs].sort((a: any, b: any) => {
                 const secA = getSectionIndex(a.section_name);
                 const secB = getSectionIndex(b.section_name);
                 if (secA !== secB) return secA - secB;
                 return (a.order_index || 0) - (b.order_index || 0);
             });
+            if (isBocconi(session.exam_type)) sortedSessionQuestions = mixQuestions(sortedSessionQuestions, session.id);
 
             const questions = sortedSessionQuestions.map((sq: any, i: number) => {
                 const finalSectionName = resolveSectionName(sq.section_name);
@@ -363,7 +369,7 @@ export default function MobileMockWaitingRoom() {
     if (APP_UI) {
         return (
             <WaitingRoom title={session.title} about={session.description} time={formatTime(timeLeft)} seconds={timeLeft} shut={isLocked} signedIn={Boolean(user)} busy={isStarting}
-                exam={session.exam_type ? allExams[session.exam_type] : undefined} onBack={() => (user ? navigate(-1) : navigate('/'))} onShare={copyLink} onStart={handleStart}>
+                exam={session.exam_type ? allExams[session.exam_type] : undefined} examType={session.exam_type} onBack={() => (user ? navigate(-1) : navigate('/'))} onShare={copyLink} onStart={handleStart}>
                 {signIn}
             </WaitingRoom>
         );
@@ -428,7 +434,7 @@ export default function MobileMockWaitingRoom() {
                             <div className="flex items-center justify-between px-2">
                                 <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Exam Structure</h4>
                                 <span className="text-[9px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded">
-                                    {allExams[session.exam_type].sections.length} Sections
+                                    {allExams[session.exam_type].sections.length} {isBocconi(session.exam_type) ? 'Subjects, mixed' : 'Sections'}
                                 </span>
                             </div>
                             <div className="space-y-4">
@@ -443,7 +449,7 @@ export default function MobileMockWaitingRoom() {
                                             </div>
                                             <div className="flex items-center gap-3">
                                                 <span className="text-[8px] font-black text-muted-foreground uppercase">{s.questionCount} Qs</span>
-                                                <span className="text-[8px] font-black text-primary uppercase">{s.durationMinutes} Min</span>
+                                                {!isBocconi(session.exam_type) && <span className="text-[8px] font-black text-primary uppercase">{s.durationMinutes} Min</span>}
                                             </div>
                                         </div>
                                     ))}
@@ -466,6 +472,12 @@ export default function MobileMockWaitingRoom() {
                                                 <span className="text-[8px] font-bold text-slate-400">WRONG</span>
                                                 <span className="text-[8px] font-black text-rose-600">{allExams[session.exam_type]?.scoring.incorrect}</span>
                                             </div>
+                                            {isBocconi(session.exam_type) && (
+                                                <div className="flex justify-between">
+                                                    <span className="text-[8px] font-bold text-slate-400">WRONG, 3 ANSWERS</span>
+                                                    <span className="text-[8px] font-black text-rose-600">{threeAnswers}</span>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
 

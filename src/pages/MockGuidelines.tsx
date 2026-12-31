@@ -1,3 +1,4 @@
+import { isBocconi } from '@/lib/bocconi';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -120,10 +121,10 @@ export default function MockGuidelines() {
 
     if (loading) return <Opening>Opening the mock</Opening>;
 
-    const minutes = (session?.duration && session.duration !== 120) ? session.duration : examConfig?.durationMinutes;
+    const minutes = (session?.duration && session.duration !== 120 && !isBocconi(finalExamType)) ? session.duration : examConfig?.durationMinutes;
     const isLive = session && new Date(session.start_time) < new Date() && new Date(session.end_time) > new Date();
     return (
-        <MockRules title={session?.title || examConfig?.name || 'Mock test'} questions={examConfig?.totalQuestions} minutes={minutes} sections={examConfig?.sections || []} marks={scoring}
+        <MockRules oneClock={session?.section_timing_mode === 'total' && !/imat/i.test(finalExamType)} exam={finalExamType} title={session?.title || examConfig?.name || 'Mock test'} questions={examConfig?.totalQuestions} minutes={minutes} sections={examConfig?.sections || []} marks={scoring}
             name={profile?.display_name || 'Student'} photo={(profile as any)?.avatar_url} mode={proctorMode} setMode={setProctorMode} official={Boolean(session?.is_official && !isMobile)}
             ready={isAccepted} setReady={setIsAccepted} onBack={() => navigate('/mock-exams')} onStart={handleStart} closes={isLive ? session.end_time : undefined} />
     );

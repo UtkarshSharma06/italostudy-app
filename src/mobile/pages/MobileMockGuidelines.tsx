@@ -1,3 +1,4 @@
+import { isBocconi, RULES, threeAnswers } from '@/lib/bocconi';
 import { APP_UI } from '@/lib/nativeApp';
 import { Preparing } from '@/app-ui/kit';
 import { BeforeMock } from '@/app-ui/mocks';
@@ -108,7 +109,7 @@ export default function MobileMockGuidelines() {
 
     if (APP_UI) {
         return (
-            <BeforeMock title={session?.title} minutes={(session?.duration && session.duration !== 120) ? session.duration : (examConfig?.durationMinutes || '–')} questions={examConfig?.totalQuestions || '–'}
+            <BeforeMock exam={finalExamType} title={session?.title} minutes={(session?.duration && session.duration !== 120 && !isBocconi(finalExamType)) ? session.duration : (examConfig?.durationMinutes || '–')} questions={examConfig?.totalQuestions || '–'}
                 sections={examConfig?.sections?.length} scoring={scoring} ok={isAccepted} setOk={setIsAccepted} onStart={handleStart} onBack={() => navigate(-1)} />
         );
     }
@@ -150,7 +151,7 @@ export default function MobileMockGuidelines() {
                             <div className="p-4 bg-background rounded-2xl border border-border/40">
                                 <Clock className="w-4 h-4 text-primary mb-2" />
                                 <span className="text-[8px] font-black uppercase text-muted-foreground block">Duration</span>
-                                <span className="text-[10px] font-black uppercase">{(session?.duration && session.duration !== 120) ? session.duration : (examConfig?.durationMinutes || '--')} Min</span>
+                                <span className="text-[10px] font-black uppercase">{(session?.duration && session.duration !== 120 && !isBocconi(finalExamType)) ? session.duration : (examConfig?.durationMinutes || '--')} Min</span>
                             </div>
                             <div className="p-4 bg-background rounded-2xl border border-border/40">
                                 <Target className="w-4 h-4 text-primary mb-2" />
@@ -169,7 +170,7 @@ export default function MobileMockGuidelines() {
                         <div className="space-y-3">
                             {[
                                 { title: 'Time Sync', desc: 'The timer starts the moment you enter. Progress is saved automatically.' },
-                                { title: 'Safe Navigation', desc: 'You can navigate within a section, but review closes after finalization.' },
+                                { title: 'Safe Navigation', desc: isBocconi(finalExamType) ? `${RULES.order}. ${RULES.back}.` : 'You can navigate within a section, but review closes after finalization.' },
                                 { title: 'Hardware Check', desc: 'Ensure your device has sufficient battery and a stable connection.' }
                             ].map((rule, idx) => (
                                 <div key={idx} className="p-5 bg-background border border-border/40 rounded-3xl flex gap-4">
@@ -198,6 +199,7 @@ export default function MobileMockGuidelines() {
                                 <div className="p-4 space-y-1">
                                     <span className="text-[8px] font-black text-slate-400 uppercase">Incorrect</span>
                                     <span className="text-sm font-black text-rose-600 block">{scoring.incorrect}</span>
+                                    {isBocconi(finalExamType) && <span className="text-[10px] font-medium text-muted-foreground block">{threeAnswers} with three answers</span>}
                                 </div>
                             </div>
                         </div>

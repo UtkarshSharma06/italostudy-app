@@ -1,3 +1,4 @@
+import { testMarks } from '@/lib/bocconi';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
 import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { HistoryList } from '@/app-ui/mocks';
@@ -107,9 +108,7 @@ export default function MobileHistory() {
                         const total = t.total_questions || (correct + wrong + skipped);
 
                         maxScore = total * examConfig.scoring.correct;
-                        rawScore = (correct * examConfig.scoring.correct) +
-                            (wrong * examConfig.scoring.incorrect) +
-                            (skipped * examConfig.scoring.skipped);
+                        rawScore = testMarks(t, examConfig.scoring);
                         rawScore = Number(rawScore.toFixed(2));
                     }
                 }

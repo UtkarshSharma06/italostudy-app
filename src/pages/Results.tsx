@@ -1,3 +1,4 @@
+import { isBocconi, lowestNote, markOf } from '@/lib/bocconi';
 import { examShort } from '@/desk/shop';
 import { isDesk } from '@/desk/on';
 import { Btn } from '@/desk/kit';
@@ -520,11 +521,9 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
       if (examConfig) {
         let raw = 0;
         mapped.forEach((q: any) => {
-          if (q.user_answer === null) raw += examConfig.scoring.skipped;
-          else if (q.user_answer === q.correct_index) raw += examConfig.scoring.correct;
-          else raw += examConfig.scoring.incorrect;
+          raw += markOf(testData.exam_type, examConfig.scoring, q);
         });
-        setRawScore(Number(raw.toFixed(1)));
+        setRawScore(Number(raw.toFixed(isBocconi(testData.exam_type) ? 2 : 1)));
       }
 
       // Fetch reports
@@ -630,7 +629,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
   const accuracy = attempted > 0 ? Math.round((test.correct_answers / attempted) * 100) : 0;
   const completedPct = totalQs > 0 ? ((attempted / totalQs) * 100).toFixed(2) : '0.00';
   const marksObtained = rawScore !== null ? rawScore : test.score;
-  const marksLost = testConfig ? Number((test.wrong_answers * Math.abs(testConfig.scoring.incorrect)).toFixed(1)) : 0;
+  const marksLost = !testConfig ? 0 : isBocconi(test.exam_type) && questions.length ? Number(questions.reduce((s, q) => s + (q.user_answer !== null && q.user_answer !== q.correct_index ? Math.abs(markOf(test.exam_type, testConfig.scoring, q)) : 0), 0).toFixed(2)) : Number((test.wrong_answers * Math.abs(testConfig.scoring.incorrect)).toFixed(1));
   const marksSkipped = test.skipped_answers;
   const maxMarks = testConfig ? Number((totalQs * testConfig.scoring.correct).toFixed(0)) : totalQs;
   const topperEntry = rankings?.leaderboard?.[0];
@@ -805,7 +804,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
           const skipped = sqs.filter(q => q.user_answer === null).length;
           const acc = sqs.length > 0 ? Math.round((correct / sqs.length) * 100) : 0;
           const totalTime = sqs.reduce((s, q) => s + (q.time_spent_seconds || 0), 0);
-          const rawSec = testConfig ? Number((correct * testConfig.scoring.correct + incorrect * testConfig.scoring.incorrect).toFixed(1)) : correct;
+          const rawSec = !testConfig ? correct : isBocconi(test.exam_type) ? Number(sqs.reduce((s, q) => s + markOf(test.exam_type, testConfig.scoring, q), 0).toFixed(2)) : Number((correct * testConfig.scoring.correct + incorrect * testConfig.scoring.incorrect).toFixed(1));
           return { name: sec.name, score: rawSec, correct, incorrect, skipped, accuracy: acc, timeSecs: totalTime, questionCount: sqs.length };
         });
       }
@@ -819,7 +818,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
       const skipped = sqs.filter(q => q.user_answer === null).length;
       const acc = sqs.length > 0 ? Math.round((correct / sqs.length) * 100) : 0;
       const totalTime = sqs.reduce((s, q) => s + (q.time_spent_seconds || 0), 0);
-      const rawSec = testConfig ? Number((correct * testConfig.scoring.correct + incorrect * testConfig.scoring.incorrect).toFixed(1)) : correct;
+      const rawSec = !testConfig ? correct : isBocconi(test.exam_type) ? Number(sqs.reduce((s, q) => s + markOf(test.exam_type, testConfig.scoring, q), 0).toFixed(2)) : Number((correct * testConfig.scoring.correct + incorrect * testConfig.scoring.incorrect).toFixed(1));
       return { name: sec.name, score: rawSec, correct, incorrect, skipped, accuracy: acc, timeSecs: totalTime, questionCount: sqs.length };
     });
   })();
@@ -844,7 +843,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
   );
 
   if (!APP_UI && isDesk() && !hideLayout) {
-    const pointsOf = (right: number, wrong: number, fallback: number) => testConfig ? Number((right * testConfig.scoring.correct + wrong * testConfig.scoring.incorrect).toFixed(1)) : fallback;
+    const pointsOf = (right: number, wrong: number, fallback: number) => isBocconi(test.exam_type) && right === test.correct_answers && wrong === test.wrong_answers ? marksObtained as number : testConfig ? Number((right * testConfig.scoring.correct + wrong * testConfig.scoring.incorrect).toFixed(1)) : fallback;
     const byTopic = new Map<string, { right: number; total: number }>();
     questions.forEach(q => {
       const name = q.topic || q.section_name || q.subject || 'General';
@@ -858,7 +857,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
       <View
         title={sessionTitle || test.subject || 'Result'}
         mode={isMock ? (isSessionLive ? 'Live mock' : test.is_ranked ? 'Taken live' : 'Practice mock') : 'Taken'} date={test.completed_at ? shortDate(test.completed_at) : undefined}
-        score={marksObtained as number} max={maxMarks} isMock={Boolean(isMock)}
+        score={marksObtained as number} max={maxMarks} isMock={Boolean(isMock)} note={isMock ? lowestNote(test.exam_type, totalQs) : undefined}
         totals={{ right: test.correct_answers, wrong: test.wrong_answers, skipped: test.skipped_answers, total: totalQs, accuracy, lost: marksLost, seconds: test.time_taken_seconds }}
         marks={questions.map(q => q.user_answer === null ? 'skip' : q.user_answer === q.correct_index ? 'right' : 'wrong')}
         rank={rankings?.user_rank} people={rankings?.total_participants}
@@ -868,6 +867,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
         sections={sectionPerf} topics={[...byTopic].map(([name, t]) => ({ name, ...t }))} showDetail={hasPremiumAccess}
         onUpgrade={openPricingModal} onDetail={() => navigate(`/detailed-analysis/${effectiveTestId}`)}
         per={{ right: testConfig?.scoring.correct ?? 1, wrong: testConfig?.scoring.incorrect ?? 0 }}
+        points={isBocconi(test.exam_type) && testConfig ? questions.map(q => markOf(test.exam_type, testConfig.scoring, q)) : undefined}
         best={topperEntry ? { score: pointsOf(topperEntry.correct_answers || 0, topperEntry.wrong_answers || 0, topperEntry.score), correct: topperEntry.correct_answers || 0, wrong: topperEntry.wrong_answers || 0, skipped: topperEntry.skipped_answers || 0 } : null}
         average={avgData ? { score: pointsOf(avgData.correct, avgData.incorrect, avgData.score), correct: avgData.correct, wrong: avgData.incorrect, skipped: avgData.skipped } : null}
         board={(rankings?.leaderboard || []).map((e: any) => ({ id: e.user_id, name: e.display_name || 'Student', score: pointsOf(e.correct_answers || 0, e.wrong_answers || 0, e.score), right: e.correct_answers || 0, rank: e.rank, me: e.user_id === user?.id }))}
@@ -903,7 +903,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
         />
       );
     }
-    const pointsOf = (right: number, wrong: number, fallback: number) => testConfig ? Number((right * testConfig.scoring.correct + wrong * testConfig.scoring.incorrect).toFixed(1)) : fallback;
+    const pointsOf = (right: number, wrong: number, fallback: number) => isBocconi(test.exam_type) && right === test.correct_answers && wrong === test.wrong_answers ? marksObtained as number : testConfig ? Number((right * testConfig.scoring.correct + wrong * testConfig.scoring.incorrect).toFixed(1)) : fallback;
     const byTopic = new Map<string, { right: number; total: number }>();
     questions.forEach(q => {
       const name = q.topic || q.section_name || q.subject || 'General';
@@ -916,7 +916,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
       <ResultScreen
         title={sessionTitle || test.subject || 'Result'}
         mode={isMock ? (isSessionLive ? 'Live mock' : test.is_ranked ? 'Taken live' : 'Practice mock') : 'Taken'} date={test.completed_at ? shortDate(test.completed_at) : undefined}
-        score={marksObtained as number} max={maxMarks} isMock={Boolean(isMock)}
+        score={marksObtained as number} max={maxMarks} isMock={Boolean(isMock)} note={isMock ? lowestNote(test.exam_type, totalQs) : undefined}
         totals={{ right: test.correct_answers, wrong: test.wrong_answers, skipped: test.skipped_answers, total: totalQs, accuracy, lost: marksLost, seconds: test.time_taken_seconds }}
         marks={questions.map(q => q.user_answer === null ? 'skip' : q.user_answer === q.correct_index ? 'right' : 'wrong')}
         rank={rankings?.user_rank} people={rankings?.total_participants}
@@ -1020,6 +1020,7 @@ export default function Results({ hideLayout = false }: { hideLayout?: boolean }
                   <span className="flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5" /> {testConfig?.durationMinutes || test.time_limit_minutes || Math.round((test.time_taken_seconds || 0) / 60)}m
                   </span>
+                  {isMock && lowestNote(test.exam_type, totalQs) && <span className="w-full">{lowestNote(test.exam_type, totalQs)}</span>}
                   {test.completed_at && (
                     <span className="flex items-center gap-1.5">
                       <span>📅</span> {new Date(test.completed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}

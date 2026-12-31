@@ -1,3 +1,4 @@
+import { isBocconi, mixQuestions, mockMinutes } from '@/lib/bocconi';
 import { APP_UI } from '@/lib/nativeApp';
 import { PracticeSetup } from '@/app-ui/practice';
 import { Preparing } from '@/app-ui/kit';
@@ -191,7 +192,9 @@ function MobileStartTest() {
                     subject: session.title,
                     difficulty: 'mixed',
                     total_questions: sQs.length,
-                    time_limit_minutes: session.duration || 100,
+                    time_limit_minutes: mockMinutes(allExams[session.exam_type], session.exam_type, sQs.length, session.duration) || 100,
+                    section_timing_mode: session.section_timing_mode || 'section',
+                    is_sections_locked: session.is_sections_locked ?? true,
                     status: 'in_progress',
                     test_type: 'mock',
                     exam_type: session.exam_type,
@@ -261,12 +264,13 @@ function MobileStartTest() {
                 return examConfig?.sections.findIndex(s => s.name === resolved) ?? 999;
             };
 
-            const sortedSessionQuestions = [...sQs].sort((a: any, b: any) => {
+            let sortedSessionQuestions = [...sQs].sort((a: any, b: any) => {
                 const secA = getSectionIndex(a.section_name);
                 const secB = getSectionIndex(b.section_name);
                 if (secA !== secB) return secA - secB;
                 return (a.order_index || 0) - (b.order_index || 0);
             });
+            if (isBocconi(session.exam_type)) sortedSessionQuestions = mixQuestions(sortedSessionQuestions, session.id);
 
             const questions = sortedSessionQuestions.map((sq: any, i: number) => {
                 const finalSectionName = resolveSectionName(sq.section_name);
@@ -299,7 +303,8 @@ function MobileStartTest() {
 
             await (supabase as any).from('questions').insert(questions);
 
-            toast({ title: "Practice Mock Started", description: "This attempt won't affect rankings." });
+            // It would lie over the button of the first page there.
+            if (!isBocconi(session.exam_type)) toast({ title: "Practice Mock Started", description: "This attempt won't affect rankings." });
 
             if (isSectionedExam) {
                 navigate(`/mobile/sectioned-test/${test.id}`);

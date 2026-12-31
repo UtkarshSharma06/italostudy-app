@@ -1,3 +1,4 @@
+import { isBocconi, testMarks, threeAnswers } from '@/lib/bocconi';
 import { ACCENT, BOTTOM, END, INK, LEFT, MUTED, TICK, TOP, WIDE, count, longDate, newReport, num, place } from '@/lib/reportPdf';
 
 export interface ReportData {
@@ -28,8 +29,8 @@ export async function progressReport(d: ReportData, o: { subjects: string[]; moc
   });
   const won = d.scoring?.correct ?? 1, lost = Math.abs(d.scoring?.incorrect ?? 0);
   const mocks = (o.mocks ? d.mockHistory : []).filter((m) => m.total_questions > 0 && (m.completed_at || m.created_at)).map((m) => {
-    const right = m.correct_answers || 0, wrong = m.wrong_answers || 0, max = m.total_questions * won, marks = right * won - wrong * lost;
-    return { date: m.completed_at || m.created_at, right, wrong, blank: Math.max(0, m.total_questions - right - wrong), marks, max, part: Math.max(0, marks / max) };
+    const right = m.correct_answers || 0, wrong = m.wrong_answers || 0, max = m.total_questions * won, marks = testMarks(m, { correct: won, incorrect: -lost });
+    return { date: m.completed_at || m.created_at, right, wrong, blank: Math.max(0, m.total_questions - right - wrong), took: right * won - marks, three: isBocconi(m.exam_type), marks, max, part: Math.max(0, marks / max) };
   }).sort((a, b) => +new Date(a.date) - +new Date(b.date));
 
   const r = await newReport(`${d.exam} progress report`), { doc } = r;
@@ -74,7 +75,7 @@ export async function progressReport(d: ReportData, o: { subjects: string[]; moc
   const enough = done.filter((t) => t.total >= 5), weak = enough.filter((t) => t.acc < 70).sort((a, b) => a.acc - b.acc || b.total - a.total).slice(0, 3);
   const strong = enough.filter((t) => t.acc >= 80).sort((a, b) => b.acc - a.acc || b.total - a.total)[0];
   const unseen = parts.filter((s) => s.open.length).sort((a, b) => b.open.length - a.open.length)[0];
-  const avg = (k: 'wrong' | 'blank') => mocks.reduce((n, m) => n + m[k], 0) / Math.max(1, mocks.length);
+  const avg = (k: 'wrong' | 'blank' | 'took') => mocks.reduce((n, m) => n + m[k], 0) / Math.max(1, mocks.length);
   const steps: [string, string][] = weak.map((t) => [`${t.name}, ${t.subject}`, `${t.right} right of ${t.total}`]);
   if (unseen) steps.push([`${unseen.topics.length ? 'Open the rest of' : 'Start'} ${unseen.subject}`, `You haven’t tried ${count(unseen.open.length, 'topic')} yet. ${unseen.open.length === 1 ? 'It is' : 'Start with'} ${unseen.open[0]}.`]);
   if (mocks.length && avg('blank') >= 3) steps.push(['Leave fewer questions blank', `You skip about ${Math.round(avg('blank'))} in each mock. ${lost ? `A wrong answer costs ${num(lost)} and a right one gives ${num(won)}, so answer when you can rule out two options.` : 'A wrong answer costs nothing here, so never leave one empty.'}`]);
@@ -104,7 +105,7 @@ export async function progressReport(d: ReportData, o: { subjects: string[]; moc
 
   /* mocks */
   if (mocks.length) {
-    r.head('Mock tests', lost ? `Marks, ${num(won)} for right and −${num(lost)} for wrong` : 'Marks', mocks.length > 1 ? 100 : 40);
+    r.head('Mock tests', lost ? `Marks, ${num(won)} for right and −${num(lost)} for wrong${mocks[0].three ? ` (${threeAnswers} with three answers)` : ''}` : 'Marks', mocks.length > 1 ? 100 : 40);
     if (mocks.length > 1) {
       const show = mocks.slice(-15), h = 42, x = (i: number) => LEFT + 18 + (i / (show.length - 1)) * (WIDE - 26), y = (v: number) => r.y + h - v * h;
       [0, 50, 100].forEach((v) => { r.rule(y(v / 100), LEFT + 10); r.text(`${v}%`, LEFT, y(v / 100) + 1.2, { size: 9, color: MUTED }); });
@@ -118,7 +119,7 @@ export async function progressReport(d: ReportData, o: { subjects: string[]; moc
         }
       });
       r.y += h + 14;
-      const from = show.length < mocks.length ? `the one ${show.length - 1} mocks before` : 'your first', move = Math.round(show[show.length - 1].part * 100) - Math.round(show[0].part * 100), cost = avg('wrong') * lost;
+      const from = show.length < mocks.length ? `the one ${show.length - 1} mocks before` : 'your first', move = Math.round(show[show.length - 1].part * 100) - Math.round(show[0].part * 100), cost = avg('took');
       r.para([
         move ? `Your last mock is ${count(Math.abs(move), 'percentage point')} ${move > 0 ? 'above' : 'below'} ${from}.` : `Your last mock is level with ${from}.`,
         cost >= 1 ? `Wrong answers take about ${num(Number(cost.toFixed(1)))} marks off each time.` : '',

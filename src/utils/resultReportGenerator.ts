@@ -1,3 +1,4 @@
+import { isBocconi } from '@/lib/bocconi';
 import { ACCENT, END, LEFT, MUTED, RIGHT, TICK, WIDE, WRONG, count, longDate, newReport, num, place, type Mark } from '@/lib/reportPdf';
 
 const spent = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.round(s)} s`;
@@ -10,7 +11,7 @@ export const generateResultReportPDF = async (d: {
 }) => {
   const { test, rankings, avgData } = d, isMock = test.is_mock || test.test_type === 'mock';
   const won = d.testConfig?.scoring?.correct ?? 1, lost = Math.abs(d.testConfig?.scoring?.incorrect ?? 0);
-  const marksOf = (right: number, wrong: number, fallback: number) => d.testConfig ? right * won - wrong * lost : fallback;
+  const marksOf = (right: number, wrong: number, fallback: number) => d.testConfig && !isBocconi(test.exam_type) ? right * won - wrong * lost : fallback;
   const title = d.sessionTitle || test.subject || d.exam, right = test.correct_answers || 0, wrong = test.wrong_answers || 0, blank = test.skipped_answers || 0;
 
   const r = await newReport(title), { doc } = r;
@@ -33,7 +34,7 @@ export const generateResultReportPDF = async (d: {
     r.y += 8;
     r.ticks(d.marks).gap(2).key([[RIGHT, `${right} right`], [WRONG, `${wrong} wrong`], [TICK, `${blank} blank`]]);
   }
-  const off = wrong * lost, open = blank * won;
+  const off = isBocconi(test.exam_type) ? Number((right * won - score).toFixed(2)) : wrong * lost, open = blank * won;
   const say = [off > 0 && `Your ${count(wrong, 'wrong answer')} took ${num(off)} ${off === 1 ? 'mark' : 'marks'} off.`, blank > 0 && `The ${blank === 1 ? 'one' : blank} you left blank ${blank === 1 ? 'was' : 'were'} worth up to ${num(open)} more.`].filter(Boolean).join(' ');
   if (say) r.para(say, { size: 11.5 });
   r.gap(4);

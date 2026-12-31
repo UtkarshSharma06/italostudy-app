@@ -82,7 +82,7 @@ export default function AnnouncementBar({ previewData }: AnnouncementBarProps) {
             const path = location.pathname;
             
             // NEVER show on test window or admin panel (except for preview)
-            if (!previewData && (path.includes('/test/') || path.includes('/sectioned-test/') || path.startsWith('/admin'))) {
+            if (!previewData && (path.includes('/test/') || path.includes('/sectioned-test/') || path.includes('/bocconi-test/') || path.startsWith('/admin'))) {
                 setAnnouncements([]);
                 return;
             }

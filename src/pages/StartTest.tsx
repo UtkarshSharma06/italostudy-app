@@ -1,3 +1,4 @@
+import { isBocconi, mixQuestions, mockMinutes } from '@/lib/bocconi';
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -187,6 +188,7 @@ export default function StartTest() {
     const sessionId = searchParams.get('session_id');
     const isPracticeMode = searchParams.get('practice_mode') === 'true';
     let sessionDuration: number | null = null;
+    let sessionRules: { is_sections_locked?: boolean | null; section_timing_mode?: string | null } | null = null;
     const finalCount = questionCount;
 
     // For mock tests, check if we should allow guest access
@@ -248,12 +250,7 @@ export default function StartTest() {
                console.log("[StartTest] Found session duration:", sessionData.duration);
                sessionDuration = sessionData.duration;
             }
-            if (sessionData.is_sections_locked !== undefined) {
-                (window as any)._session_is_sections_locked = sessionData.is_sections_locked;
-            }
-            if (sessionData.section_timing_mode) {
-                (window as any)._session_section_timing_mode = sessionData.section_timing_mode;
-            }
+            sessionRules = sessionData;
           } else {
             console.warn("[StartTest] No session found for ID:", sessionId);
           }
@@ -390,6 +387,7 @@ export default function StartTest() {
             section_name: resolveSectionName(q.section_name), // Preserve section name for debugging
             order_index: q.order_index // Pass manual order for debugging
           }));
+          if (isBocconi(activeExam?.id)) questions = mixQuestions(questions, sessionId);
         } else {
           // Assembling Full Mock from Manual Bank (for practice mode without session)
           for (const section of activeExam.sections) {
@@ -431,9 +429,11 @@ export default function StartTest() {
               topic: q.topic,
               practice_question_id: q.id,
               passage: q.passage,
-              media: q.media
+              media: q.media,
+              ...(isBocconi(activeExam?.id) ? { subject: section.name, section_name: section.name } : {})
             }))];
           }
+          if (isBocconi(activeExam?.id)) questions = mixQuestions(questions, String(Date.now()));
         }
       } else {
         // Fetching from Manual Practice Bank
@@ -508,7 +508,7 @@ export default function StartTest() {
         // Check if session is currently live
         const { data } = await (supabase as any)
           .from('mock_sessions')
-          .select('start_time, end_time, is_sections_locked, section_timing_mode')
+          .select('start_time, end_time')
           .eq('id', sessionId)
           .single();
         
@@ -538,7 +538,7 @@ export default function StartTest() {
       let finalTime = timeLimit;
       if (isFullMock) {
         // Preference: 1. Session duration, 2. Sum of sections
-        finalTime = sessionDuration || activeExam.sections.reduce((acc, s) => acc + (s.durationMinutes || 0), 0);
+        finalTime = mockMinutes(activeExam, activeExam?.id, questions.length, sessionDuration) || activeExam.sections.reduce((acc, s) => acc + (s.durationMinutes || 0), 0);
       }
 
       // Create test record - support both authenticated and guest users
@@ -555,8 +555,8 @@ export default function StartTest() {
         is_ranked: isRanked,
         session_id: sessionId || null,
         is_proctored: isProctored,
-        is_sections_locked: (activeExam?.id === 'imat-prep') ? false : ((sessionData as any)?.is_sections_locked ?? true),
-        section_timing_mode: (activeExam?.id === 'imat-prep') ? 'total' : ((sessionData as any)?.section_timing_mode ?? 'section')
+        is_sections_locked: (activeExam?.id === 'imat-prep') ? false : (sessionRules?.is_sections_locked ?? true),
+        section_timing_mode: (activeExam?.id === 'imat-prep') ? 'total' : isBocconi(activeExam?.id) ? 'total' : (sessionRules?.section_timing_mode ?? 'section')
       };
 
       // Only add user_id if user is authenticated

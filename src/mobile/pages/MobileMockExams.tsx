@@ -678,7 +678,7 @@ export default function MobileMockExams() {
                                                         <div className="flex items-center gap-1.5">
                                                             <BookOpen className="w-3.5 h-3.5 text-primary" />
                                                             <span className="text-[9px] font-black uppercase tracking-widest">
-                                                                {allExams[session.exam_type].sections.length} Sections
+                                                                {allExams[session.exam_type].sections.length} {/bocconi/i.test(session.exam_type) ? 'Subjects' : 'Sections'}
                                                             </span>
                                                         </div>
                                                     )}

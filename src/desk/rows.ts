@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
 /** One answered (or skipped) question, as the analytics page needs it. */
-export interface Q { test: string; subject: string; topic: string; level: string; at: number; right: boolean; skip: boolean; time: number }
+export interface Q { test: string; subject: string; topic: string; level: string; at: number; right: boolean; skip: boolean; time: number; /** Asked with only three answers to choose from. */ three: boolean }
 interface Test { id: string; total_questions: number }
 
-const COLS = 'test_id, subject, topic, difficulty, question_number, user_answer, correct_index, time_spent_seconds';
+const BASE = 'test_id, subject, topic, difficulty, question_number, user_answer, correct_index, time_spent_seconds';
 const kept = new Map<string, Promise<Q[]>>();
 
 /** The server sends at most 1,000 rows at a time, so the tests are asked for in groups that stay under that. */
@@ -14,26 +14,27 @@ const groups = (tests: Test[]) => {
   for (const t of tests) { const n = Math.max(1, t.total_questions || 0); if (sum + n > 900) { out.push([]); sum = 0; } out[out.length - 1].push(t.id); sum += n; }
   return out;
 };
-const ask = async (ids: string[], own: boolean): Promise<Q[]> => {
+const ask = async (ids: string[], own: boolean, COLS: string): Promise<Q[]> => {
   const { data, error } = await (supabase as any).rpc('get_questions_secure', { target_test_ids: ids }).select(COLS);
   let rows: any[] = data || [];
   if (!rows.length && own) { const direct = await supabase.from('questions').select(COLS).in('test_id', ids); if (direct.error && error) throw direct.error; rows = direct.data || []; }
   else if (error) throw error;
   return rows.map((q) => {
     const skip = q.user_answer === null || q.user_answer === undefined;
-    return { test: q.test_id, subject: (q.subject || '').trim(), topic: (q.topic || '').trim(), level: (q.difficulty || '').toLowerCase(), at: q.question_number || 0, right: !skip && Number(q.user_answer) === Number(q.correct_index), skip, time: q.time_spent_seconds || 0 };
+    return { test: q.test_id, subject: (q.subject || '').trim(), topic: (q.topic || '').trim(), level: (q.difficulty || '').toLowerCase(), at: q.question_number || 0, right: !skip && Number(q.user_answer) === Number(q.correct_index), skip, time: q.time_spent_seconds || 0, three: Array.isArray(q.options) && q.options.length === 3 };
   });
 };
 
 /** Every question of these tests. `null` while they load. */
-export const useRows = (tests: Test[], own: boolean) => {
+/** `options` is only asked for where the number of answers changes the marks, as it's a lot of text. */
+export const useRows = (tests: Test[], own: boolean, options = false) => {
   const key = tests.map((t) => t.id).join();
   const [got, setGot] = useState<{ key: string; rows: Q[]; failed?: boolean } | null>(null);
   useEffect(() => {
     if (!key) return;
     let on = true;
     let job = kept.get(key);
-    if (!job) { job = Promise.all(groups(tests).map((ids) => ask(ids, own))).then((x) => x.flat()); kept.set(key, job); }
+    if (!job) { job = Promise.all(groups(tests).map((ids) => ask(ids, own, options ? `${BASE}, options` : BASE))).then((x) => x.flat()); kept.set(key, job); }
     job.then((rows) => on && setGot({ key, rows })).catch((e) => { console.error('Analytics questions:', e); kept.delete(key); if (on) setGot({ key, rows: [], failed: true }); });
     return () => { on = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps

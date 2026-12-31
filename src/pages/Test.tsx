@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import { generateUUID } from '@/lib/uuid';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -19,6 +19,8 @@ import { cn } from '@/lib/utils';
 import { Btn, Modal } from '@/desk/kit';
 import { HandIn, Notice, Opening, QuestionPage, type Cell } from '@/desk/test';
 import { IsolatedTimer } from '@/components/IsolatedTimer';
+import { ThreesPage } from '@/desk/threes';
+import { isBocconi, markOf, pageStart, PER_PAGE } from '@/lib/bocconi';
 
 interface DiagramData {
   type: 'svg' | 'description' | 'coordinates';
@@ -147,9 +149,13 @@ export default function TestPage() {
     return false;
   }, [test]);
 
+  // Bocconi mixes its subjects under one clock, three questions to a page, with no way back.
+  const onPhone = useLocation().pathname.startsWith('/mobile/');
+  const inThrees = isMockExam && isBocconi(test?.exam_type);
+
   // Build sections based on active exam or topics
   const sections = useMemo<Section[]>(() => {
-    if (!test || questions.length === 0) return [];
+    if (!test || questions.length === 0 || inThrees) return [];
 
     if (isMockExam && effectiveExamConfig?.sections) {
       // PRO MODE: Follow the Official Exam Model Structure strictly
@@ -467,6 +473,11 @@ export default function TestPage() {
         }
       }
 
+      // A finished page stays finished, also after a reload or on another device.
+      if (testData.test_type === 'mock' && isBocconi(testData.exam_type)) {
+        restoredIndex = pageStart(Math.max(Number(restoredIndex) || 0, Number(testData.current_question_index) || 0));
+      }
+
       setTest(testData as Test);
 
       // Check if this is a reload during a live ranked exam or proctored exam
@@ -578,7 +589,8 @@ export default function TestPage() {
           .map(q => q.master_question_id)
           .filter(Boolean);
 
-        if (masterIds.length > 0) {
+        // Bocconi mocks were mixed on purpose when the test was made, so they keep that order.
+        if (masterIds.length > 0 && !(testData.test_type === 'mock' && isBocconi(testData.exam_type))) {
           const { data: masterOrderData } = await supabase
             .from('session_questions')
             .select('id, order_index')
@@ -776,13 +788,36 @@ export default function TestPage() {
       .eq('id', question.id);
   };
 
-  const handleSelectAnswer = async (optionIndex: number) => {
-    const question = questions[currentIndex];
+  /** Three questions share a page, so the time goes to whichever one was just answered. */
+  const spendTime = async (at: number[]) => {
+    const each = Math.floor((Date.now() - questionStartTime.current) / 1000 / Math.max(1, at.length));
+    if (each <= 0 || !at.length) return;
+    questionStartTime.current = Date.now();
+    const spent = at.map((i) => ({ i, id: questions[i].id, total: (questions[i].time_spent_seconds || 0) + each }));
+    setQuestions(prev => prev.map((q, i) => { const s = spent.find((x) => x.i === i); return s ? { ...q, time_spent_seconds: s.total } : q; }));
+    await Promise.all(spent.map((s) => supabase.from('questions').update({ time_spent_seconds: s.total }).eq('id', s.id)));
+  };
+  const pageFrom = pageStart(safeCurrentIndex);
+  const onPage = questions.slice(pageFrom, pageFrom + PER_PAGE);
+  const leavePage = () => {
+    const empty = onPage.map((_, k) => pageFrom + k).filter((i) => questions[i].user_answer === null);
+    return spendTime(empty.length ? empty : [pageFrom + onPage.length - 1]);
+  };
+  const nextPage = async () => {
+    const to = pageFrom + PER_PAGE;
+    if (to >= questions.length) return;
+    leavePage();
+    setCurrentIndex(to);
+    await supabase.from('tests').update({ current_question_index: to }).eq('id', testId);
+  };
+
+  const handleSelectAnswer = async (optionIndex: number, at = currentIndex) => {
+    const question = questions[at];
     if (!question) return;
 
     // Update local state
     setQuestions(prev => prev.map((q, i) =>
-      i === currentIndex ? { ...q, user_answer: optionIndex } : q
+      i === at ? { ...q, user_answer: optionIndex } : q
     ));
 
     // Update in database
@@ -828,8 +863,8 @@ export default function TestPage() {
     // Note: is_marked is only a client-side state, not persisted to session_questions
   };
 
-  const handleBookmark = async () => {
-    const question = questions[currentIndex];
+  const handleBookmark = async (at = currentIndex) => {
+    const question = questions[at];
     if (!question || !user) return;
 
     // Prevent unbookmarking if reported and not fixed
@@ -845,7 +880,7 @@ export default function TestPage() {
     const newSavedState = !question.is_saved;
 
     setQuestions(prev => prev.map((q, i) =>
-      i === currentIndex ? { ...q, is_saved: newSavedState } : q
+      i === at ? { ...q, is_saved: newSavedState } : q
     ));
 
     if (newSavedState) {
@@ -864,7 +899,7 @@ export default function TestPage() {
         console.error('Error saving question:', error);
         toast({ title: 'Failed to save', description: 'Could not save question.', variant: 'destructive' });
         // Revert state on failure
-        setQuestions(prev => prev.map((q, i) => i === currentIndex ? { ...q, is_saved: false } : q));
+        setQuestions(prev => prev.map((q, i) => i === at ? { ...q, is_saved: false } : q));
       }
     } else {
       try {
@@ -875,13 +910,13 @@ export default function TestPage() {
         console.error('Error removing bookmark:', error);
         toast({ title: 'Remove Failed', description: 'Could not remove bookmark.', variant: 'destructive' });
         // Revert state on failure
-        setQuestions(prev => prev.map((q, i) => i === currentIndex ? { ...q, is_saved: true } : q));
+        setQuestions(prev => prev.map((q, i) => i === at ? { ...q, is_saved: true } : q));
       }
     }
   };
 
-  const handleReport = async (reason: string) => {
-    const question = questions[currentIndex];
+  const handleReport = async (reason: string, at = currentIndex) => {
+    const question = questions[at];
     if (!question || !user || !reason.trim()) return;
 
     try {
@@ -911,7 +946,7 @@ export default function TestPage() {
         });
 
         setQuestions(prev => prev.map((q, i) =>
-          i === currentIndex ? { ...q, is_saved: true, is_reported_by_user: true } : q
+          i === at ? { ...q, is_saved: true, is_reported_by_user: true } : q
         ));
       } else {
         // If already saved, update its reported status
@@ -922,7 +957,7 @@ export default function TestPage() {
           .eq('question_id', question.id);
 
         setQuestions(prev => prev.map((q, i) =>
-          i === currentIndex ? { ...q, is_reported_by_user: true } : q
+          i === at ? { ...q, is_reported_by_user: true } : q
         ));
       }
 
@@ -1062,7 +1097,7 @@ export default function TestPage() {
     }
 
     setIsSubmitting(true);
-    toast({
+    if (!inThrees) toast({
       title: 'Submitting Mission...',
       description: 'Your results are being calculated and saved.',
     });
@@ -1071,7 +1106,7 @@ export default function TestPage() {
     invalidateDashboardCache();
 
     try {
-      await trackQuestionTime();
+      if (inThrees) await leavePage(); else await trackQuestionTime();
 
       const allQuestions = questions;
       if (!allQuestions || allQuestions.length === 0) throw new Error('No questions found');
@@ -1082,18 +1117,23 @@ export default function TestPage() {
       let finalScore = 0;
 
       // Scoring Rules from Active Exam
-      const { correct: corrPts, incorrect: incorrPts, skipped: skipPts } = effectiveExamConfig.scoring;
+      const scoring = effectiveExamConfig.scoring;
+      const { correct: corrPts } = scoring;
+      const examType = test.exam_type || effectiveExamConfig.id;
+      let penaltyScore = 0;
 
       allQuestions.forEach(q => {
         if (q.user_answer === null) {
           skipped++;
-          finalScore += skipPts;
+          finalScore += markOf(examType, scoring, q);
         } else if (q.user_answer === q.correct_index) {
           correct++;
           finalScore += corrPts;
         } else {
           wrong++;
-          finalScore += incorrPts;
+          const lost = markOf(examType, scoring, q);
+          finalScore += lost;
+          penaltyScore += Math.abs(lost);
         }
       });
 
@@ -1103,8 +1143,9 @@ export default function TestPage() {
       const timeRemaining = targetTotalTimeRef.current ? Math.max(0, Math.floor((targetTotalTimeRef.current - Date.now()) / 1000)) : 0;
       const timeTaken = test.time_limit_minutes * 60 - timeRemaining;
 
-      const penaltyScore = wrong * Math.abs(incorrPts);
-      const preciseScore = finalScore;
+      // Adding 0.2 and 0.33 many times leaves crumbs behind the second decimal.
+      const preciseScore = isBocconi(examType) ? Number(finalScore.toFixed(2)) : finalScore;
+      if (isBocconi(examType)) penaltyScore = Number(penaltyScore.toFixed(2));
 
       // Update test record
       await supabase
@@ -1120,6 +1161,8 @@ export default function TestPage() {
           proctoring_status: reason === 'disqualified' ? 'failed' : (test.test_type === 'mock' ? 'passed' : 'not_required'),
           precise_score: preciseScore,
           penalty_score: penaltyScore,
+          // The phone runners count a live mock in the ranking when it's handed in.
+          ...(onPhone && inThrees && test.session_id ? { is_ranked: true } : {}),
           active_session_id: null,
           last_heartbeat_at: null
         })
@@ -1361,6 +1404,26 @@ export default function TestPage() {
     );
   }
 
+  if (inThrees) {
+    const last = pageFrom + PER_PAGE >= questions.length;
+    return (
+      <ThreesPage
+        title={displaySubject}
+        timer={<IsolatedTimer plain targetTimeRef={targetTotalTimeRef} onTimeUp={() => { if (!isSubmitting) handleAutoSubmit(); }} />}
+        questions={onPage} from={pageFrom} total={questions.length}
+        onAnswer={(at, k) => { spendTime([at]); handleSelectAnswer(k, at); }} onSave={handleBookmark}
+        onReport={(at, reason, details) => handleReport(details ? `${reason}: ${details}` : reason, at)}
+        onNext={last ? undefined : nextPage} onFinish={() => setShowSubmitConfirm(true)} busy={isSubmitting}
+      >
+        <Suspense fallback={null}>
+          <ProctoringSystem testId={testId!} isActive={test?.is_proctored && !showProctoringSetup} onViolationThresholdReached={() => setIsDisqualified(true)} />
+        </Suspense>
+        <HandIn open={showSubmitConfirm} onClose={() => setShowSubmitConfirm(false)} busy={isSubmitting} onSend={() => submitTest('manual')}
+          items={cells.map((c) => ({ ...c, current: false, locked: pageStart(c.index) !== pageFrom }))} />
+      </ThreesPage>
+    );
+  }
+
   return (
     <QuestionPage
       title={<>{displaySubject}{test.topic && test.topic !== 'all' && test.topic !== displaySubject ? `, ${test.topic}` : ''}</>}
@@ -1372,7 +1435,7 @@ export default function TestPage() {
       }
       onFinish={() => setShowSubmitConfirm(true)} onFull={toggleFullscreen} parts={parts}
       q={currentQuestion} at={inSection ? currentIndex - currentSection.startIndex : currentIndex} total={inSection ? currentSection.questionCount : questions.length}
-      onAnswer={handleSelectAnswer} onFlag={handleMarkForReview} onSave={handleBookmark}
+      onAnswer={handleSelectAnswer} onFlag={handleMarkForReview} onSave={() => handleBookmark()}
       onReport={async (reason, details) => { await handleReport(details ? `${reason}: ${details}` : reason); }}
       items={inSection ? sectionCells : cells} onPick={(i) => handleNavigate(i)} strip={isMockExam}
       note={isMockExam ? (perSection ? 'The section closes on its own at 00:00' : 'The test closes on its own at 00:00') : undefined}

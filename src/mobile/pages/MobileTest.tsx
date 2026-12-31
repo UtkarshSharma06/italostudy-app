@@ -20,6 +20,7 @@ import { ActionSheet } from '@capacitor/action-sheet';
 import QuestionMedia from '@/components/QuestionMedia';
 import { MediaContent } from '@/types/test';
 import { ReportQuestionDialog } from '@/components/ReportQuestionDialog';
+import { isBocconi, markOf } from '@/lib/bocconi';
 import { ExpandablePassage } from '@/mobile/components/ExpandablePassage';
 
 interface Question {
@@ -123,6 +124,10 @@ export default function MobileTest() {
             const testData = testRes.data;
             if (testData.status === 'completed') {
                 navigate(`/results/${testId}`);
+                return;
+            }
+            if (testData.test_type === 'mock' && isBocconi(testData.exam_type)) {
+                navigate(`/mobile/bocconi-test/${testId}`, { replace: true });
                 return;
             }
 
@@ -486,6 +491,7 @@ export default function MobileTest() {
         let wrong = 0;
         let skipped = 0;
         let finalScore = 0;
+        let penalty = 0;
 
         questions.forEach(q => {
             if (q.user_answer === null || q.user_answer === undefined) {
@@ -496,14 +502,16 @@ export default function MobileTest() {
                 finalScore += scoring.correct;
             } else {
                 wrong++;
-                finalScore += scoring.incorrect;
+                const lost = markOf(examConfig?.id, scoring, q);
+                finalScore += lost;
+                penalty += Math.abs(lost);
             }
         });
 
         const maxPossibleScore = questions.length * scoring.correct;
         const scorePercentage = maxPossibleScore > 0 ? Math.max(0, Math.round((finalScore / maxPossibleScore) * 100)) : 0;
         const preciseScore = Number(finalScore.toFixed(2));
-        const penaltyScore = Number((wrong * Math.abs(scoring.incorrect)).toFixed(2));
+        const penaltyScore = Number(penalty.toFixed(2));
 
         const secondsLeft = targetTotalTimeRef.current ? Math.max(0, Math.floor((targetTotalTimeRef.current - Date.now()) / 1000)) : 0;
         const timeTaken = Math.max(0, (test?.time_limit_minutes || 0) * 60 - secondsLeft);

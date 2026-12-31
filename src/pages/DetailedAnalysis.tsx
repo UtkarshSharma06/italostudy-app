@@ -1,3 +1,4 @@
+import { isBocconi, markOf } from '@/lib/bocconi';
 import { isDesk } from '@/desk/on';
 import { Loading } from '@/desk/kit';
 import { Analysis as DeskAnalysis } from '@/desk/practice';
@@ -125,8 +126,8 @@ export default function DetailedAnalysis({ hideLayout = false }: { hideLayout?: 
       const correct = qs.filter(q => q.user_answer === q.correct_index).length;
       const incorrect = qs.filter(q => q.user_answer !== null && q.user_answer !== q.correct_index).length;
       const accuracy = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
-      const intervalMarks = Number((correct * correctMark + incorrect * incorrectMark).toFixed(1));
-      cumMarks = Number((cumMarks + intervalMarks).toFixed(1));
+      const intervalMarks = Number(qs.reduce((s, q) => s + markOf(test.exam_type, { correct: correctMark, incorrect: incorrectMark }, q), 0).toFixed(isBocconi(test.exam_type) ? 2 : 1));
+      cumMarks = Number((cumMarks + intervalMarks).toFixed(isBocconi(test.exam_type) ? 2 : 1));
 
       stats.push({ name: label, attempted, correct, incorrect, accuracy, marks: intervalMarks, cumMarks });
     }
@@ -137,7 +138,7 @@ export default function DetailedAnalysis({ hideLayout = false }: { hideLayout?: 
         attempted: stats.reduce((s, i) => s + i.attempted, 0),
         correct: stats.reduce((s, i) => s + i.correct, 0),
         incorrect: stats.reduce((s, i) => s + i.incorrect, 0),
-        marks: Number(stats.reduce((s, i) => s + i.marks, 0).toFixed(1))
+        marks: Number(stats.reduce((s, i) => s + i.marks, 0).toFixed(isBocconi(test.exam_type) ? 2 : 1))
       }
     };
   }, [test, questions, allExams, activeExam]);
@@ -184,7 +185,7 @@ export default function DetailedAnalysis({ hideLayout = false }: { hideLayout?: 
     const share = (s: { correct: number; incorrect: number }) => s.correct / (s.correct + s.incorrect || 1);
     return (
       <Layout>
-        <DeskAnalysis title={test.subject && test.subject !== 'All Subjects' ? test.subject : 'Your test'} onBack={() => navigate(`/results/${testId}`)}
+        <DeskAnalysis noReturn={isBocconi(test.exam_type)} title={test.subject && test.subject !== 'All Subjects' ? test.subject : 'Your test'} onBack={() => navigate(`/results/${testId}`)}
           onSolutions={() => navigate(`/results/${testId}?solutions=1`)} onQuestion={(n) => navigate(`/results/${testId}?solutions=1&q=${n}`)}
           questions={questions.map((q: any, i) => ({ n: q.question_number ?? i + 1, mark: q.user_answer === null ? 'skip' : q.user_answer === q.correct_index ? 'right' : 'wrong', secs: q.time_spent_seconds || 0, section: q.section_name || q.subject || q.topic || 'General', topic: q.topic || undefined }))}
           topics={[...topicMap.entries()].sort((a, b) => share(a[1]) - share(b[1]))} />

@@ -1,3 +1,4 @@
+import { testMarks } from '@/lib/bocconi';
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Layout from '@/components/Layout';
@@ -159,7 +160,7 @@ export default function MockExams() {
         if (!user) return;
         const { data } = await supabase
             .from('tests')
-            .select('session_id, status, id, correct_answers, wrong_answers, total_questions, exam_type')
+            .select('session_id, status, id, correct_answers, wrong_answers, total_questions, exam_type, precise_score')
             .eq('user_id', user.id)
             .eq('is_mock', true)
             .not('session_id', 'is', null)
@@ -174,7 +175,7 @@ export default function MockExams() {
                     l[test.session_id] = test.id;
                     const marks = allExams[test.exam_type]?.scoring;
                     if (test.status === 'completed' && marks && test.correct_answers !== null && test.total_questions) {
-                        const got = test.correct_answers * marks.correct - (test.wrong_answers || 0) * Math.abs(marks.incorrect || 0);
+                        const got = testMarks(test, { ...marks, skipped: 0 });
                         best[test.session_id] = `${Number(got.toFixed(2))} of ${Number((test.total_questions * marks.correct).toFixed(1))}`;
                     }
                 }

@@ -98,6 +98,7 @@ interface SectionLine { name: string; score: number; correct: number; incorrect:
 interface Side { score: number; correct: number; wrong: number; skipped: number }
 export interface ResultProps {
   title: string; mode?: string; date?: string; score: number; max: number; per: { right: number; wrong: number };
+  /** What each question brought, where that isn't the same for every wrong answer. Comes with a mixed order, so no parts to draw. */ points?: number[]; note?: string;
   totals: { right: number; wrong: number; skipped: number; total: number; accuracy: number; lost: number; seconds: number };
   marks: Mark[]; isMock: boolean; rank?: number | null; people?: number; percentile?: string | null;
   attempts: { id: string; label: string }[]; attempt: string; onAttempt: (id: string) => void;
@@ -120,11 +121,11 @@ const ScoreLine = ({ p }: { p: ResultProps }) => {
   if (n < 5) return null;
   const starts: number[] = [];
   p.sections.reduce((s, x) => { starts.push(s); return s + x.questionCount; }, 0);
-  const whole = p.sections.length > 1 && p.sections.reduce((s, x) => s + x.questionCount, 0) === n;
+  const whole = !p.points && p.sections.length > 1 && p.sections.reduce((s, x) => s + x.questionCount, 0) === n;
   const run: number[] = [];
   p.marks.reduce((s, m, k) => {
     const from = per === 'section' && whole && starts.includes(k) ? 0 : s;
-    const v = from + (m === 'right' ? p.per.right : m === 'wrong' ? p.per.wrong : 0);
+    const v = from + (p.points ? p.points[k] ?? 0 : m === 'right' ? p.per.right : m === 'wrong' ? p.per.wrong : 0);
     run.push(v); return v;
   }, 0);
   const top = Math.max(1, ...run), low = Math.min(0, ...run);
@@ -201,6 +202,7 @@ export const MockResult = (p: ResultProps) => {
       {p.tab === 'summary' ? (
         <>
           <div className="dk-tw"><Score p={p} /><Nums items={[{ n: t.right, t: 'right', tone: 'right' }, { n: t.wrong, t: t.lost ? `wrong, −${t.lost}` : 'wrong', tone: t.wrong ? 'wrong' : undefined }, { n: t.skipped, t: 'skipped' }, { n: `${t.accuracy}%`, t: 'accuracy' }, { n: p.rank || '–', t: p.rank ? `rank of ${p.people}` : 'rank' }]} /></div>
+          {p.note && <p className="dk-mut" style={{ marginTop: 14 }}>{p.note}</p>}
           <ScoreLine p={p} />
           <section className={cx('dk-sec', (p.best || p.average) && 'dk-two')}><SectionTable p={p} /><Compared p={p} /></section>
           {p.videos}
@@ -225,7 +227,7 @@ export const MockResult = (p: ResultProps) => {
 /* ---------- time on every question ---------- */
 
 export interface Timed { n: number; mark: Mark; secs: number; section: string; topic?: string }
-interface AnalysisProps { title: string; onBack: () => void; onSolutions: () => void; onQuestion: (n: number) => void; questions: Timed[]; topics: [string, { correct: number; incorrect: number; skipped: number }][] }
+interface AnalysisProps { /** The test didn't let you turn back. */ noReturn?: boolean; title: string; onBack: () => void; onSolutions: () => void; onQuestion: (n: number) => void; questions: Timed[]; topics: [string, { correct: number; incorrect: number; skipped: number }][] }
 const ms = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const long = (s: number) => (s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min${Math.round(s % 60) ? ` ${Math.round(s % 60)} s` : ''}`);
 export const Analysis = (p: AnalysisProps) => {
@@ -254,7 +256,7 @@ export const Analysis = (p: AnalysisProps) => {
           <div className="dk-3n">
             <div><b>{long(slow.secs)}</b><p>The longest question, number {slow.n}{slow.topic ? ` on ${slow.topic.toLowerCase()}` : ''}. {slow.mark === 'skip' ? 'You skipped it.' : `It was ${slow.mark}.`}</p></div>
             {r > 0 && <div><b>{long(r)}</b><p>Your average for a right answer.</p></div>}
-            {w > 0 && <div><b>{long(w)}</b><p>Your average for a wrong one.{w > r * 1.2 && r > 0 ? ' When a question takes that long, skip it and come back.' : ''}</p></div>}
+            {w > 0 && <div><b>{long(w)}</b><p>Your average for a wrong one.{w > r * 1.2 && r > 0 ? ` When a question takes that long, skip it${p.noReturn ? '' : ' and come back'}.` : ''}</p></div>}
           </div>
         </>
       )}

@@ -7,7 +7,7 @@ import { IS_NATIVE_APP } from '@/lib/nativeApp';
 const ROOT_PATHS = ['/', '/auth', '/mobile/auth', '/mobile/dashboard'];
 
 // Timed exams with no way back in once left.
-const EXAM_PATHS = /\/(sectioned-test|speaking)\/(?!history)[^/]+$/;
+const EXAM_PATHS = /\/(sectioned-test|bocconi-test|speaking)\/(?!history)[^/]+$/;
 
 // Razorpay and Dodo draw these over the page. Going back behind them would lose the payment.
 const PAYMENT_WINDOWS = '.razorpay-container, #dodo-checkout-outer-div';

@@ -1,3 +1,4 @@
+import { isBocconi, mixQuestions, mockMinutes } from '@/lib/bocconi';
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -242,7 +243,9 @@ export default function InternationalMockWaitingRoom() {
                     subject: session.title,
                     difficulty: 'mixed',
                     total_questions: sessionQuestions.length,
-                    time_limit_minutes: session.duration || 100,
+                    time_limit_minutes: mockMinutes(allExams[session.exam_type], session.exam_type, sessionQuestions.length, session.duration) || 100,
+                    section_timing_mode: (session as any).section_timing_mode || 'section',
+                    is_sections_locked: (session as any).is_sections_locked ?? true,
                     status: 'in_progress',
                     test_type: 'mock',
                     exam_type: session.exam_type,
@@ -303,9 +306,10 @@ export default function InternationalMockWaitingRoom() {
 
             // PRESERVE ADMIN ORDER: Sort strictly by order_index to honour the exact
             // sequence the admin set in the sessions panel.
-            const sortedSessionQuestions = [...sessionQuestions].sort((a, b) =>
+            let sortedSessionQuestions = [...sessionQuestions].sort((a, b) =>
                 (a.order_index || 0) - (b.order_index || 0)
             );
+            if (isBocconi(session.exam_type)) sortedSessionQuestions = mixQuestions(sortedSessionQuestions, session.id);
 
             const questionsToInsert = sortedSessionQuestions.map((sq: any, idx: number) => {
                 const finalSectionName = resolveSectionName(sq.section_name);
@@ -454,7 +458,7 @@ export default function InternationalMockWaitingRoom() {
             facts={[
                 ...(exam?.totalQuestions ? [{ n: plural(exam.totalQuestions, 'question'), t: `${minutes} minutes` }] : []),
                 ...(marks ? [{ n: `+${marks.correct}, ${marks.incorrect ? `−${Math.abs(marks.incorrect)}` : 0}, ${marks.skipped || 0}`, t: 'right, wrong, skipped' }] : []),
-                ...(sections.length ? [{ n: plural(sections.length, 'section'), t: 'a closed one can’t be reopened' }] : []),
+                ...(sections.length ? [{ n: isBocconi(session.exam_type) ? '3 on a page' : plural(sections.length, 'section'), t: isBocconi(session.exam_type) ? 'subjects mixed, no way back' : 'a closed one can’t be reopened' }] : []),
                 { n: 'Proctored', t: 'camera on, full screen' },
             ]}>
             <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} onSuccess={() => setIsAuthModalOpen(false)} />

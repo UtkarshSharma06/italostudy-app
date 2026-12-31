@@ -1,3 +1,4 @@
+import { isBocconi, RULES, threeAnswers } from '@/lib/bocconi';
 import { Fragment, type ReactNode } from 'react';
 import { PLANS_ENABLED } from '@/lib/nativeApp';
 import { Btn, Chips, Cta, Dial, Empty, Icon, IconBtn, KV, LinkBtn, Note, Nums, Page, PageBar, Bar, Row, Screen, Section, Seg, Title } from './kit';
@@ -37,7 +38,7 @@ export function Mocks(p: MocksProps) {
             {list.map((s) => {
               const exam = p.exams[s.exam_type];
               const shut = p.isShut(s);
-              const facts = [`${exam?.durationMinutes || s.duration} min`, exam?.sections && `${exam.sections.length} sections`, s.difficulty === 'easy' ? 'easy' : s.difficulty === 'hard' ? 'hard' : 'medium', !s.isPast && `${s.max_attempts || 1} attempt${(s.max_attempts || 1) > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+              const facts = [`${exam?.durationMinutes || s.duration} min`, exam?.sections && `${exam.sections.length} ${isBocconi(s.exam_type) ? 'subjects' : 'sections'}`, s.difficulty === 'easy' ? 'easy' : s.difficulty === 'hard' ? 'hard' : 'medium', !s.isPast && `${s.max_attempts || 1} attempt${(s.max_attempts || 1) > 1 ? 's' : ''}`].filter(Boolean).join(', ');
               return (
                 <article key={s.id}>
                   <header><b>{s.title}</b>{s.isLive ? <em className="au-wrong">Live</em> : <span>{s.isPast ? 'Open' : `in ${p.left(s)}`}</span>}</header>
@@ -59,7 +60,7 @@ export function Mocks(p: MocksProps) {
   );
 }
 
-interface RulesProps { title?: string; minutes: ReactNode; questions: ReactNode; sections?: number; scoring: { correct: number; incorrect: number; skipped?: number }; ok: boolean; setOk: (v: boolean) => void; onStart: () => void; onBack: () => void }
+interface RulesProps { exam?: string; title?: string; minutes: ReactNode; questions: ReactNode; sections?: number; scoring: { correct: number; incorrect: number; skipped?: number }; ok: boolean; setOk: (v: boolean) => void; onStart: () => void; onBack: () => void }
 export const BeforeMock = (p: RulesProps) => (
   <Screen bar={<Bar title={p.title || 'Mock exam'} onBack={p.onBack} />} foot={
     <Cta>
@@ -69,18 +70,18 @@ export const BeforeMock = (p: RulesProps) => (
   }>
     <Page>
       <Title>Before you start</Title>
-      <Nums items={[{ n: p.minutes, t: 'minutes' }, { n: p.questions, t: 'questions' }, ...(p.sections ? [{ n: p.sections, t: 'sections' }] : [])]} />
+      <Nums items={[{ n: p.minutes, t: 'minutes' }, { n: p.questions, t: 'questions' }, ...(p.sections ? [{ n: p.sections, t: isBocconi(p.exam) ? 'subjects' : 'sections' }] : [])]} />
       <div className="au-list au-gap">
         <Row icon="clock" title="The timer starts when you enter" sub="Your answers are saved as you go" />
-        <Row icon="lock" title="Sections close when you finish them" sub="You can move freely inside a section" />
+        {isBocconi(p.exam) ? <Row icon="lock" title="You can’t come back to a page" sub={RULES.order} /> : <Row icon="lock" title="Sections close when you finish them" sub="You can move freely inside a section" />}
         <Row icon="wifi" title="Check your battery and connection" sub="Don’t switch apps during the mock" />
       </div>
-      <Section title="Marks"><KV k="Right answer" v={signed(p.scoring.correct)} tone="right" /><KV k="Wrong answer" v={signed(p.scoring.incorrect)} tone={p.scoring.incorrect < 0 ? 'wrong' : undefined} /><KV k="No answer" v={signed(p.scoring.skipped || 0)} /></Section>
+      <Section title="Marks"><KV k="Right answer" v={signed(p.scoring.correct)} tone="right" /><KV k="Wrong answer" v={signed(p.scoring.incorrect)} tone={p.scoring.incorrect < 0 ? 'wrong' : undefined} />{isBocconi(p.exam) && <KV k="Wrong, with three answers" v={threeAnswers} tone="wrong" />}<KV k="No answer" v={signed(p.scoring.skipped || 0)} /></Section>
     </Page>
   </Screen>
 );
 
-interface WaitProps { title: string; about?: string; time: string; seconds: number; shut: boolean; signedIn: boolean; busy: boolean; exam?: any; onBack?: () => void; onShare: () => void; onStart: () => void; children?: ReactNode }
+interface WaitProps { title: string; about?: string; time: string; seconds: number; shut: boolean; signedIn: boolean; busy: boolean; exam?: any; examType?: string; onBack?: () => void; onShare: () => void; onStart: () => void; children?: ReactNode }
 export function WaitingRoom(p: WaitProps) {
   // One tick per minute of the last hour.
   const at = p.shut ? Math.max(1, 60 - Math.floor(p.seconds / 60)) : 60;
@@ -93,8 +94,8 @@ export function WaitingRoom(p: WaitProps) {
         {p.about && <p className="au-centre au-mut">{p.about}</p>}
         {p.exam?.sections && (
           <>
-            <Section title="Sections">{p.exam.sections.map((s: any, k: number) => <KV key={k} k={s.name} v={`${s.questionCount} questions${s.durationMinutes ? `, ${s.durationMinutes} min` : ''}`} />)}</Section>
-            <Section title="Marks"><KV k="Right answer" v={signed(p.exam.scoring.correct)} tone="right" /><KV k="Wrong answer" v={signed(p.exam.scoring.incorrect)} tone={p.exam.scoring.incorrect < 0 ? 'wrong' : undefined} /></Section>
+            <Section title={isBocconi(p.examType) ? 'Subjects, all mixed together' : 'Sections'}>{p.exam.sections.map((s: any, k: number) => <KV key={k} k={s.name} v={`${s.questionCount} questions${s.durationMinutes && !isBocconi(p.examType) ? `, ${s.durationMinutes} min` : ''}`} />)}</Section>
+            <Section title="Marks"><KV k="Right answer" v={signed(p.exam.scoring.correct)} tone="right" /><KV k="Wrong answer" v={signed(p.exam.scoring.incorrect)} tone={p.exam.scoring.incorrect < 0 ? 'wrong' : undefined} />{isBocconi(p.examType) && <KV k="Wrong, with three answers" v={threeAnswers} tone="wrong" />}</Section>
           </>
         )}
       </Page>

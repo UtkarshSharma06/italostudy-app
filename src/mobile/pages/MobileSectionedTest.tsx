@@ -1,3 +1,4 @@
+import { isBocconi } from '@/lib/bocconi';
 import { APP_UI } from '@/lib/nativeApp';
 import { QuestionScreen } from '@/app-ui/question';
 import { LeftWarning, SectionDone, SectionList } from '@/app-ui/mock';
@@ -360,6 +361,12 @@ export default function MobileSectionedTest() {
             if (testData.status === 'completed') {
                 setIsLoading(false);
                 navigate(`/results/${id}`);
+                return;
+            }
+
+            // Bocconi mocks run in pages of three.
+            if (testData.test_type === 'mock' && isBocconi(testData.exam_type)) {
+                navigate(`/mobile/bocconi-test/${id}`, { replace: true });
                 return;
             }
 

@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils';
 interface IsolatedTimerProps {
   targetTimeRef: React.MutableRefObject<number | null>;
   onTimeUp: () => void;
+  /** Just the figures, also on a phone. */
+  plain?: boolean;
 }
 
 const formatTime = (seconds: number) => {
@@ -14,7 +16,7 @@ const formatTime = (seconds: number) => {
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 };
 
-export const IsolatedTimer = React.memo(({ targetTimeRef, onTimeUp }: IsolatedTimerProps) => {
+export const IsolatedTimer = React.memo(({ targetTimeRef, onTimeUp, plain }: IsolatedTimerProps) => {
   const [timeRemaining, setTimeRemaining] = useState(() => {
     return targetTimeRef.current ? Math.max(0, Math.floor((targetTimeRef.current - Date.now()) / 1000)) : 0;
   });
@@ -40,7 +42,7 @@ export const IsolatedTimer = React.memo(({ targetTimeRef, onTimeUp }: IsolatedTi
     return () => clearInterval(interval);
   }, [targetTimeRef, onTimeUp]);
 
-  if (isDesk()) return <b className={cn('dk-time', timeRemaining < 300 && 'is-low')} aria-label="Time left">{formatTime(timeRemaining)}</b>;
+  if (plain || isDesk()) return <b className={cn('dk-time', timeRemaining < 300 && 'is-low')} aria-label="Time left">{formatTime(timeRemaining)}</b>;
   return (
     <div className="flex items-center gap-3 px-3 lg:px-4 py-1.5 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-border">
       <Clock className={cn("w-4 h-4", timeRemaining < 300 ? "text-destructive animate-pulse" : "text-indigo-600")} />

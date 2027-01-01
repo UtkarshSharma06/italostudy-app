@@ -61,7 +61,7 @@ export default function MobileAuth() {
     const { user, signIn, signUp, signInWithGoogle, mfa, signOut, aal, hasMFA, resetPassword } = useAuth() as any;
     const navigate = useNavigate();
 
-    // Forgotten password, only in the app's own look. The code signs the student in, so the redirect below waits for it.
+    // Forgotten password. The code signs the student in, so the redirect below waits for it.
     const [reset, setResetState] = useState<'email' | 'code' | 'password' | null>(null);
     const resetStep = useRef(reset);
     const setReset = (step: typeof reset) => { resetStep.current = step; setResetState(step); };
@@ -231,6 +231,10 @@ export default function MobileAuth() {
             const { error } = reset === 'email' ? await resetPassword(email.trim())
                 : reset === 'code' ? await supabase.auth.verifyOtp({ email: email.trim(), token: resetCode, type: 'recovery' })
                 : await supabase.auth.updateUser({ password: newPassword });
+            if (error && reset === 'code') {
+                setResetCode('');
+                return void toast.error(/expired|invalid/i.test(error.message) ? 'That code is wrong or too old. Try again or send a new one.' : error.message);
+            }
             if (error) return void toast.error(error.message);
             if (reset === 'email') { setResetCode(''); setReset('code'); }
             else if (reset === 'code') setReset('password');
@@ -244,12 +248,14 @@ export default function MobileAuth() {
         }
     };
 
+    const leaveReset = async () => {
+        // The code already signed them in, but they left before choosing a password.
+        if (reset === 'password') await signOut();
+        setNewPassword('');
+        setReset(null);
+    };
+
     if (APP_UI) {
-        const leaveReset = async () => {
-            // The code already signed them in, but they left before choosing a password.
-            if (reset === 'password') await signOut();
-            setReset(null);
-        };
         return (
             <LogIn busy={isLoading} onBack={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/start'))} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onGoogle={handleGoogle} onLogin={handleSubmit} onJoin={() => navigate('/start')}
                 mfa={requiresMFA} code={mfaCode} setCode={(v) => { setMfaCode(v); setMfaError(''); }} codeError={mfaError} onCode={handleMFAVerify} onCancelCode={handleMFACancel}
@@ -274,16 +280,17 @@ export default function MobileAuth() {
                 <div className="w-full max-w-[420px] space-y-6 md:space-y-8">
                     <div className="space-y-2">
                         <motion.div
-                            key={isLogin ? 'login-head' : 'signup-head'}
+                            key={reset ?? (isLogin ? 'login-head' : 'signup-head')}
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
                         >
                             <h2 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-                                {requiresMFA ? 'Security Check' : (isVerifying ? 'Verify Email' : (isLogin ? 'Welcome Back' : 'Create Account'))}
+                                {requiresMFA ? 'Security Check' : reset ? { email: 'Forgot your password?', code: 'Check your email', password: 'Choose a new password' }[reset] : (isVerifying ? 'Verify Email' : (isLogin ? 'Welcome Back' : 'Create Account'))}
                             </h2>
                             <p className="text-slate-500 font-medium">
                                 {requiresMFA 
                                     ? 'Enter the code from your authenticator app.' 
+                                    : reset ? { email: 'We’ll send a 6-digit code to your email.', code: `We sent a 6-digit code to ${email.trim()}. Check spam too.`, password: 'You’ll use it the next time you log in.' }[reset]
                                     : (isVerifying 
                                         ? `Enter the code we sent to ${verifyingEmail || email}` 
                                         : (isLogin ? 'Please sign in to continue with your prep.' : (IS_NATIVE_APP ? 'Create your account to start practising.' : 'Join the premium educational community.')))}
@@ -291,7 +298,53 @@ export default function MobileAuth() {
                         </motion.div>
                     </div>
 
-                    {isVerifying ? (
+                    {reset ? (
+                        <form key={reset} onSubmit={handleReset} className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
+                            {reset === 'email' && (
+                                <div className="space-y-1.5">
+                                    <label htmlFor="reset-email" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Email Address</label>
+                                    <div className="relative group">
+                                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 transition-colors"><Mail className="w-4 h-4" /></div>
+                                        <input id="reset-email" type="email" required autoComplete="email" autoCapitalize="none" value={email} onChange={e => setEmail(e.target.value)} placeholder="email@example.com" className="w-full h-12 pl-12 pr-4 rounded-2xl bg-slate-50 border-2 border-transparent focus:border-indigo-600 focus:bg-white focus:outline-none transition-all font-medium text-sm" />
+                                    </div>
+                                </div>
+                            )}
+                            {reset === 'code' && (
+                                <div className="flex justify-center">
+                                    <InputOTP maxLength={6} value={resetCode} onChange={setResetCode} aria-label="6-digit code" autoComplete="one-time-code">
+                                        <InputOTPGroup className="gap-2">
+                                            {[0, 1, 2, 3, 4, 5].map((idx) => (
+                                                <InputOTPSlot
+                                                    key={idx}
+                                                    index={idx}
+                                                    className="w-11 h-16 bg-slate-50 border-2 border-transparent focus:border-indigo-600 focus:bg-white rounded-2xl text-xl font-black text-indigo-600"
+                                                />
+                                            ))}
+                                        </InputOTPGroup>
+                                    </InputOTP>
+                                </div>
+                            )}
+                            {reset === 'password' && (
+                                <div className="space-y-1.5">
+                                    <label htmlFor="reset-password" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">New Password</label>
+                                    <div className="relative group">
+                                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 transition-colors"><Lock className="w-4 h-4" /></div>
+                                        <input id="reset-password" type={showPassword ? 'text' : 'password'} required autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="At least 6 characters" className="w-full h-12 pl-12 pr-12 rounded-2xl bg-slate-50 border-2 border-transparent focus:border-indigo-600 focus:bg-white focus:outline-none transition-all font-medium text-sm" />
+                                        <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
+                                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                            <button type="submit" disabled={isLoading || (reset === 'code' && resetCode.length < 6)} className="w-full h-14 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white rounded-2xl font-black uppercase tracking-widest text-xs flex items-center justify-center gap-2 shadow-xl shadow-indigo-200 transition-all active:scale-[0.98]">
+                                {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : { email: 'Send a code', code: 'Continue', password: 'Save password' }[reset]}
+                            </button>
+                            <div className="flex flex-col items-center gap-4">
+                                {reset === 'code' && <button type="button" onClick={() => setReset('email')} className="text-sm font-bold text-indigo-600">No code? Send it again or change the email</button>}
+                                <button type="button" onClick={leaveReset} className="text-sm font-bold text-slate-500 hover:text-indigo-600 transition-colors">Back to login</button>
+                            </div>
+                        </form>
+                    ) : isVerifying ? (
                         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
                             <div className="flex justify-center">
                                 <InputOTP maxLength={6} value={otpCode} onChange={setOtpCode}>
@@ -387,7 +440,7 @@ export default function MobileAuth() {
                                     <div className="flex items-center justify-between ml-1">
                                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Password</label>
                                         {isLogin && (
-                                            <button type="button" className="text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:text-indigo-700">
+                                            <button type="button" onClick={() => setReset('email')} className="-m-2 p-2 text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:text-indigo-700">
                                                 Forgot?
                                             </button>
                                         )}

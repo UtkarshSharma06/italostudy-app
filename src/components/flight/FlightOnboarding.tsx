@@ -205,9 +205,9 @@ export default function FlightOnboarding({ guest = false, isMobileView = false }
         createdAt: new Date().toISOString(), city: draft.city && draft.city !== 'unsure' ? cityName(draft.city) : undefined, focus: plan.focus, minutesPerDay: plan.mins,
       };
       localStorage.setItem('activeExamId', slug);
-      localStorage.setItem(`study_plan_${slug}_${user.id}`, JSON.stringify(studyPlan));
+      if (exam.studyPlanSlug) localStorage.setItem(`study_plan_${slug}_${user.id}`, JSON.stringify(studyPlan));
       // Not every database has this column yet. The copy above is what the planner reads.
-      await (supabase as any).from('profiles').update({ study_plan_config: studyPlan }).eq('id', user.id).then(undefined, () => undefined);
+      if (exam.studyPlanSlug) await (supabase as any).from('profiles').update({ study_plan_config: studyPlan }).eq('id', user.id).then(undefined, () => undefined);
 
       go('building');
     } catch (err: any) {

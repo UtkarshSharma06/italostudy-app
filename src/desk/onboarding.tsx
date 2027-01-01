@@ -1,11 +1,14 @@
 import type { FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
-import { Btn, cx, Field, Icon, Lk, Search } from './kit';
+import { Btn, cx, Field, Icon, Lk, plural, Search } from './kit';
 import { Choices, Flow } from './flow';
+import { picture } from './shop';
+import { subjectOf, usePack, type Pack } from './pack';
+import type { Plan } from '@/context/PricingContext';
 import './onboarding.css';
 
 interface Land { iso: string; name: string; dial: string; ex: string }
 interface Quiz { subject: string; q: string; opts: string[]; a: number; first: string; rest: string }
-interface Offer { id: string; name: string; text: string; price: string; per: string }
+interface Offer { id: string; name: string; price: string; per: string }
 interface Props {
   step: string; at: number; of: number; onBack?: () => void; next: () => void; free: number;
   exams: { slug: string; name: string; subtitle: string; questions?: number; minutes?: number }[]; exam?: string; onExam: (slug: string) => void;
@@ -16,7 +19,7 @@ interface Props {
   land: Land; lands: Land[]; hit: number; open: boolean; setOpen: (o: boolean) => void; search: string; setSearch: (v: string) => void; onKey: (e: KeyboardEvent) => void; onLand: (c: any) => void; box: RefObject<HTMLDivElement>; opener: RefObject<HTMLButtonElement>;
   phone: string; setPhone: (v: string) => void; phoneRef: RefObject<HTMLInputElement>; phoneNote: string; phoneOk: boolean;
   built: number; examName: string; weeks: number; daily: string; until: string; phases: { when: string; t: string }[]; focus: string; share: number[]; seatNote: boolean;
-  offers: Offer[]; offer: string; setOffer: (id: string) => void; onBuy: () => void; note: string; onFree: () => void; busy: boolean; children?: ReactNode;
+  examDb?: string; plus?: Plan; offers: Offer[]; offer: string; setOffer: (id: string) => void; onBuy: () => void; note: string; onFree: () => void; busy: boolean; children?: ReactNode;
 }
 const GOAL = [{ id: 'first', title: 'Getting into my first-choice university' }, { id: 'pass', title: 'Passing on my first attempt' }, { id: 'rank', title: 'A high score and a good rank' }, { id: 'calm', title: 'Feeling calm on test day' }];
 const WHEN = [{ id: '1m', title: 'Within a month', text: 'Only the topics that score most' }, { id: '3m', title: 'In 1 to 3 months', text: 'Time for every subject and a weekly mock' }, { id: '6m', title: 'In 3 to 6 months', text: 'Theory first, mocks after' }, { id: 'tbd', title: 'I don’t know yet', text: 'We plan for 12 weeks' }];
@@ -24,7 +27,57 @@ const SEAT = [{ id: 'yes', title: 'Yes, it’s booked' }, { id: 'no', title: 'No
 const LEVEL = [{ id: 'start', title: 'Just starting', text: 'I haven’t studied for it yet' }, { id: 'some', title: 'Some revision done', text: 'I know the syllabus but have gaps' }, { id: 'ready', title: 'Nearly ready', text: 'I mostly need mocks' }];
 const TIME = [{ id: '30', title: '30 minutes' }, { id: '60', title: '1 hour' }, { id: '120', title: '2 hours' }, { id: '180', title: '3 hours or more' }];
 
+const list = (x: string[]) => (x.length > 1 ? `${x.slice(0, -1).join(', ')} and ${x[x.length - 1]}` : x[0] || '');
+
+/** The last step: the weeks ahead, and what each plan holds for the exam this student chose. */
+function PlanPage({ p, pack }: { p: Props; pack: Pack }) {
+  const offer = p.offers.find((o) => o.id === p.offer) || p.offers[0];
+  const hasPlus = p.offers.some((o) => o.id === 'global_plus');
+  const { books, tests, testCount, courses, soon, mocks, notes, subjects } = pack;
+  const exam = p.examName, short = exam.replace(/ test$/, '');
+  const extra = [books.length && plural(books.length, `${short} book`), testCount && `${testCount} PDF mocks`, courses.length && `${courses.length > 1 ? 'every video course' : 'the video course'}${soon === courses.length ? ' when it opens' : ''}`].filter(Boolean) as string[];
+  const text: Record<string, string> = {
+    global_plus: extra.length ? `Everything in Global, ${list(extra)}` : 'Everything in Global for a full year',
+    quarterly: `Every ${short} question${mocks ? ' and full mock' : ''}${notes ? `, ${notes} chapter notes` : ''}, no daily limit`,
+    monthly: 'The same, one month at a time',
+    explorer: `${p.free} ${short} questions a day`,
+  };
+  // No mocks for this exam yet, so the weeks don't promise any.
+  const phases = mocks === 0 ? [{ ...p.phases[0], t: `Theory, starting with ${p.focus}` }, { ...p.phases[1], t: 'Daily questions, chapter by chapter' }, { ...p.phases[2], t: 'Mixed practice and corrections' }] : p.phases;
+  const rows = [
+    hasPlus && testCount > 0 && { k: 'tests', b: `${testCount} mock tests in PDF`, t: 'Full length, every answer explained' },
+    hasPlus && courses.length > 0 && { k: 'courses', b: plural(courses.length, 'video course'), t: soon === courses.length ? 'Coming soon' : soon ? `${courses.length - soon} open now, ${soon} coming soon` : 'All open now' },
+    notes > 0 && { k: 'notes', b: `${notes} chapter notes`, t: extra.length ? 'Also in Global' : list(subjects.map((x, k) => (k ? x.toLowerCase() : x))) },
+    Boolean(mocks) && { k: 'mocks', b: `${plural(mocks!, 'full mock')} on the platform`, t: extra.length ? 'Also in Global' : 'Real timing, every answer explained' },
+  ].filter(Boolean) as { k: string; b: string; t: string }[];
+  return (
+    <div className="dk dk-fw">
+      <header><img src="/logo.webp" alt="ItaloStudy" width={132} /><div><button type="button" className="dk-mut" disabled={p.busy} onClick={p.onFree}>Skip for now</button></div></header>
+      <div className="dk-yp2">
+        <div><h1>Your {p.weeks} {p.weeks === 1 ? 'week' : 'weeks'} to the {exam}{p.first.trim() && `, ${p.first.trim()}`}</h1><p>{p.daily} a day until {p.until}.</p>
+          <ol className="wk" style={{ gridTemplateColumns: p.share.map((x) => `minmax(120px,${Math.max(0.2, x)}fr)`).join(' ') }}>{phases.map((f, k) => <li key={f.when}><i style={{ background: ['var(--acc)', '#9b7dff', 'var(--ink)'][k] }} /><b>{f.when}</b>{f.t}</li>)}</ol>
+          {(books.length > 0 || rows.length > 0) && (
+            <section className="in" aria-label={`For the ${exam}`}>
+              <h2>{hasPlus && extra.length ? `In Global Plus for the ${exam}` : `For your ${exam}`}</h2>
+              {hasPlus && books.length > 0 && <ul className={cx('bk', books.length < 6 && 'five')}>{books.map((b) => <li key={b.id}>{b.images?.[0] && <img src={picture(b.images[0], 240)} alt="" />}{subjectOf(b)}</li>)}</ul>}
+              <dl>{rows.map((r) => <div key={r.k}><dt>{r.b}</dt><dd>{r.t}</dd></div>)}</dl>
+            </section>
+          )}
+          {p.seatNote && <p className="sn">Your CEnT-S seat isn’t booked yet. With a paid plan, our tracker messages you on Telegram when seats open.</p>}
+        </div>
+        <div className="dk-pk"><h2>How do you want to start?</h2>
+          <div role="radiogroup" aria-label="Your plan">{p.offers.map((o) => <button key={o.id} type="button" role="radio" aria-checked={o.id === offer.id} onClick={() => p.setOffer(o.id)}><span><b>{o.name}</b>{text[o.id]}</span><strong>{o.price}<small>{o.per}</small></strong></button>)}</div>
+          <Btn lg wide busy={p.busy} onClick={offer.id === 'explorer' ? p.onFree : p.onBuy}>{offer.id === 'explorer' ? 'Start for free' : `Continue with ${offer.name}`}</Btn>
+          <p>{offer.id === 'explorer' ? 'You can move to a paid plan any time.' : p.note}</p>
+        </div>
+      </div>
+      {p.children}
+    </div>
+  );
+}
+
 export function Onboarding(p: Props) {
+  const pack = usePack(p.exam, p.examDb, p.plus);
   const step = { at: p.at, of: p.of, back: p.onBack };
   const one = (key: 'goal' | 'when' | 'seat' | 'level' | 'time', title: ReactNode, sub: string, items: { id: string; title: string; text?: string }[], two?: boolean) => (
     <Flow key={key} {...step} title={title} sub={sub} next={p.next} nextLabel="Continue" ready={Boolean(p[key])}><Choices label={String(title)} items={items} value={p[key]} onPick={(id) => p.pick(key, id)} two={two} /></Flow>
@@ -73,25 +126,6 @@ export function Onboarding(p: Props) {
       </Flow>
     );
     case 'building': return <Flow><div className="dk-bld" role="status"><b>{p.built}%</b><ul>{['Your weeks', `${p.examName} topics in order`, 'Practice and mocks'].map((t, k) => <li key={t} className={cx(p.built >= (k + 1) * 32 && 'on')}><Icon n={p.built >= (k + 1) * 32 ? 'ok' : 'clock'} s={20} w={2} />{t}</li>)}</ul></div></Flow>;
-    default: {
-      const offer = p.offers.find((o) => o.id === p.offer) || p.offers[0];
-      return (
-        <div className="dk dk-fw">
-          <header><img src="/logo.webp" alt="ItaloStudy" width={132} /><div><button type="button" className="dk-mut" disabled={p.busy} onClick={p.onFree}>Skip for now</button></div></header>
-          <div className="dk-yp2">
-            <div><h1>Your {p.weeks} weeks{p.first.trim() && `, ${p.first.trim()}`}</h1><p>{p.daily} a day until {p.until}.</p>
-              {p.phases.map((f, k) => <div className="p" key={f.when}><i style={{ width: `${Math.max(9, p.share[k] * 100)}%`, background: ['var(--acc)', '#9b7dff', 'var(--ink)'][k] }} /><b>{f.when}</b><span>{f.t}</span></div>)}
-              {p.seatNote && <p className="sn">Your CEnT-S seat isn’t booked yet. With a paid plan, our tracker messages you on Telegram when seats open.</p>}
-            </div>
-            <div className="dk-pk"><h2>How do you want to start?</h2>
-              <div role="radiogroup" aria-label="Your plan">{p.offers.map((o) => <button key={o.id} type="button" role="radio" aria-checked={o.id === offer.id} onClick={() => p.setOffer(o.id)}><span><b>{o.name}</b>{o.text}</span><strong>{o.price}<small>{o.per}</small></strong></button>)}</div>
-              <Btn lg wide busy={p.busy} onClick={offer.id === 'explorer' ? p.onFree : p.onBuy}>{offer.id === 'explorer' ? 'Start for free' : `Continue with ${offer.name}`}</Btn>
-              <p>{offer.id === 'explorer' ? 'You can move to a paid plan any time.' : p.note}</p>
-            </div>
-          </div>
-          {p.children}
-        </div>
-      );
-    }
+    default: return <PlanPage p={p} pack={pack} />;
   }
 }

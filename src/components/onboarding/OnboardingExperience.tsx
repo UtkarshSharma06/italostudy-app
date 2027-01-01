@@ -461,6 +461,13 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
     }
   }, [flowSteps, cur, showStep]);
 
+  // Tapping the answer that is already chosen changes nothing, so it has to move on by itself.
+  const againNext = (chosen: boolean) => {
+    if (!chosen) return;
+    if (autoNextTimerRef.current) window.clearTimeout(autoNextTimerRef.current);
+    autoNextTimerRef.current = window.setTimeout(goNext, 280);
+  };
+
   const goBack = useCallback(() => {
     setStack((prev) => {
       if (!prev.length) return prev;
@@ -674,7 +681,7 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
   }, [currentExam, draft.when, draft.time, draft.level, draft.quizDone, quizAnswers]);
 
   const focusOfPlan = planSummary.wrong.length
-    ? planSummary.wrong.join(' and ')
+    ? planSummary.wrong.join(', ').replace(/, ([^,]*)$/, ' and $1')
     : planSummary.ex.subjects.slice(0, 2).join(' and ');
 
   const phases = useMemo(() => {
@@ -834,8 +841,10 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
       };
       try {
         localStorage.setItem(`activeExamId`, targetExamSlug);
-        localStorage.setItem(`study_plan_${targetExamSlug}_${user.id}`, JSON.stringify(studyPlanPayload));
-        await (supabase as any).from('profiles').update({ study_plan_config: studyPlanPayload }).eq('id', user.id);
+        if (currentExam.studyPlanSlug) {
+          localStorage.setItem(`study_plan_${targetExamSlug}_${user.id}`, JSON.stringify(studyPlanPayload));
+          await (supabase as any).from('profiles').update({ study_plan_config: studyPlanPayload }).eq('id', user.id);
+        }
       } catch {
         // study_plan_config column is optional; ignore if absent
       }
@@ -1060,7 +1069,6 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
     const last = Math.max(1, Math.round(planSummary.weeks * 0.25));
     const middle = Math.max(1, planSummary.weeks - first - last);
     const focus = focusOfPlan.toLowerCase();
-    const books = (plus?.includedProductIds || []).length;
     const typing = document.activeElement === phoneInputRef.current;
     const answer = (key: 'goal' | 'when' | 'seat' | 'level' | 'time', id: string) => {
       persistDraft((prev) => ({ ...prev, [key]: id, ...(key === 'time' ? { committed: false } : {}) }));
@@ -1117,11 +1125,12 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
           { when: phases[1].when, t: 'Daily questions and a mock each week' }, { when: phases[2].when, t: 'Full mocks and corrections' },
         ]}
         focus={focus} share={[first, middle, last].map((n) => n / Math.max(first, middle, last))} seatNote={isCentsActive && (draft.seat === 'no' || draft.seat === 'unknown')}
+        examDb={selectedLaunchedExam && allExams[selectedLaunchedExam.slug]?.dbId} plus={plus}
         offers={[
-          ...(plus && plusCycle ? [{ id: 'global_plus', name: plus.name.replace(/ plan$/i, ''), text: `Everything in Global, every course${books ? ` and ${books} books and mock packs` : ''}`, price: deskMoney.text(plusCycle.price, plusCycle.regionalPrices || plus.regionalPrices), per: 'for a year' }] : []),
-          { id: 'quarterly', name: 'Global', text: 'No daily limit, every full mock, every answer explained', price: deskMoney.sum(pricingDetails.qReg.amount, pricingDetails.qReg.currency), per: 'for 3 months' },
-          { id: 'monthly', name: 'Global, monthly', text: 'The same, one month at a time', price: deskMoney.sum(pricingDetails.mReg.amount, pricingDetails.mReg.currency), per: 'a month' },
-          { id: 'explorer', name: 'Explorer', text: `${ONBOARDING_CONFIG.free.perDay} questions a day`, price: deskMoney.text(0), per: '' },
+          ...(plus && plusCycle ? [{ id: 'global_plus', name: plus.name.replace(/ plan$/i, ''), price: deskMoney.text(plusCycle.price, plusCycle.regionalPrices || plus.regionalPrices), per: 'for a year' }] : []),
+          { id: 'quarterly', name: 'Global', price: deskMoney.sum(pricingDetails.qReg.amount, pricingDetails.qReg.currency), per: 'for 3 months' },
+          { id: 'monthly', name: 'Global, monthly', price: deskMoney.sum(pricingDetails.mReg.amount, pricingDetails.mReg.currency), per: 'a month' },
+          { id: 'explorer', name: 'Explorer', price: deskMoney.text(0), per: '' },
         ]}
         offer={isPlus || offer !== 'global_plus' ? offer : 'quarterly'}
         setOffer={(id) => { setOffer(id); if (id === 'quarterly' || id === 'monthly') persistDraft((prev) => ({ ...prev, bill: id })); trackEvent('plan_toggle', { plan: id }); }}
@@ -1328,6 +1337,7 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
                             name="exam"
                             value={item.slug}
                             checked={isSelected}
+                            onClick={() => againNext(isSelected)}
                             onChange={() => {
                               const changed =
                                 Boolean(draft.exam) && draft.exam !== item.slug && draft.exam !== item.key;
@@ -1417,6 +1427,7 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
                         name="goal"
                         value={item.val}
                         checked={draft.goal === item.val}
+                        onClick={() => againNext(draft.goal === item.val)}
                         onChange={() => {
                           persistDraft((prev) => ({ ...prev, goal: item.val }));
                           trackEvent('onboarding_answer', { question: 'goal', answer: item.val });
@@ -1456,6 +1467,7 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
                         name="when"
                         value={item.val}
                         checked={draft.when === item.val}
+                        onClick={() => againNext(draft.when === item.val)}
                         onChange={() => {
                           persistDraft((prev) => ({ ...prev, when: item.val }));
                           trackEvent('onboarding_answer', { question: 'when', answer: item.val });
@@ -1493,6 +1505,7 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
                         name="seat"
                         value={item.val}
                         checked={draft.seat === item.val}
+                        onClick={() => againNext(draft.seat === item.val)}
                         onChange={() => {
                           persistDraft((prev) => ({ ...prev, seat: item.val }));
                           trackEvent('onboarding_answer', { question: 'seat', answer: item.val });
@@ -1584,6 +1597,7 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
                         name="level"
                         value={item.val}
                         checked={draft.level === item.val}
+                        onClick={() => againNext(draft.level === item.val)}
                         onChange={() => {
                           persistDraft((prev) => ({ ...prev, level: item.val }));
                           trackEvent('onboarding_answer', { question: 'level', answer: item.val });
@@ -1728,7 +1742,7 @@ export default function OnboardingExperience({ isMobileView = false }: Onboardin
                             }}
                           >
                             <span className="k" aria-hidden="true">
-                              {'ABCD'[k]}
+                              {'ABCDE'[k]}
                             </span>
                             <span>{opt}</span>
                           </button>

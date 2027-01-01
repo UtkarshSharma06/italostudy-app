@@ -21,6 +21,9 @@ const SUBJECTS: [RegExp, RegExp][] = [
   [/reason|logic/, /logic|reasoning/], [/read|compreh|general/, /reading/], [/phys/, /physics/], [/math/, /mathematics/], [/bio/, /biology/], [/chem/, /chemistry/],
 ];
 
+/** Whole words only: "Ultimate" has "imat" in it. */
+export const isFor = (title: string, key?: string) => Boolean(key) && new RegExp(`(^|[^a-z])${key!.replace(/[^a-z0-9]/g, '\\$&')}(?![a-z])`).test(title.toLowerCase());
+
 /** Prices as this student sees them: the shop's own numbers in their currency. */
 export function useMoney() {
   const { formatPrice, getRegionalPrice } = useCurrency();
@@ -45,7 +48,7 @@ export function useShop(examId?: string) {
   });
   const key = examKey(examId);
   const all = (data?.products || []).filter((b) => b.is_active !== false);
-  const mine = all.filter((b) => key && b.title.toLowerCase().includes(key));
+  const mine = all.filter((b) => isFor(b.title, key));
   const courses = (data?.courses || []).filter((c) => key && (c.exam_model_id || '').toLowerCase().includes(key));
   const has = (b?: Pick<Book, 'id'> | null) => Boolean(b && owned.some((o) => o.id === b.id));
   const singles = mine.filter((b) => !b.is_bundle && !/mock/i.test(b.title));

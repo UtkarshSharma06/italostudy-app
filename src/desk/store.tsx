@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import type { PurchasedBookItem } from '@/hooks/usePurchasedBooks';
 import { Back, Btn, cx, day, Empty, H1, H2, Icon, Lk, Loading, Page, Pills, Search } from './kit';
-import { bookName, picture, STORE, useMoney, type Book } from './shop';
+import { bookName, isFor, picture, STORE, useMoney, type Book } from './shop';
 import './mocks.css';
 import './courses.css';
 import './store.css';
@@ -33,9 +33,9 @@ export function Store(p: StoreProps) {
       bundle={[...p.byId.values()].filter((x) => x.is_bundle && x.bundle_items?.includes(b.id) && !p.owned(x)).sort((x, y) => (x.bundle_items!.length - y.bundle_items!.length))[0]} byId={p.byId} money={money} />;
   }
   // The student's own exam comes first.
-  const own = (b: Book) => Number(Boolean(p.exam) && b.title.toLowerCase().includes(p.exam));
+  const own = (b: Book) => Number(isFor(b.title, p.exam));
   const list = p.group === 'all' && p.sort === 'featured' ? [...p.list].sort((a, b) => own(b) - own(a)) : p.list;
-  const star = p.group === 'all' && !p.search ? [...p.byId.values()].filter((b) => b.is_bundle && b.images?.[0] && !p.owned(b) && p.exam && b.title.toLowerCase().includes(p.exam)).sort((a, b) => Number(b.price) - Number(a.price))[0] : undefined;
+  const star = p.group === 'all' && !p.search ? [...p.byId.values()].filter((b) => b.is_bundle && b.images?.[0] && !p.owned(b) && isFor(b.title, p.exam)).sort((a, b) => Number(b.price) - Number(a.price))[0] : undefined;
   return (
     <Page>
       <H1 right={<><Search value={p.search} onChange={p.setSearch} placeholder="Search books and mocks" w={280} /><Btn q onClick={() => p.open({ view: 'orders' })}>My orders</Btn></>}>Book store</H1>

@@ -1,6 +1,6 @@
 import type { ExamConfig } from '@/config/exams';
 
-export type OnboardingExamKey = 'cents' | 'imat' | 'tili';
+export type OnboardingExamKey = 'cents' | 'imat' | 'bocconi' | 'tili';
 
 export interface QuizQuestion {
   subject: string;
@@ -14,7 +14,8 @@ export interface QuizQuestion {
 export interface OnboardingExamConfig {
   key: string;
   slug: string;
-  studyPlanSlug: 'cent-s' | 'imat' | 'til-i';
+  /** Missing when the study planner has no plan for this exam yet. */
+  studyPlanSlug?: 'cent-s' | 'imat' | 'til-i';
   name: string;
   subtitle: string;
   subjects: string[];
@@ -117,6 +118,39 @@ export const ONBOARDING_EXAMS: Record<OnboardingExamKey, OnboardingExamConfig> =
       },
     ],
   },
+  bocconi: {
+    key: 'bocconi',
+    slug: 'Bocconi-prep',
+    name: 'Bocconi test',
+    subtitle: 'Bachelor degrees at Bocconi University in Milan',
+    subjects: ['Mathematics', 'Reading comprehension', 'Numerical reasoning', 'Critical thinking'],
+    quiz: [
+      {
+        subject: 'Mathematics',
+        q: 'How many whole numbers satisfy x² − 6x + 5 < 0?',
+        opts: ['2', '3', '4', '5', '6'],
+        a: 1,
+        first: 'x² − 6x + 5 = (x − 1)(x − 5), which is negative between 1 and 5.',
+        rest: 'The whole numbers strictly between 1 and 5 are 2, 3 and 4, so there are 3. Counting 1 and 5 as well gives 5, but at those two values the expression is 0, not below 0.',
+      },
+      {
+        subject: 'Numerical reasoning',
+        q: 'A company’s sales were €80,000 in 2024 and €100,000 in 2025. In 2026 they fell by 10%. How much higher were sales in 2026 than in 2024?',
+        opts: ['10%', '12.5%', '15%', '20%', '25%'],
+        a: 1,
+        first: 'Sales in 2026 were 100,000 × 0.9 = €90,000.',
+        rest: '(90,000 − 80,000) ÷ 80,000 = 0.125, so 12.5%. Taking 10% away from the 25% rise gives 15%, but the two percentages have different starting values.',
+      },
+      {
+        subject: 'Critical thinking',
+        q: 'Every student who passed the course handed in the final essay. Marta handed in the final essay. What follows?',
+        opts: ['Marta passed the course', 'Marta did not pass the course', 'It is not certain that Marta passed', 'Everyone who handed in the essay passed', 'Nobody failed the course'],
+        a: 2,
+        first: 'The essay was needed to pass, but nothing says it was enough.',
+        rest: 'Someone can hand in the essay and still fail. Reading “if passed, then essay” backwards is the usual mistake in this type of question.',
+      },
+    ],
+  },
   tili: {
     key: 'tili',
     slug: 'til-i',
@@ -157,6 +191,7 @@ export function examKeyFromSlug(slug?: string | null): OnboardingExamKey | undef
   if (!slug) return undefined;
   const s = slug.toLowerCase();
   if (s.includes('imat')) return 'imat';
+  if (s.includes('bocconi')) return 'bocconi';
   if (s.includes('til-i')) return 'tili';
   if (s.includes('cent-s')) return 'cents';
   return undefined;

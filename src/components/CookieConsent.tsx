@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Cookie, ChevronDown, ChevronUp, X, Shield, BarChart2, Megaphone, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface CookiePreferences {
@@ -97,6 +98,18 @@ export function CookieConsent() {
         setPrefs(saved);
     }, []);
 
+    // Phones get one slim bar; "Manage" opens the full box. While the bar is up the
+    // page gets the same room at its end, so nothing on it stays hidden.
+    const slim = useIsMobile() && !expanded;
+    const bar = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (!visible || !slim || !bar.current) return;
+        const body = document.body.style;
+        const before = body.paddingBottom;
+        body.paddingBottom = `${bar.current.offsetHeight + 16}px`;
+        return () => { body.paddingBottom = before; };
+    }, [visible, slim]);
+
     const dismiss = (newPrefs: CookiePreferences) => {
         setSaving(true);
         savePreferences(newPrefs);
@@ -132,7 +145,45 @@ export function CookieConsent() {
 
     return (
         <AnimatePresence>
-            {visible && (
+            {visible && slim && (
+                <motion.div
+                    key="cookie-bar"
+                    ref={bar}
+                    role="region"
+                    aria-label="Cookies"
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 16 }}
+                    transition={{ type: 'tween', duration: 0.2 }}
+                    className="fixed inset-x-2 bottom-2 z-[9999] flex items-center gap-2 rounded-2xl border border-slate-200 bg-white py-1.5 pl-3.5 pr-1.5 shadow-[0_8px_30px_-8px_rgba(0,0,0,0.25)]"
+                    style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+                >
+                    <div className="min-w-0 flex-1 text-xs leading-tight text-slate-600">
+                        <p>Cookies for statistics and ads</p>
+                        <p className="-mb-1.5 font-semibold text-indigo-600">
+                            <button type="button" onClick={() => setExpanded(true)} className="py-1.5 pr-3">Manage</button>
+                            <a href="/privacy" className="inline-block py-1.5 pr-1">Privacy</a>
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => dismiss({ necessary: true, analytics: false, marketing: false })}
+                        disabled={saving}
+                        className="h-11 shrink-0 rounded-xl bg-slate-100 px-3.5 text-xs font-bold text-slate-800 active:bg-slate-200"
+                    >
+                        Reject
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => dismiss({ necessary: true, analytics: true, marketing: true })}
+                        disabled={saving}
+                        className="h-11 shrink-0 rounded-xl bg-indigo-600 px-3.5 text-xs font-bold text-white active:bg-indigo-700"
+                    >
+                        Accept
+                    </button>
+                </motion.div>
+            )}
+            {visible && !slim && (
                 <motion.div
                     key="cookie"
                     initial={{ opacity: 0, y: 24 }}
@@ -143,7 +194,7 @@ export function CookieConsent() {
                     className="fixed bottom-3 inset-x-3 sm:bottom-5 sm:left-auto sm:right-5 sm:inset-x-auto z-[9999] sm:w-[420px]"
                     style={{ willChange: 'transform, opacity' }}
                 >
-                    <div className="rounded-2xl sm:rounded-3xl bg-white border border-slate-150 shadow-[0_20px_60px_-10px_rgba(0,0,0,0.18)] overflow-hidden">
+                    <div className="rounded-2xl sm:rounded-3xl bg-white border border-slate-150 shadow-[0_20px_60px_-10px_rgba(0,0,0,0.18)] overflow-x-hidden overflow-y-auto max-h-[calc(100dvh-24px)]">
 
                         {/* Gradient bar */}
                         <div className="h-[3px] bg-gradient-to-r from-indigo-500 via-purple-500 to-rose-500" />

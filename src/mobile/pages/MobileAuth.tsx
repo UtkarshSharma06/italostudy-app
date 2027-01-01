@@ -266,7 +266,7 @@ export default function MobileAuth() {
     return (
         <div className="flex-1 flex flex-col bg-white dark:bg-slate-950 relative z-20 min-h-screen overflow-y-auto font-sans">
             {/* Mobile Header */}
-            <div className="p-6 flex items-center justify-between shrink-0">
+            <div className="p-6 [@media(max-height:780px)]:py-1 flex items-center justify-between shrink-0">
                 <img src="/logo.webp" alt="Italostudy" className="h-7" />
                 {!IS_NATIVE_APP && <button 
                     onClick={() => openExternalUrl('https://italostudy.com')}
@@ -276,8 +276,8 @@ export default function MobileAuth() {
                 </button>}
             </div>
 
-            <div className="flex-1 flex items-center justify-center p-6 pb-12">
-                <div className="w-full max-w-[420px] space-y-6 md:space-y-8">
+            <div className="flex-1 flex items-center justify-center p-6 pb-12 [@media(max-height:780px)]:pt-0 [@media(max-height:780px)]:pb-4">
+                <div className="w-full max-w-[420px] space-y-6 md:space-y-8 [@media(max-height:780px)]:space-y-4">
                     <div className="space-y-2">
                         <motion.div
                             key={reset ?? (isLogin ? 'login-head' : 'signup-head')}

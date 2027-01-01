@@ -82,6 +82,8 @@ export default function PublicSolutions() {
 
             if (sessionError || !sessionData) return;
             setSession(sessionData);
+            // Nobody reads the answers while others are still sitting the mock.
+            if (new Date(sessionData.end_time) > new Date()) return;
 
             const { data: questionsData, error: questionsError } = await supabase
                 .from('session_questions')
@@ -179,8 +181,13 @@ export default function PublicSolutions() {
         );
     }
 
-    if (APP_UI && (!session || questions.length === 0)) return <Message icon="file" title="No solutions here" foot={<Cta><Btn onClick={() => navigate('/')}>Back to home</Btn></Cta>}>They may have been taken down.</Message>;
-    if (isDesk() && (!session || questions.length === 0)) return <Notice title="No solutions here" actions={<DeskBtn onClick={() => navigate('/')}>Home</DeskBtn>}>They may have been taken down, or the link is wrong.</Notice>;
+    const opens = session && new Date(session.end_time) > new Date()
+        ? new Date(session.end_time).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : null;
+    const none = opens
+        ? { title: 'Solutions open when the mock closes', text: `You can see them here from ${opens}. If you’ve taken the mock, your own result is in your history.` }
+        : { title: 'No solutions here', text: 'They may have been taken down, or the link is wrong.' };
+    if (APP_UI && (!session || questions.length === 0)) return <Message icon="file" title={none.title} foot={<Cta><Btn onClick={() => navigate('/')}>Back to home</Btn></Cta>}>{none.text}</Message>;
+    if (isDesk() && (!session || questions.length === 0)) return <Notice title={none.title} actions={<DeskBtn onClick={() => navigate('/')}>Home</DeskBtn>}>{none.text}</Notice>;
     if (!session || questions.length === 0) {
         return (
             <div className="h-screen flex items-center justify-center bg-white p-6">
@@ -188,8 +195,8 @@ export default function PublicSolutions() {
                     <div className="w-20 h-20 bg-rose-50 rounded-3xl flex items-center justify-center mx-auto text-rose-500">
                         <X size={40} />
                     </div>
-                    <h1 className="text-2xl font-black text-slate-800 tracking-tight">Access Expired or Private</h1>
-                    <p className="text-slate-500 text-sm">This solution walkthrough might have been removed or the ID is incorrect.</p>
+                    <h1 className="text-2xl font-black text-slate-800 tracking-tight">{none.title}</h1>
+                    <p className="text-slate-500 text-sm">{none.text}</p>
                     <Button onClick={() => navigate('/')} variant="outline" className="rounded-2xl h-12 px-8">Return to Homepage</Button>
                 </div>
             </div>

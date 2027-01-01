@@ -4,6 +4,7 @@ import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { startsWithSignIn } from '@/lib/returning';
 import { AuthForm, Closed } from '@/desk/auth';
 
 const emailSchema = z.string().email('Enter a full email address.');
@@ -11,7 +12,7 @@ const passwordSchema = z.string().min(6, 'Use at least 6 characters.');
 
 export default function Auth() {
     const [searchParams] = useSearchParams();
-    const [isLogin, setIsLogin] = useState(true);
+    const [isLogin, setIsLogin] = useState(startsWithSignIn);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [displayName, setDisplayName] = useState('');
@@ -246,8 +247,12 @@ export default function Auth() {
                     return;
                 }
                 const { data, error } = await signUp(email, password, displayName);
-                if (error) {
-                    toast.error(error.message.includes('already registered') ? 'This email already has an account. Sign in instead.' : error.message);
+                // Supabase answers "success" with no identities when the email is already taken, and sends no code.
+                if (error?.message.includes('already registered') || data?.user?.identities?.length === 0) {
+                    setIsLogin(true);
+                    toast.info('You already have an account with this email. Sign in with it here.');
+                } else if (error) {
+                    toast.error(error.message);
                 } else {
                     if (data.session?.user && ip) {
                         await (supabase as any)

@@ -322,7 +322,7 @@ export default function FlightOnboarding({ guest = false, isMobileView = false }
   return (
     <>
       <Setup step={step} pct={pct} busy={busy} onBack={(location.state as any)?.step ? () => navigate(-1) : undefined} onNext={() => next()}
-        resume={Boolean(draft.exam)} onStart={begin} onLogin={() => navigate('/auth')}
+        resume={Boolean(draft.exam)} onStart={begin} onLogin={() => navigate('/auth?mode=login')}
         exams={exams.map((e) => ({ id: e.slug, label: e.name, sub: e.subtitle }))} examsFailed={examsAre === 'failed' || (examsAre === 'here' && !exams.length)} onExamsAgain={loadExams} exam={draft.exam} onExam={pickExam} afterExam={afterExam}
         cities={CITIES.map((c) => ({ id: c.id, label: c.id === 'unsure' ? 'Not sure yet' : c.name }))} city={city} onCity={(id) => update({ city: id as CityId })} afterCity={afterCity}
         months={months} date={date} onDate={(key) => update({ date: key })} afterDate={afterDate}

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/lib/auth';
+import { startsWithSignIn } from '@/lib/returning';
 import { supabase } from '@/integrations/supabase/client';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
@@ -42,7 +43,7 @@ const openExternalUrl = async (url: string) => {
 };
 
 export default function MobileAuth() {
-    const [isLogin, setIsLogin] = useState(true);
+    const [isLogin, setIsLogin] = useState(() => APP_UI || startsWithSignIn());
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [displayName, setDisplayName] = useState('');
@@ -132,6 +133,12 @@ export default function MobileAuth() {
                 navigate('/mobile/dashboard');
             } else {
                 const { data, error } = await signUp(email, password, displayName);
+                // Supabase answers "success" with no identities when the email is already taken, and sends no code.
+                if (error?.message.includes('already registered') || data?.user?.identities?.length === 0) {
+                    setIsLogin(true);
+                    toast.info('You already have an account with this email. Log in with it here.');
+                    return;
+                }
                 if (error) throw error;
                 
                 if (!data.session) {

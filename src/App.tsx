@@ -25,6 +25,7 @@ import { isPublicRoute as checkPublicRoute } from "@/lib/routes";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { isReturning, rememberStudent } from "@/lib/returning";
 import NetworkStatus from "@/components/NetworkStatus";
 import CookieConsent from "@/components/CookieConsent";
 
@@ -331,13 +332,11 @@ const StaticHtmlWrapper = ({ fileName }: { fileName: string }) => {
   );
 };
 
-const RETURNING = 'italostudy_returning';
-
 /** The front door: students go home, first-time visitors to the setup, anyone who has logged in here before to the login page. */
 const FrontDoor = ({ user, authLoading, home }: { user: any, authLoading: boolean, home: string }) => {
   if (authLoading) return IS_NATIVE_APP ? <ConnectingScreen /> : <PageLoader />;
   if (user) return <Navigate to={home} replace />;
-  return <Navigate to={!APP_UI || localStorage.getItem(RETURNING) ? '/auth' : '/start'} replace />;
+  return <Navigate to={!APP_UI || isReturning() ? '/auth' : '/start'} replace />;
 };
 
 const WebRouter = ({ user, authLoading }: { user: any, authLoading: boolean }) => (
@@ -808,7 +807,7 @@ const AuthBridge = ({ isNative, isMobile }: any) => {
 
   // After a sign-out this device opens on the login page, not on the setup for new students.
   useEffect(() => {
-    if (APP_UI && user) localStorage.setItem(RETURNING, '1');
+    if (user) rememberStudent();
   }, [user]);
 
   return (

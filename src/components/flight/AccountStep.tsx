@@ -51,7 +51,7 @@ export default function AccountStep({ name, onName, track, pct, onBack }: Props)
     setNameError(true);
     return true;
   };
-  const haveAccount = <>You already have an account with this email. <Link to="/auth" className="underline">Log in instead</Link></>;
+  const haveAccount = <>You already have an account with this email. <Link to="/auth?mode=login" className="underline">Log in instead</Link></>;
 
   const google = async () => {
     setBusy('google');
@@ -112,6 +112,6 @@ export default function AccountStep({ name, onName, track, pct, onBack }: Props)
   return (
     <SignUp mode={mode} pct={pct} bar={<StepBar pct={pct} onBack={onBack} />} onMode={(m) => back(m)()} busy={busy} error={error} closed={closed} terms={terms}
       name={name} onName={typeName} nameError={nameError} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onGoogle={google} onCreate={createAccount}
-      code={code} setCode={setCode} resent={resent} onResend={resend} onConfirm={confirmCode} onLogin={() => navigate('/auth')} />
+      code={code} setCode={setCode} resent={resent} onResend={resend} onConfirm={confirmCode} onLogin={() => navigate('/auth?mode=login')} />
   );
 }

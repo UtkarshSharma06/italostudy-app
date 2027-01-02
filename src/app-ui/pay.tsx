@@ -21,12 +21,12 @@ export function planItem(plan: any, cycle: any, m: Money): PlanItem {
   const plus = once || plan.autoIncludeAllCourses || (plan.includedProductIds?.length ?? 0) > 0 || (plan.includedCourseIds?.length ?? 0) > 0;
   const rows = (m.comparison || []).map((r) => { const v = r[plan.id]; return !v ? null : v === true || /^(true|unlimited)$/i.test(String(v)) ? r.name : `${r.name}: ${v}`; }).filter(Boolean) as string[];
   const own: string[] = Array.isArray(plan.features) && plan.features.length ? plan.features : rows;
-  const extra = plus ? [plan.autoIncludeAllCourses ? 'All video courses, and the ones added later' : plan.includedCourseIds?.length ? `${plan.includedCourseIds.length} video courses` : null, plan.includedProductIds?.length ? plan.includedProductIds.length === 1 ? 'A book from the store' : `${plan.includedProductIds.length} books and mock packs from the store` : null].filter(Boolean) as string[] : [];
+  const extra = plus ? [plan.autoIncludeAllCourses ? 'All video courses, and the ones added later' : plan.includedCourseIds?.length ? `${plan.includedCourseIds.length} video courses` : null, plan.includedProductIds?.length ? plan.includedProductIds.length === 1 ? 'A book' : `${plan.includedProductIds.length} books and mock packs` : null].filter(Boolean) as string[] : [];
   const base = plan.id === 'global' ? ['All practice questions', 'Full mock exams', 'Every answer explained', 'Your full progress report', 'CEnT-S seat alerts', 'Help with choosing a university'] : ['Everything in Global'];
   const free = m.mode === 'beta';
   return {
     id: plan.id, name: plan.name, plus: Boolean(plus),
-    text: plus ? 'Global, every course and every book for one year' : 'Unlimited practice and mocks',
+    text: plus ? 'Global, every course, and the CEnT-S and IMAT books, for one year' : 'Unlimited practice and mocks',
     price: free ? 'Free' : short(m.formatPrice(p.amount, p.currency)),
     per: free ? 'for now' : once ? 'once' : unit === 'months' ? (n === 1 ? 'a month' : `for ${n} months`) : unit === 'years' ? (n === 1 ? 'a year' : `for ${n} years`) : `for ${n} ${unit}`,
     sub: free ? undefined : once ? 'One payment. It doesn’t renew.' : unit === 'months' && n > 1 ? `${short(m.formatPrice(p.amount / n, p.currency))} a month, paid every ${n} months` : 'Renews until you cancel',
@@ -53,7 +53,7 @@ export function usePlans(p: PlansProps): { body: ReactNode; foot: ReactNode } {
       {p.cycles && p.cycles.length > 1 && p.setCycle && <Seg label="Pay" items={p.cycles} value={p.cycle || p.cycles[0].id} onPick={p.setCycle} />}
       <div className="au-gap-s"><PlanPick items={p.items} value={plan.id} onPick={setPicked} /></div>
       <section className="au-sec"><h2>What’s in {plan.name}</h2><div className="au-ticks">{plan.features.map((f, k) => <p key={k}><Icon n="ok" s={20} w={2.2} />{f}</p>)}</div></section>
-      <div className="au-list au-gap-s"><Row icon="play" title={plan.plus ? 'See the courses' : 'Buy a single course'} onClick={p.onCourses} />{plan.plus && p.onBooks && <Row icon="bag" title="See the books" onClick={p.onBooks} />}</div>
+      <div className="au-list au-gap-s"><Row icon="play" title={plan.plus ? 'See the courses' : 'Buy a single course'} onClick={p.onCourses} />{plan.plus && p.onBooks && <Row icon="bag" title="Open my books" onClick={p.onBooks} />}</div>
       {p.more}
       <Sheet open={sure} onClose={() => setSure(false)} title="Cancel your plan?"><p className="au-mut">Your payments stop and your account changes to Explorer now: {EXPLORER}. Your results and saved questions stay.</p><div className="au-sheet-foot"><Btn danger busy={p.busy === 'explorer'} onClick={() => p.onBuy('explorer')}>Cancel my plan</Btn></div></Sheet>
     </>
@@ -113,7 +113,7 @@ export const PayForm = ({ onBack, ready, error, onRetry, children }: { onBack: (
     {error && <div className="au-gap-s"><Btn soft onClick={onRetry}>Load the form again</Btn></div>}
   </>
 );
-export const SwitchToPlus = ({ name, price, onClick }: { name: string; price: string; onClick: () => void }) => <PlusCard name={`Take ${name} instead`} price={price} onClick={onClick}>One payment for a year, with every course and book</PlusCard>;
+export const SwitchToPlus = ({ name, price, onClick }: { name: string; price: string; onClick: () => void }) => <PlusCard name={`Take ${name} instead`} price={price} onClick={onClick}>One payment for a year, with every course and the CEnT-S and IMAT books</PlusCard>;
 
 /* ---- after paying ---- */
 interface PaidProps { state: 'loading' | 'success' | 'pending' | 'error'; title: string; text: string; steps?: { text: string; done: boolean }[]; id?: string | null; copied: boolean; onCopy: () => void; button?: string; onClick: () => void; second?: { text: string; onClick: () => void } }

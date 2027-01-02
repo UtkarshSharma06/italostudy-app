@@ -1,6 +1,6 @@
 import { isDesk } from '@/desk/on';
 import { NoticeWindow } from '@/desk/popups';
-import { APP_UI } from '@/lib/nativeApp';
+import { APP_UI, leadsToShop } from '@/lib/nativeApp';
 import { NoticeSheet } from '@/app-ui/notices';
 import { Check, Bell, X } from 'lucide-react';
 import DOMPurify from 'dompurify';
@@ -57,7 +57,7 @@ export default function NotificationView({
     };
 
     if (!APP_UI && isDesk()) return <NoticeWindow open={isOpen} onClose={onClose} title={title} html={content} image={content_type === 'image' ? image_url : undefined} at={created_at} bare={show_minimal} button={button_label && link_url ? { label: button_label, run: openLink } : null} />;
-    if (APP_UI) return <NoticeSheet open={isOpen} onClose={onClose} title={title} html={content} image={content_type === 'image' ? image_url : undefined} at={created_at} bare={show_minimal} button={link_url ? button_label : null} onButton={openLink} />;
+    if (APP_UI) return <NoticeSheet open={isOpen} onClose={onClose} title={title} html={content} image={content_type === 'image' ? image_url : undefined} at={created_at} bare={show_minimal} button={link_url && !leadsToShop(link_url) ? button_label : null} onButton={openLink} />;
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>

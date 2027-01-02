@@ -14,9 +14,8 @@ import { PLAY_BILLING } from '@/lib/nativeApp';
 const GLOBAL = 'monthly_1.'; // the Global subscription, with two base plans, monthly and quarterly. The id really ends in a dot, and Google never lets it change.
 const YEAR_PASS = 'global_plus_1y'; // a one-time product
 export const courseProduct = (id: string) => `course_${id.replace(/-/g, '')}` as const;
-export const bookProduct = (id: string) => `book_${id.replace(/-/g, '')}` as const; // a book, mock pack or bundle from the store
 
-export type PlayItem = 'monthly' | 'quarterly' | 'plus' | `course_${string}` | `book_${string}`;
+export type PlayItem = 'monthly' | 'quarterly' | 'plus' | `course_${string}`;
 export interface PlayPrice { text: string; amount: number; currency: string }
 interface Prices { state: 'idle' | 'loading' | 'ready' | 'failed'; items: Partial<Record<PlayItem, PlayPrice>> }
 
@@ -31,7 +30,7 @@ const short = (s: string) => s.replace(/[.,]00(?!\d)/, '');
 const toPrice = (p: any): PlayPrice => ({ text: short(p.priceString), amount: p.price, currency: p.currencyCode });
 export const moneyText = (amount: number, currency: string) => short(new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount));
 
-/** Prices come from Google, in the currency of the student's Google account. `products` are courses and books. */
+/** Prices come from Google, in the currency of the student's Google account. `products` are courses. */
 export function loadPlayPrices(products: PlayItem[] = [], again = false) {
   if (!PLAY_BILLING) return;
   // One at a time, and nothing is skipped: two screens can ask for different products.
@@ -80,7 +79,7 @@ async function confirm(token: string, type: 'subs' | 'inapp', tries = 3): Promis
   return 'unlocking';
 }
 
-/** Opens Google's payment window. Resolves once the plan, course or book is open, or says why it isn't. */
+/** Opens Google's payment window. Resolves once the plan or course is open, or says why it isn't. */
 export async function buyOnPlay(item: PlayItem, userId: string, onPaid?: () => void): Promise<BuyResult> {
   const type = item === 'monthly' || item === 'quarterly' ? 'subs' : 'inapp';
   try {

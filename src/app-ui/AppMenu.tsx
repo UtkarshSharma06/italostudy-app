@@ -42,13 +42,14 @@ export function AppMenu({ open, onClose, onSeats, onReport, onHelp, unreadHelp }
     navigate('/mobile/dashboard');
   };
 
-  // The marketing site links to the website's prices, so it is left out of the Play version.
+  // The store sells outside Google Play and the marketing site links to the website's prices, so both are left out of the Play version.
   const items: { icon: IconName; label: string; path: string; right?: string; sells?: boolean }[] = [
     { icon: 'grid', label: 'Practice', path: '/mobile/practice' },
     { icon: 'clock', label: 'Mock exams', path: '/mobile/mock-exams' },
     { icon: 'play', label: 'Courses', path: '/courses' },
     { icon: 'file', label: 'Notes and PDFs', path: '/mobile/notes' },
-    { icon: 'bag', label: 'Store', path: '/bookstore', right: books.length ? `${books.length} yours` : undefined },
+    { icon: 'blog', label: 'My books', path: '/bookstore', right: books.length ? String(books.length) : undefined },
+    { icon: 'bag', label: 'Store', path: 'https://store.italostudy.com', sells: true },
     { icon: 'bars', label: 'Subjects', path: '/mobile/subjects' },
     { icon: 'hist', label: 'History', path: '/mobile/history' },
     { icon: 'mark', label: 'Saved questions', path: '/mobile/bookmarks' },

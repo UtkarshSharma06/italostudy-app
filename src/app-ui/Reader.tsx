@@ -4,7 +4,6 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { supabase } from '@/integrations/supabase/client';
-import { PLAY_BILLING } from '@/lib/nativeApp';
 import { shareFile } from '@/lib/savePdf';
 import { keepReadingAt, readingAt } from './books';
 import { Btn, Empty, Icon, IconBtn, Meter, useEscape } from './kit';
@@ -21,23 +20,20 @@ const TROUBLE: Record<Trouble, [title: string, text: string]> = {
 };
 
 const plain = (label: string | null) => { try { return decodeURIComponent(label || ''); } catch { return label; } };
-/** Gets a book from the store's own server, which checks that it belongs to this student. Samples are open to everyone. */
-async function load(id: string, sample: string | undefined, onPart: (part: number) => void, signal: AbortSignal) {
+/** Gets a book from the store's own server, which checks that it belongs to this student. */
+async function load(id: string, onPart: (part: number) => void, signal: AbortSignal) {
   let res: Response;
   try {
-    if (sample) res = await fetch(sample, { signal });
-    else {
-      const { data } = await supabase.auth.getSession();
-      const db = supabase as any;
-      res = await fetch(`${db.supabaseUrl}/functions/v1/store-download`, {
-        method: 'POST', signal, body: JSON.stringify({ product_id: id }),
-        headers: { 'Content-Type': 'application/json', apikey: db.supabaseKey, Authorization: `Bearer ${data.session?.access_token}` },
-      });
-    }
+    const { data } = await supabase.auth.getSession();
+    const db = supabase as any;
+    res = await fetch(`${db.supabaseUrl}/functions/v1/store-download`, {
+      method: 'POST', signal, body: JSON.stringify({ product_id: id }),
+      headers: { 'Content-Type': 'application/json', apikey: db.supabaseKey, Authorization: `Bearer ${data.session?.access_token}` },
+    });
   } catch { throw 'internet' satisfies Trouble; }
   if (!res.ok) {
     const why = await res.text().catch(() => '');
-    throw (res.status === 403 ? (/locations|sharing/i.test(why) ? 'places' : 'not_yours') : res.status === 404 || (sample && res.status === 400) ? 'file' : res.status === 401 ? 'not_yours' : 'internet') satisfies Trouble;
+    throw (res.status === 403 ? (/locations|sharing/i.test(why) ? 'places' : 'not_yours') : res.status === 404 ? 'file' : res.status === 401 ? 'not_yours' : 'internet') satisfies Trouble;
   }
   const size = Number(res.headers.get('content-length'));
   const parts: BlobPart[] = [];
@@ -51,21 +47,7 @@ async function load(id: string, sample: string | undefined, onPart: (part: numbe
       if (size) onPart(Math.min(99, Math.round((got / size) * 100)));
     }
   } catch { throw 'internet' satisfies Trouble; }
-  return { file: new Blob(parts, { type: 'application/pdf' }), mark: sample || res.headers.get('x-pdf-watermarked') === 'true' ? null : plain(res.headers.get('x-watermark-label')) || 'ItaloStudy' };
-}
-
-/**
- * The pages to show. Samples have adverts with a QR code to the website's shop. In the Play version those
- * pages are left out, because Google rejects apps that send students to another place to pay.
- */
-async function pagesOf(doc: PDFDocumentProxy, isSample: boolean) {
-  const all = Array.from({ length: doc.numPages }, (_, k) => k + 1);
-  if (!PLAY_BILLING || !isSample) return all;
-  const advert = await Promise.all(all.map(async (n) => {
-    const text = await (await doc.getPage(n)).getTextContent();
-    return /store\s*\.\s*italostudy/i.test(text.items.map((x) => ('str' in x ? x.str : '')).join(' '));
-  }));
-  return all.filter((_, k) => !advert[k]);
+  return { file: new Blob(parts, { type: 'application/pdf' }), mark: res.headers.get('x-pdf-watermarked') === 'true' ? null : plain(res.headers.get('x-watermark-label')) || 'ItaloStudy' };
 }
 
 /** One page. It is only drawn while it is near the screen, so a long book doesn't fill the phone's memory. */
@@ -103,20 +85,20 @@ function PdfPage({ doc, n, shape, width, mark }: { doc: PDFDocumentProxy; n: num
 }
 
 /** Reads a book: scroll through the pages, pinch or double-tap to zoom, tap once to hide the bars. */
-export default function Reader({ id, title, sample, onClose }: { id: string; title: string; sample?: string; onClose: () => void }) {
+export default function Reader({ id, title, onClose }: { id: string; title: string; onClose: () => void }) {
   const area = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [turn, setTurn] = useState(0);
   const [part, setPart] = useState(0);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
-  const [book, setBook] = useState<{ doc: PDFDocumentProxy; file: Blob; mark: string | null; shape: number; pages: number[] } | null>(null);
+  const [book, setBook] = useState<{ doc: PDFDocumentProxy; file: Blob; mark: string | null; shape: number } | null>(null);
   const [fit, setFit] = useState(0);
   const [zoom, setZoom] = useState(1);
   // Opens where they stopped.
   const [page, setPage] = useState(() => readingAt(id)?.page || 1);
   const [bars, setBars] = useState(true);
   const [saving, setSaving] = useState(false);
-  const of = book?.pages.length || 0;
+  const of = book?.doc.numPages || 0;
   useEscape(true, onClose);
 
   useEffect(() => {
@@ -124,18 +106,17 @@ export default function Reader({ id, title, sample, onClose }: { id: string; tit
     let doc: PDFDocumentProxy | undefined;
     setTrouble(null); setPart(0);
     (async () => {
-      const { file, mark } = await load(id, sample, setPart, stop.signal);
+      const { file, mark } = await load(id, setPart, stop.signal);
       const task = pdfjs.getDocument({ data: await file.arrayBuffer(), useSystemFonts: true, isEvalSupported: false });
       try {
         doc = await task.promise;
         const first = (await doc.getPage(1)).getViewport({ scale: 1 });
-        const pages = await pagesOf(doc, Boolean(sample));
         if (stop.signal.aborted) { doc.destroy(); return; }
-        setBook({ doc, file, mark, shape: first.width / first.height, pages });
+        setBook({ doc, file, mark, shape: first.width / first.height });
       } catch (e) { console.warn('Book not opened:', e); throw 'file' satisfies Trouble; }
     })().catch((why) => { if (!stop.signal.aborted) setTrouble(why in TROUBLE ? why : 'internet'); });
     return () => { stop.abort(); doc?.destroy(); };
-  }, [id, sample, turn]);
+  }, [id, turn]);
 
   // As wide as the screen, but not wider than a printed page on a tablet.
   useLayoutEffect(() => {
@@ -228,14 +209,14 @@ export default function Reader({ id, title, sample, onClose }: { id: string; tit
     <div className={`au-rd ${bars || !book ? '' : 'is-bare'}`} role="dialog" aria-modal="true" aria-label={title} data-state="open">
       <header>
         <button type="button" className="au-ib" onClick={onClose} aria-label="Close the book"><Icon n="x" s={24} w={2} /></button>
-        <p><b>{title}</b>{sample && <small>Sample</small>}</p>
+        <p><b>{title}</b></p>
         {/* The server writes the student's name on every page. A file too big for that is only shown, with the name over it. */}
-        {book && !sample && !book.mark && <IconBtn n="share" label="Save or send the PDF" disabled={saving} onClick={save} />}
+        {book && !book.mark && <IconBtn n="share" label="Save or send the PDF" disabled={saving} onClick={save} />}
       </header>
       <div ref={area} className="au-rd-in" onScroll={onScroll} tabIndex={0} aria-label="Pages">
         {trouble ? <Empty icon={trouble === 'internet' ? 'wifi' : trouble === 'not_yours' ? 'lock' : 'file'} title={TROUBLE[trouble][0]} action={<Btn onClick={() => setTurn((t) => t + 1)}>Try again</Btn>}>{TROUBLE[trouble][1]}</Empty>
           : !all ? <div className="au-rd-wait" role="status"><Meter v={part || 4} w={180} />{part ? `Opening your book, ${part}%` : 'Opening your book'}</div>
-            : <div ref={sheet} className="au-rd-sheet" style={{ width: fit * zoom }}>{book!.pages.map((n) => <PdfPage key={n} doc={book!.doc} n={n} shape={book!.shape} width={fit * zoom} mark={book!.mark} />)}</div>}
+            : <div ref={sheet} className="au-rd-sheet" style={{ width: fit * zoom }}>{Array.from({ length: of }, (_, k) => k + 1).map((n) => <PdfPage key={n} doc={book!.doc} n={n} shape={book!.shape} width={fit * zoom} mark={book!.mark} />)}</div>}
       </div>
       {book && (
         <footer>

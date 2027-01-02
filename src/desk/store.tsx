@@ -49,7 +49,7 @@ export function Store(p: StoreProps) {
           <button key={b.id} type="button" onClick={() => p.open({ book: b.slug || b.id })}><span className="dk-cov"><Pic src={b.images?.[0]} w={560} /></span><span className="t"><b>{name}</b><span className={mine ? 'y' : undefined}>{mine ? 'Yours' : price(b)}</span></span><small>{facts}{!mine && was(b) && <s style={{ float: 'right' }}>{was(b)}</s>}</small></button>
         ); })}</div>
       ) : <Empty title={p.search ? 'No book with that name' : 'No books here yet'} action={p.search ? <Btn q onClick={() => p.setSearch('')}>Clear the search</Btn> : undefined}>{p.search ? 'Check the spelling or try a shorter word.' : 'They show up here when they’re ready.'}</Empty>}
-      {p.inPlus.size > 0 && !p.hasPlus && <section className="dk-pb" style={{ marginTop: 48 }}><div><h2>Every book, every course, one year</h2><p>Global Plus opens all of these and everything in Global.</p></div><Btn white onClick={p.onPlans}>See Global Plus</Btn></section>}
+      {p.inPlus.size > 0 && !p.hasPlus && <section className="dk-pb" style={{ marginTop: 48 }}><div><h2>Books and every course for one year</h2><p>Global Plus opens the CEnT-S and IMAT books, all courses and everything in Global.</p></div><Btn white onClick={p.onPlans}>See Global Plus</Btn></section>}
     </Page>
   );
 }

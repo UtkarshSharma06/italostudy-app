@@ -67,7 +67,7 @@ const NotesAndPdfs = lazy(() => import("./pages/NotesAndPdfs"));
 const Community = lazy(() => import("./pages/Community"));
 const Courses = lazy(() => import("./pages/Courses"));
 const BookStore = lazy(() => import("./pages/BookStore"));
-const AppStore = APP_UI ? lazy(() => import("./app-ui/store")) : BookStore; // the website never loads the app's one
+const MyBooks = APP_UI ? lazy(() => import("./app-ui/MyBooks")) : BookStore; // the website never loads the app's one
 
 // Lazy Load Pages
 const Auth = lazy(() => import("./pages/Auth"));
@@ -559,7 +559,7 @@ const MobileRouter = ({ user, isNative, authLoading }: { user: any, isNative: bo
 
       {/* Courses & Mini Book Store — wrapped in MobileLayout for native header + dock */}
       {/* One address for the list and its books, so the list stays as it was. */}
-      {APP_UI ? <Route path="/bookstore/:id?" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLayout><AppStore /></MobileLayout></ProtectedRoute>} /> : <Route path="/bookstore" element={
+      {APP_UI ? <Route path="/bookstore/:id?" element={<ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}><MobileLayout><MyBooks /></MobileLayout></ProtectedRoute>} /> : <Route path="/bookstore" element={
         <ProtectedRoute allowedRoles={['user', 'admin', 'sub_admin', 'consultant']}>
           <MobileLayout><BookStore isMobileLayout={true} /></MobileLayout>
         </ProtectedRoute>

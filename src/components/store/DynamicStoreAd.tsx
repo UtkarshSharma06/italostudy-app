@@ -1,4 +1,4 @@
-import { APP_UI, PLANS_ENABLED } from '@/lib/nativeApp';
+import { APP_UI, PURCHASES_ENABLED } from '@/lib/nativeApp';
 import { BookStrip } from '@/app-ui/widgets';
 import { isDesk } from '@/desk/on';
 import { StoreShelf } from '@/desk/widgets';
@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCurrency } from '@/hooks/useCurrency';
 
 export const DynamicStoreAd = ({ placementId, onStatusChange }: { placementId: string, onStatusChange?: (isActive: boolean) => void }) => {
-    if (!PLANS_ENABLED) return null;
+    if (!PURCHASES_ENABLED) return null;
 
     const { formatPrice } = useCurrency();
     const scrollRef = useRef<HTMLDivElement>(null);

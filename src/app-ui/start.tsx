@@ -148,7 +148,7 @@ export function Setup(p: SetupProps) {
           <Seg label="How often you pay" items={[{ id: 'quarterly', label: g.save > 0 ? `3 months, save ${g.save}%` : '3 months' }, { id: 'monthly', label: 'Monthly' }]} value={p.bill} onPick={(b) => { p.onBill(b); p.onChoice('global'); }} />
           <div className="au-gap-s"><PlanPick value={isPlus ? 'plus' : 'global'} onPick={p.onChoice} items={[
             { id: 'global', name: g.name, text: 'Unlimited practice and mocks', price: g.total, per: p.bill === 'quarterly' ? 'for 3 months' : 'a month', features: [] },
-            ...(plus ? [{ id: 'plus', name: plus.name, text: 'Global, every course and every book for one year', price: plus.total, per: plus.renews ? plus.length : 'once', features: [] }] : []),
+            ...(plus ? [{ id: 'plus', name: plus.name, text: 'Global, every course, and the CEnT-S and IMAT books, for one year', price: plus.total, per: plus.renews ? plus.length : 'once', features: [] }] : []),
           ]} /></div>
           <section className="au-sec"><h2>What’s in {isPlus ? plus!.name : g.name}</h2><div className="au-ticks">{(isPlus ? plus!.perks : ['Unlimited practice questions', 'Full mock exams', 'Every answer explained step by step']).map((t) => <p key={t}><Icon n="ok" s={20} w={2.2} />{t}</p>)}</div></section>
         </>,

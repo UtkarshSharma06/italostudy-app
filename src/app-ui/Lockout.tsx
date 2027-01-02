@@ -51,7 +51,7 @@ export const Lockout = () => {
 
   const items = [
     { id: 'global', name, text: 'Unlimited practice and mocks', price: quarterly.total, per: 'for 3 months', features: [] },
-    ...(offers.plus ? [{ id: 'plus', name: offers.plus.name, text: 'Global, every course and every book', price: offers.plus.total, per: offers.plus.renews ? offers.plus.length : 'once, for one year', features: [] }] : []),
+    ...(offers.plus ? [{ id: 'plus', name: offers.plus.name, text: 'Global, every course, and the CEnT-S and IMAT books', price: offers.plus.total, per: offers.plus.renews ? offers.plus.length : 'once, for one year', features: [] }] : []),
   ];
   const pick = items.find((p) => p.id === choice) || items[0];
   return <PlanEnded plan={planName} items={noPrices ? [] : items} value={choice} onPick={(id) => setPicked(id as PlanChoice)} buy={noPrices ? 'See plans' : `Get ${pick.name}, ${pick.price} ${choice === 'plus' ? 'once' : pick.per}`} onBuy={() => (noPrices ? openPricingModal() : openCheckout(choice, 'quarterly'))} terms={PLAY_BILLING && !noPrices ? (choice === 'plus' ? 'Global Plus is one payment. It doesn’t renew.' : 'Global renews every 3 months until you cancel.') : undefined} busy={busy} onFree={continueFree} onSignOut={() => signOut()}>{checkoutModal}</PlanEnded>;

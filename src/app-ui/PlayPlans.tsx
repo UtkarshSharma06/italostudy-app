@@ -26,7 +26,7 @@ export function useBuyOnPlay(onBought?: () => void) {
       toast.dismiss(wait);
       if (result === 'done') {
         await refreshProfile();
-        toast.success(item.startsWith('course_') ? 'Your course is open' : item.startsWith('book_') ? 'It’s yours. Tap Read to open it.' : 'Your plan is active');
+        toast.success(item.startsWith('course_') ? 'Your course is open' : 'Your plan is active');
         onBought?.();
       } else tell(result);
     } finally {
@@ -104,7 +104,7 @@ export function PlayPlans({ onClose }: { onClose?: () => void }) {
     <PlansPopup
       loading={false} busy={busy === 'plus' ? 'global_plus' : busy ? 'global' : null} onClose={close} items={plans}
       cycles={prices.monthly && prices.quarterly ? [{ id: 'quarterly', label: '3 months' }, { id: 'monthly', label: 'Monthly' }] : undefined} cycle={cycle} setCycle={(id) => setCycle(id as 'quarterly' | 'monthly')}
-      onBuy={(id) => buy(id === 'global_plus' ? 'plus' : months === 3 ? 'quarterly' : 'monthly')} onCourses={() => { close(); navigate('/courses'); }} onBooks={() => { close(); navigate('/bookstore'); }}
+      onBuy={(id) => buy(id === 'global_plus' ? 'plus' : months === 3 ? 'quarterly' : 'monthly')} onCourses={() => { close(); navigate('/courses'); }} onBooks={isGlobalPlus ? () => { close(); navigate('/bookstore'); } : undefined}
       more={<>
         <div className="au-list">
           <Row icon="refresh" title="Restore purchases" sub={restoring ? 'Checking Google Play' : undefined} onClick={restore} />

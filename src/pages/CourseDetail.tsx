@@ -308,7 +308,7 @@ export default function CourseDetail({ isMobileLayout }: { isMobileLayout?: bool
                 subjects={subjects} chapters={chapterCounts} access={hasAccess && enrollment?.expires_at ? `Until ${fmt(enrollment.expires_at)}` : formatExpiry(course.expiry_days)} oneTime={paid}
                 type={course.lecture_type ? (course.lecture_type.toLowerCase() === 'live' ? 'Live' : course.lecture_type.charAt(0).toUpperCase() + course.lecture_type.slice(1)) : undefined} starts={isComingSoon ? course.launch_date : undefined} features={course.features || []} text={course.description}
                 onPreview={course.demo_video_url ? () => setShowDemoVideo(true) : undefined} onSubject={(id) => navigate(`/courses/${courseId}/subject/${id}`)} onBack={() => navigate('/courses')} onShare={handleShare}
-                offer={paid && <GlobalPlusUpsell subtitle="This course, every other one and all books for a year" />}
+                offer={paid && <GlobalPlusUpsell subtitle="Every course, and the CEnT-S and IMAT books, for a year" />}
                 foot={hasAccess ? (
                     <BuyBar><Btn disabled={!subjects.length} onClick={() => { if (subjects.length > 0) navigate(`/courses/${courseId}/subject/${subjects[0].id}`); }}>Go to the lessons</Btn>{PURCHASES_ENABLED && BUNDLE_PLAN && !hasActiveBundleOrCoursePlan && <Btn soft onClick={openPricingModal}>See {BUNDLE_PLAN.name}</Btn>}</BuyBar>
                 ) : PLAY_BILLING && !course.is_free && !isComingSoon ? (

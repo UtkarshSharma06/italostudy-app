@@ -65,7 +65,7 @@ export default function GlobalPlusUpsell({
     }
   };
 
-  if (APP_UI) return <PlusCard name={planName} price={priceLabel} onClick={handleClick} onClose={onDismiss}>{subtitle || 'Every course and book for one year'}</PlusCard>;
+  if (APP_UI) return <PlusCard name={planName} price={priceLabel} onClick={handleClick} onClose={onDismiss}>{subtitle || 'Every course, and the CEnT-S and IMAT books, for one year'}</PlusCard>;
 
   if (variant === 'banner') {
     return (

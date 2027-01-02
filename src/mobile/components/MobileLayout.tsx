@@ -257,7 +257,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children, isLoading, hideHe
       delayMs: 950,
       onVisit: () => {
         if (APP_UI) {
-          navigate('/bookstore');
+          Browser.open({ url: 'https://store.italostudy.com' });
         } else if (Capacitor.isNativePlatform()) {
           Browser.open({ url: 'https://store.italostudy.com' });
         } else {
